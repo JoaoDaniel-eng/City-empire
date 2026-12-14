@@ -308,7 +308,7 @@ test('F14 painel cósmico completo p/ interface vertical', () => {
   const { s, now } = advancedState();
   const panel = co.cosmosPanel(s, now);
   assert.equal(panel.gate.ok, true);
-  assert.equal(panel.systems.length, 5);
+  assert.equal(panel.systems.length, 13); // 5 da F14 + 8 regiões da F20
   assert.equal(panel.megastructures.length, 9);
   assert.equal(panel.resources.length, 7);
   assert.ok(panel.classification.capacities.energia >= 0);
@@ -427,14 +427,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F14 servidor: versão 1.14.0-beta, schema v15, feature e mapa público', async () => {
-  assert.equal(BETA_VERSION, '1.14.0-beta');
-  assert.equal(SCHEMA_VERSION, 15);
+test('F14 servidor: versão 1.15.0-beta, schema v16, feature e mapa público', async () => {
+  assert.equal(BETA_VERSION, '1.15.0-beta');
+  assert.equal(SCHEMA_VERSION, 16);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.14.0-beta');
+  assert.equal(version.data.version, '1.15.0-beta');
   assert.equal(version.data.features.cosmicCooperation, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 15);
+  assert.equal(health.data.schemaVersion, 16);
   const map = await api('/api/cosmos/map');
   assert.equal(map.status, 200, JSON.stringify(map.data));
   assert.equal(map.data.systems.length, COSMOS_SYSTEMS_SERVER.length);
@@ -547,13 +547,13 @@ test('F14 servidor: cancelamento devolve escrow, admin, backup v11, exclusão', 
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 15);
+  assert.equal(backup.schemaVersion, 16);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all('SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 15);
+  assert.equal(Number(migrations[0].v), 16);
   await fresh.close();
   // Exclusão de conta devolve escrow aos contribuintes.
   const D = await register('diego@exemplo.com');

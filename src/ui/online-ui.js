@@ -118,7 +118,7 @@ function onlineTabsHtml() {
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
     ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
-    ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'],
+    ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'], ['expansao', '🗺️ Expansão'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -176,6 +176,7 @@ async function onlineRender() {
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
     ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
     futuro: onlineRenderFuture18, universo: onlineRenderUniverse19,
+    expansao: onlineRenderExpansion20,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3401,4 +3402,147 @@ async function onlineRenderUniverse19() {
       method: 'POST', body: { optIn: !d.me.rankingOptIn },
     }), 'Preferência de ranking salva.');
   }
+}
+
+// Fase 20: expansão cósmica no servidor (cartografia com privacidade/
+// opt-in, competição regulada com escrow/idempotência, regiões e
+// interesse das civilizações simuladas rotuladas).
+async function onlineRenderExpansion20() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/expansion/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🧭 Este servidor ainda não tem a expansão cósmica (Fase 20). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar da expansão cósmica.'
+        : '🧭 Servidor indisponível agora. A expansão offline continua no Painel Global 🌍 (aba 🧭 Expansão cósmica).';
+    onlineTabBody(`<div class="online-card"><h3>🧭 Expansão cósmica</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="exp20-retry">Tentar de novo</button>
+      <button class="act-btn" id="exp20-account">👤 Ir para a conta</button></div></div>`);
+    $('exp20-retry').onclick = () => onlineRender();
+    $('exp20-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const exp = d.expansion || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🧭 Expansão cósmica (servidor)</h3>
+    <p>Regiões interestelares fictícias disputadas de forma <b>regulada</b>
+    com civilizações <b>simuladas</b> rotuladas: reivindicação, janela de
+    exploração, mediação e administração compartilhada — sem conflito
+    injusto nem roubo de progresso.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio da expansão: <b>${d.me.prestige}</b>
+    · 🗺️ compartilhamento do mapa: <b>${d.me.shareOptIn ? 'ligado (opt-in)' : 'desligado (privacidade padrão)'}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="exp20-share-toggle">${d.me.shareOptIn ? 'Desligar compartilhamento do mapa' : 'Ligar compartilhamento do mapa (opt-in)'}</button>
+      <button class="act-btn" id="exp20-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(exp.regulation || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🌌 Regiões e competição regulada</h3>`
+    + (exp.regions || []).map((region) => {
+      const myChart = (d.myCharts || []).find((c) => c.regionId === region.id);
+      return `<p><b>${esc(region.name)}</b> (${esc(region.kind)} · ficção)
+      · distância ${region.distance} · conhecimento coletivo ${Math.round(region.knowledge)}%
+      · descobertas ${region.discoveries}
+      ${region.leadingRival ? `<br>Rival líder: ${esc(region.leadingRival.name)} (simulada, interesse ${Math.round(region.leadingRival.interest)})` : ''}
+      <br><span class="online-note">${esc(region.traits)} ${esc(region.opportunities)} Limitação: ${esc(region.limitations)}</span>
+      ${myChart ? `<br>🗺️ Seu mapa: conhecimento ${myChart.knowledge}% · ${myChart.shared ? 'compartilhado (opt-in)' : 'privado'}` : ''}
+      </p>
+      <div class="online-row">
+        <button class="act-btn" data-exp20-chart="${region.id}">🗺️ Registrar mapa (conhecimento 60)</button>
+        <button class="act-btn" data-exp20-chart-share="${region.id}">🤝 Registrar e compartilhar</button>
+      </div>
+      <div class="online-row">
+        ${Object.entries(exp.claimModes || {}).map(([mode, label]) =>
+          `<button class="act-btn" data-exp20-claim="${region.id}:${mode}">${esc(label)} · escrow 🪙 20.000</button>`).join('')}
+      </div>`;
+    }).join('') + `</div>`;
+  if ((d.sharedCharts || []).length) {
+    html += `<div class="online-card"><h3>🤝 Mapas compartilhados com você (opt-in dos donos)</h3>`
+      + d.sharedCharts.map((c) => `<p>🗺️ ${esc(c.regionId)} — conhecimento ${c.knowledge}% · de ${esc(c.ownerName)}</p>`).join('')
+      + `</div>`;
+  }
+  if ((d.claims || []).length) {
+    html += `<div class="online-card"><h3>⚖️ Regulações (escrow)</h3>`
+      + d.claims.map((claim) => `<p><b>${esc(claim.modeName)}</b> em ${esc(claim.regionName)}
+        contra ${esc(claim.rival)} (simulada) — sua fatia ${claim.playerShare}% · rival ${claim.rivalShare}%
+        · escrow 🪙 ${fmt(claim.escrowCoins)} · ${esc(claim.status)}
+        <br><span class="online-note">${esc(claim.note)}</span></p>
+        ${claim.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-exp20-contribute="${claim.id}">💰 Contribuir 🪙 5.000</button>
+          ${claim.mine ? `<button class="act-btn" data-exp20-cancel="${claim.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Histórico da expansão</h3>`
+    + ((exp.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking da expansão (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  const privacy = (shareOptIn, rankingOptIn) => act(
+    onlineClient.api('/api/expansion/privacy', {
+      method: 'POST', body: { shareOptIn, rankingOptIn } }),
+    'Privacidade salva.');
+  $('exp20-share-toggle').onclick = () => privacy(
+    !d.me.shareOptIn, d.me.rankingOptIn);
+  $('exp20-ranking-toggle').onclick = () => privacy(
+    d.me.shareOptIn, !d.me.rankingOptIn);
+  document.querySelectorAll('[data-exp20-chart]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api('/api/expansion/chart', {
+      method: 'POST',
+      body: { regionId: btn.dataset.exp20Chart, knowledge: 60,
+        shared: false, idempotencyKey: makeIdempotencyKey('exp20-chart') },
+    }), 'Mapa registrado (privado). 🗺️');
+  });
+  document.querySelectorAll('[data-exp20-chart-share]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api('/api/expansion/chart', {
+      method: 'POST',
+      body: { regionId: btn.dataset.exp20ChartShare, knowledge: 60,
+        shared: true, idempotencyKey: makeIdempotencyKey('exp20-chart') },
+    }), 'Mapa compartilhado com opt-in. 🤝');
+  });
+  document.querySelectorAll('[data-exp20-claim]').forEach((btn) => {
+    btn.onclick = async () => {
+      const [regionId, mode] = btn.dataset.exp20Claim.split(':');
+      await onlineSyncNow();
+      act(onlineClient.api('/api/expansion/claims', {
+        method: 'POST',
+        body: { regionId, mode, coins: 20000,
+          idempotencyKey: makeIdempotencyKey('exp20-claim') },
+      }), 'Competição regulada registrada em escrow. ⚖️');
+    };
+  });
+  document.querySelectorAll('[data-exp20-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/expansion/claims/${btn.dataset.exp20Contribute}/contribute`,
+        { method: 'POST', body: { coins: 5000,
+          idempotencyKey: makeIdempotencyKey('exp20-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  document.querySelectorAll('[data-exp20-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/expansion/claims/${btn.dataset.exp20Cancel}/cancel`,
+      { method: 'POST', body: {} }), 'Regulação cancelada e escrow devolvido (90%).');
+  });
 }

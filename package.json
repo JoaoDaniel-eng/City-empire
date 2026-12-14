@@ -1,12 +1,12 @@
 {
-  "description": "City Empire — Idle Tycoon + City Builder (1.14.0-beta: universo vivo, história dinâmica e simulação civilizacional avançada; tecnologias do futuro, sociedade/cultura, ecossistemas, civilizações autônomas, megaconstruções cósmicas, espaço, geopolítica, sociedade global, mundo vivo no servidor, offline essencial)",
+  "description": "City Empire — Idle Tycoon + City Builder (1.15.0-beta: expansão cósmica integrada; regiões interestelares, expedições, descobertas, territórios, rede de transporte, cartografia e competição regulada, sobre universo vivo, espaço, megaconstruções, geopolítica e sociedade global, offline essencial)",
   "name": "city-empire",
   "private": true,
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node tools/serve.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/phase7.test.mjs tests/phase8.test.mjs tests/phase9.test.mjs tests/phase10.test.mjs tests/phase10-client.test.mjs tests/phase11.test.mjs tests/phase12.test.mjs tests/phase13.test.mjs tests/phase14.test.mjs tests/phase15.test.mjs tests/phase16.test.mjs tests/phase17.test.mjs tests/phase18.test.mjs tests/phase19.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/phase7.test.mjs tests/phase8.test.mjs tests/phase9.test.mjs tests/phase10.test.mjs tests/phase10-client.test.mjs tests/phase11.test.mjs tests/phase12.test.mjs tests/phase13.test.mjs tests/phase14.test.mjs tests/phase15.test.mjs tests/phase16.test.mjs tests/phase17.test.mjs tests/phase18.test.mjs tests/phase19.test.mjs tests/phase20.test.mjs",
     "test:sim": "node --test tests/sim.test.mjs",
     "test:server": "node --test tests/server.test.mjs",
     "test:postgres": "node --test tests/postgres.test.mjs",
@@ -27,10 +27,11 @@
     "test:phase16": "node --test tests/phase16.test.mjs",
     "test:phase17": "node --test tests/phase17.test.mjs",
     "test:phase18": "node --test tests/phase18.test.mjs",
-    "test:phase19": "node --test tests/phase19.test.mjs"
+    "test:phase19": "node --test tests/phase19.test.mjs",
+    "test:phase20": "node --test tests/phase20.test.mjs"
   },
   "type": "module",
-  "version": "1.14.0-beta",
+  "version": "1.15.0-beta",
   "dependencies": {
     "pg": "^8.23.1"
   },

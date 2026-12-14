@@ -1,5 +1,40 @@
 # City Empire — Histórico de alterações
 
+## 1.15.0-beta — Fase 20, expansão cósmica integrada (14/12/2026)
+- **Universo explorável maior**: 8 novas regiões interestelares
+  fictícias (corredor comercial, aglomerado Aurora, cinturão da
+  Forja, nebulosa Serena, jardim interestelar, vale do Observatório,
+  oceano Maré Azul e fronteira do Sinal — sistema desconhecido),
+  cada uma com características, oportunidades, limitações
+  declaradas, recurso principal e gating por classificação
+  tecnológica, ciência, energia e infraestrutura, com tetos rígidos.
+- **Expedições avançadas** científica, econômica, diplomática e de
+  colonização: equipes agregadas, custos, duração por distância e
+  tecnologia, risco abstrato limitado (atraso/custo com teto, nunca
+  perda punitiva), conhecimento que libera o sistema da Fase 14 e
+  recompensas por tipo.
+- **16 descobertas astronômicas** com efeitos reais (receitas,
+  descontos, produção, ciência, capacidade, satisfação, prestígio),
+  registradas no histórico.
+- **Territórios novos** reusando as colônias distantes da Fase 14
+  (capacidade populacional, potenciais, logística, manutenção) e
+  **rede de transporte interestelar**: hubs logístico/conexão/
+  abastecimento/comunicação e rotas comercial/passageiros/recursos/
+  abastecimento/comunicação, com distância afetando custo, tempo,
+  capacidade e gargalo; passageiros conservam população.
+- **Cartografia cósmica**: registrar regiões, marcar rotas, comparar
+  regiões e compartilhar mapas com aliados — no servidor com
+  privacidade/opt-in (padrão desligado, revogável) e idempotência.
+- **Competição regulada** por oportunidades com civilizações
+  simuladas rotuladas e jogadores: reivindicação, janela de
+  exploração, mediação e administração compartilhada, fatias com
+  teto (rival mantém ≥ 25%), escrow com reembolso de 90% — sem
+  conflito injusto nem roubo de progresso.
+- **Relatório de exploração** completo e integração com economia,
+  ciência, energia, logística, população, diplomacia, colônias,
+  mercado, conquistas, save e offline no teto de 8h (schema v16
+  aditivo). ~Zero jogadores reais, declarado na UI.
+
 ## 1.14.0-beta — Fase 19, universo vivo e história dinâmica (14/12/2026)
 - **Universo persistente consolidado**: as civilizações simuladas ganham
   8 dimensões (economia, governo, população, ambiente, tecnologia,

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 const MIGRATIONS = [
   `
@@ -1476,6 +1476,68 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_uni_votes_resolution ON uni_votes(resolution_id);
   CREATE INDEX IF NOT EXISTS idx_uni_history_created ON uni_history(id);
   `,
+  // Fase 20: expansão cósmica integrada (cartografia com privacidade/
+  // opt-in, competição regulada com escrow e fatias com teto, prestígio
+  // não comprável). Migração apenas ADITIVA: tabelas exp_* novas; o
+  // estado das regiões vive no world_state (campo aditivo).
+  `
+  CREATE TABLE IF NOT EXISTS exp_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS exp_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    share_opt_in INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS exp_charts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    region_id TEXT NOT NULL,
+    knowledge INTEGER NOT NULL DEFAULT 0,
+    shared INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (user_id, region_id)
+  );
+  CREATE TABLE IF NOT EXISTS exp_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    region_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    rival TEXT NOT NULL,
+    player_share INTEGER NOT NULL DEFAULT 50,
+    rival_share INTEGER NOT NULL DEFAULT 50,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS exp_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id INTEGER NOT NULL REFERENCES exp_claims(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS exp_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_exp_claims_owner ON exp_claims(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_exp_claims_region ON exp_claims(region_id, status);
+  CREATE INDEX IF NOT EXISTS idx_exp_contributions_claim ON exp_contributions(claim_id);
+  CREATE INDEX IF NOT EXISTS idx_exp_charts_shared ON exp_charts(shared, region_id);
+  CREATE INDEX IF NOT EXISTS idx_exp_history_created ON exp_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1512,7 +1574,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 18 (tecnologias do futuro): tabelas com id gerado pelo banco
   'fut_projects', 'fut_contributions', 'fut_history',
   // Fase 19 (universo vivo): tabelas com id gerado pelo banco
-  'uni_programs', 'uni_contributions', 'uni_votes', 'uni_history']);
+  'uni_programs', 'uni_contributions', 'uni_votes', 'uni_history',
+  // Fase 20 (expansão cósmica): tabelas com id gerado pelo banco
+  'exp_charts', 'exp_claims', 'exp_contributions', 'exp_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

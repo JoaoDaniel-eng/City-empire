@@ -930,3 +930,39 @@ regras, agregado, sem API externa; ~zero jogadores reais declarado.
 Offline essencial no teto de 8h; saves preservados (campo aditivo).
 Detalhes, evidências e limitações honestas em `docs/FASE19.md` e
 auditoria integrada do pacote 15–19 em `docs/AUDITORIA-PACOTE-15-19.md`.
+
+---
+
+## REGISTRO DE FASE — Fase 20 (1.15.0-beta, 14/12/2026)
+
+Expansão cósmica integrada, dentro das decisões deste GDD (sem
+alterá-las) e consolidando/reusando o espaço (Fase 13), o cosmos
+interestelar (Fase 14) e o universo vivo (Fase 19) sem duplicar
+sistemas: universo explorável maior com 8 regiões interestelares
+fictícias (aglomerado, nebulosa, corredor, cinturão, jardim,
+observatório, mundo oceânico e sistema desconhecido) com
+características/oportunidades/limitações e gating por classificação
+tecnológica, ciência, energia e infraestrutura com tetos rígidos;
+expedições avançadas científica/econômica/diplomática/colonização
+com equipes agregadas, custos, duração, tecnologia e risco abstrato
+limitado (atraso/custo, nunca perda punitiva); descobertas
+astronômicas desbloqueando possibilidades reais e registradas no
+histórico; colônias/territórios novos reusando as colônias distantes
+existentes, com recursos, ambiente, capacidade populacional,
+potencial econômico/científico, logística e manutenção; redes de
+transporte interestelar (centros logísticos, estações de conexão,
+rotas comerciais/passageiros/recursos, abastecimento e comunicação)
+com distância afetando custo/tempo/capacidade/gargalo; cartografia
+cósmica (registrar regiões/sistemas, marcar rotas, comparar recursos
+e regiões, descobertas históricas, compartilhar com aliados no
+servidor com privacidade/opt-in e idempotência); competição por
+oportunidades entre civilizações simuladas rotuladas e jogadores com
+regulação diplomática/comercial/administrativa (reivindicação,
+janela de exploração, mediação, administração compartilhada), sem
+conflito injusto nem roubo de progresso; relatórios de exploração;
+integração com economia, ciência, energia, logística, população,
+diplomacia, colônias, mercado, missões/conquistas, eventos, save,
+offline no teto de 8h e multiplayer autoritativo. Determinístico
+por regras, agregado, sem API externa; ~zero jogadores reais
+declarado; saves preservados (campo e schema aditivos). Detalhes,
+evidências e limitações honestas em `docs/FASE20.md`.

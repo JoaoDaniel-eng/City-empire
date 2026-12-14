@@ -14,7 +14,7 @@ export const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.14.0-beta · Universo vivo e história dinâmica · PWA instalável · nuvem opcional',
+    version: '1.15.0-beta · Expansão cósmica integrada · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -80,7 +80,7 @@ export const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.14.0-beta · Living universe & dynamic history · installable PWA · cloud optional',
+    version: '1.15.0-beta · Integrated cosmic expansion · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -146,7 +146,7 @@ export const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.14.0-beta · Universo vivo e historia dinámica · PWA instalable · nube opcional',
+    version: '1.15.0-beta · Expansión cósmica integrada · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -327,6 +327,11 @@ export const MISSION_I18N = {
   a_uni_voto: ['🗳️ Voice among civilizations', 'Vote in 3 global-organization resolutions', '🗳️ Voz entre civilizaciones', 'Vota en 3 resoluciones de organizaciones globales'],
   a_hum_participacao: ['🗳️ Community voice', 'Decide 3 consultations or community demands', '🗳️ Voz de la comunidad', 'Decide 3 consultas o demandas comunitarias'],
   a_hum_turismo: ['🧳 Desired destination', 'Reach tourism 60 (cultural, historical, natural and space)', '🧳 Destino deseado', 'Alcanza turismo 60 (cultural, histórico, natural y espacial)'],
+  a_exp_primeira_expedicao: ['🧭 First cosmic expedition', 'Complete 1 advanced expedition to a new region', '🧭 Primera expedición cósmica', 'Completa 1 expedición avanzada a una región nueva'],
+  a_exp_descobertas: ['🔭 Cosmic discoveries', 'Make 4 astronomical discoveries', '🔭 Descubrimientos cósmicos', 'Haz 4 descubrimientos astronómicos'],
+  a_exp_territorio: ['🏝️ New territory', 'Found 1 colony in a new interstellar region', '🏝️ Territorio nuevo', 'Funda 1 colonia en una región interestelar nueva'],
+  a_exp_rede: ['🛰️ Interstellar network', 'Have 3 hubs and 3 routes in the cosmic expansion', '🛰️ Red interestelar', 'Ten 3 centros y 3 rutas en la expansión cósmica'],
+  a_exp_mediacao: ['⚖️ Regulated competition', 'Mediate 1 dispute over a cosmic opportunity', '⚖️ Competencia regulada', 'Media 1 disputa por una oportunidad cósmica'],
 };
 
 let currentLanguage = 'pt-BR';

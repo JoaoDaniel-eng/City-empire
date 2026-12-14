@@ -235,6 +235,12 @@ export const ACHIEVEMENTS = [
   { id: 'a_uni_emergente', title: '✨ Testemunha do emergente', desc: 'Presencie 5 acontecimentos emergentes com causa identificável', metric: 'uni19Emergent', target: 5, rewardCoins: 40000, rewardGems: 55 },
   { id: 'a_uni_organizacoes', title: '🌐 Cidadão do universo', desc: 'Adira a 3 organizações globais', metric: 'uni19Orgs', target: 3, rewardCoins: 25000, rewardGems: 40 },
   { id: 'a_uni_voto', title: '🗳️ Voz entre civilizações', desc: 'Vote em 3 resoluções de organizações globais', metric: 'uni19Votes', target: 3, rewardCoins: 35000, rewardGems: 50 },
+  // Fase 20: expansão cósmica integrada
+  { id: 'a_exp_primeira_expedicao', title: '🧭 Primeira expedição avançada', desc: 'Envie 1 expedição a uma região interestelar', metric: 'exp20Expeditions', target: 1, rewardCoins: 60000, rewardGems: 50 },
+  { id: 'a_exp_descobertas', title: '🔭 Cartógrafo de fronteira', desc: 'Registre 4 descobertas astronômicas', metric: 'exp20Discoveries', target: 4, rewardCoins: 90000, rewardGems: 70 },
+  { id: 'a_exp_territorio', title: '🏙️ Território interestelar', desc: 'Funde 1 território numa região nova', metric: 'exp20Colonies', target: 1, rewardCoins: 120000, rewardGems: 90 },
+  { id: 'a_exp_rede', title: '🛰️ Rede interestelar', desc: 'Abra 4 rotas da rede de transporte interestelar', metric: 'exp20Routes', target: 4, rewardCoins: 80000, rewardGems: 60 },
+  { id: 'a_exp_mediacao', title: '⚖️ Mediador cósmico', desc: 'Medie 2 competições por oportunidades', metric: 'exp20Mediations', target: 2, rewardCoins: 70000, rewardGems: 55 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

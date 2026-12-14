@@ -83,6 +83,12 @@ import {
   fundUniverseRecovery, joinUniverseOrg, leaveUniverseOrg,
   contributeUniverseProgram, voteUniverseResolution,
 } from '../core/universe.js';
+import {
+  expansionPanel, startExpedition20, chartRegion20, markRegion20,
+  foundExpansionColony, buildExpansionHub, createExpansionRoute,
+  markExpansionRoute, setCartographySharing20, shareCartography20,
+  claimOpportunity20,
+} from '../core/expansion.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1835,7 +1841,7 @@ const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
   ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
   ['sociedade17', '👥 Sociedade & cultura'], ['futuro18', '🚀 Futuro'],
-  ['universo19', '🌌 Universo'],
+  ['universo19', '🌌 Universo'], ['expansao20', '🗺️ Expansão cósmica'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -3253,6 +3259,220 @@ function renderUniverse19(body, now) {
   if (queryInput) queryInput.onchange = () => { uni19TimelineQuery = queryInput.value; renderWorld(); };
 }
 
+// ---------- Fase 20: expansão cósmica integrada (offline) ----------
+function expansionMapSvg(p) {
+  const stars = Array.from({ length: 70 }, (_, i) => {
+    const x = ((i * 37) % 100); const y = ((i * 53) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#e7f5ff" opacity="0.75"/>`;
+  }).join('');
+  const pos = (id) => id === 'origem' ? { x: 50, y: 62 }
+    : p.regions.find((r) => r.id === id);
+  const routeLines = p.routes.map((r) => {
+    const a = pos(r.from); const b = pos(r.to);
+    if (!a || !b) return '';
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${r.bottleneck ? '#ffa94d' : '#69db7c'}" stroke-width="${r.marked ? 1.1 : 0.6}" stroke-dasharray="1.8 1.2" opacity="0.9"><title>${escHtml(r.kindName)} ${escHtml(r.from)} → ${escHtml(r.to)}</title></line>`;
+  }).join('');
+  const bodies = p.regions.map((r) => {
+    const locked = !r.gate.ok;
+    return `<g opacity="${locked ? 0.45 : 1}">
+      <circle cx="${r.x}" cy="${r.y}" r="${r.territory ? 5.2 : 4.2}" fill="#1b2a4a"
+        stroke="${r.territory ? '#ffd43b' : r.state.charted ? '#69db7c' : '#b197fc'}"
+        stroke-width="${r.territory ? 1.4 : 0.9}"/>
+      <text x="${r.x}" y="${r.y + 1.6}" font-size="4" text-anchor="middle">${r.name.split(' ')[0]}</text>
+      <text x="${r.x}" y="${r.y + 8.6}" font-size="2.7" text-anchor="middle" fill="#e7f5ff" font-weight="bold">${escHtml(r.name.slice(2))}${locked ? ' 🔒' : ''}</text>
+      <text x="${r.x}" y="${r.y + 11.8}" font-size="2.2" text-anchor="middle" fill="#d0bfff">${r.territory ? `${escHtml(r.territory.colony.name)} · 👥 ${fmt(r.territory.colony.pop)}` : `conhecimento ${Math.round(r.state.knowledge)}% · dist. ${r.distance}`}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 104" style="width:100%;height:auto;background:linear-gradient(#070b1f,#1b1040 60%,#2b1a5e);border-radius:14px" role="img" aria-label="Mapa da expansão cósmica com regiões, territórios e rotas">
+    ${stars}${routeLines}
+    <g><circle cx="50" cy="62" r="4.4" fill="#1b2a4a" stroke="#ffd43b" stroke-width="1.2"/>
+    <text x="50" y="63.6" font-size="4" text-anchor="middle">🌍</text>
+    <text x="50" y="70.4" font-size="2.7" text-anchor="middle" fill="#e7f5ff" font-weight="bold">Origem</text></g>
+    ${bodies}
+  </svg>
+  <p class="online-note">Mapa vertical da expansão: anel dourado = território seu,
+  verde = região cartografada, linha verde = rota da rede (laranja = gargalo),
+  🔒 = requisito de classificação/ciência/energia/infraestrutura.</p>`;
+}
+function renderExpansion20(body, now) {
+  const p = expansionPanel(state, now);
+  const rep = p.report;
+  let html = `<p class="stat-rows">🧭 <b>Expansão cósmica integrada</b>
+    · dia ${fmt(p.day)} · ${escHtml(p.classification.current.name)} (${p.classification.score} pts)
+    · ciência ${p.scienceDone} projetos · energia ${fmt(p.energy.production)}/dia
+    · infraestrutura ${p.infra}</p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    ${p.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${expansionMapSvg(p)}
+    <div class="section-title">📊 Relatório de exploração</div>
+    <p class="stat-rows">Regiões conhecidas <b>${rep.regionsKnown}/8</b>
+    · pesquisadas <b>${rep.regionsSurveyed}</b> · cartografadas <b>${rep.regionsCharted}</b>
+    · expedições ativas <b>${rep.activeExpeditions}</b> · descobertas <b>${rep.discoveries}/16</b><br>
+    Territórios <b>${rep.territories}</b> (👥 ${fmt(rep.territoryPopulation)})
+    · hubs <b>${rep.hubs}</b> · rotas <b>${rep.routes}</b> (${rep.bottlenecks} com gargalo)
+    · regulações ativas <b>${rep.activeClaims}</b><br>
+    Custos 🪙 ${fmt(rep.costs)} · receitas 🪙 ${fmt(rep.revenue)}
+    · retorno líquido 🪙 <b>${fmt(rep.netReturn)}</b>
+    · manutenção 🪙 ${fmt(rep.maintenance)} · rotas 🪙 ${fmt(rep.routeRevenue)}
+    · expedições 🪙 ${fmt(rep.expeditionRewards)}<br>
+    <span class="online-note">${escHtml(rep.note)}</span></p>`;
+  if (p.expeditions.length) {
+    html += `<div class="section-title">🚀 Expedições ativas</div>`
+      + p.expeditions.map((e) => worldCard(
+        `${escHtml(e.kindName)} → ${escHtml(e.regionName)}`,
+        `Equipe agregada ${e.team} · faltam ${Math.ceil(e.daysLeft)} dias`
+        + `${e.delayDays ? ` (inclui atraso abstrato de ${e.delayDays}d, com teto)` : ''}`
+        + ` · custo 🪙 ${fmt(e.cost)}`,
+        '') + needBar('Progresso da expedição', e.progressPct)).join('');
+  }
+  html += `<div class="section-title">🌌 Regiões interestelares</div>`;
+  for (const r of p.regions) {
+    const expeditionButtons = Object.entries(p.expeditionKinds)
+      .map(([kind, def]) => {
+        const q = r.quotes.find((x) => x.kind === kind);
+        return `<button class="act-btn" data-exp20-expedition="${r.id}:${kind}" ${r.gate.ok ? '' : 'disabled'}>${escHtml(def.name)} · 🪙 ${fmt(q.cost)} · ${q.totalDays}d</button>`;
+      }).join('');
+    const hubButtons = Object.entries(p.hubKinds)
+      .map(([kind, def]) => `<button class="act-btn" data-exp20-hub="${r.id}:${kind}" ${r.gate.ok ? '' : 'disabled'}>${escHtml(def.name)}</button>`).join('');
+    const claimButtons = Object.entries(p.claimModes)
+      .map(([mode, def]) => `<button class="act-btn" data-exp20-claim="${r.id}:${mode}" ${r.gate.ok && !r.claim ? '' : 'disabled'}>${escHtml(def.name)}</button>`).join('');
+    html += `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(r.name)} <span class="online-note">(${escHtml(r.kind)} · ficção)</span></div>
+      <div class="desc">${escHtml(r.traits)}<br>
+      💡 ${escHtml(r.opportunities)}<br>⚠️ ${escHtml(r.limitations)}<br>
+      Sistema ${escHtml(r.system.name)} · distância ${r.distance} · habitabilidade ${r.habitability}%
+      · recurso ${escHtml(r.resourceName)} · capacidade 👥 ${fmt(r.popCap)}
+      · potencial econômico ${r.econPotential} · científico ${r.sciencePotential}<br>
+      Conhecimento <b>${Math.round(r.state.knowledge)}/100</b>
+      ${r.state.surveyed ? '· ✅ pesquisada' : ''}${r.state.charted ? '· 🗺️ cartografada' : ''}
+      ${r.state.shared ? '· 🤝 mapa compartilhado (opt-in)' : ''}
+      · rival ${escHtml(r.rival)} interesse ${Math.round(r.state.rivalInterest)}
+      ${r.claim ? `<br>⚖️ Regulação ativa: ${escHtml(p.claimModes[r.claim.mode].name)} até o dia ${fmt(r.claim.endsDay)} (sua fatia ${r.claim.playerShare}% · rival ${r.claim.rivalShare}%)` : ''}
+      ${r.territory ? `<br>🏙️ Território <b>${escHtml(r.territory.colony.name)}</b>: 👥 ${fmt(r.territory.colony.pop)}/${fmt(r.territory.popCap)} · satisfação ${r.territory.colony.satisfaction}% · logística ${r.territory.logistics} · manutenção 🪙 ${fmt(r.territory.maintenanceDay)}/dia` : ''}
+      ${r.hubs.length ? `<br>Hubs: ${r.hubs.map((h) => `${escHtml(p.hubKinds[h.kind].name)} nv.${h.level}`).join(' · ')}` : ''}
+      <br>Descobertas: ${r.discoveries.map((d) => `${d.found ? '✅' : '🔒'} ${escHtml(d.name)} (${escHtml(d.effect)})`).join('<br>')}
+      ${r.gate.ok ? '' : `<br><span class="online-note">🔒 ${escHtml(r.gate.error)} Requer ciência ${r.scienceMin}, energia ${r.energyMin}/dia, infraestrutura ${r.infraMin}.</span>`}
+      </div></div></div>
+      ${needBar('Conhecimento da região', r.state.knowledge)}
+      <div class="actions">${expeditionButtons}</div>
+      <div class="actions">
+        <button class="act-btn" data-exp20-chart="${r.id}" ${r.gate.ok && !r.state.charted ? '' : 'disabled'}>🗺️ Cartografar (🪙 50.000)</button>
+        <button class="act-btn" data-exp20-mark="${r.id}">📍 Marcar no mapa</button>
+        <button class="act-btn primary" data-exp20-colony="${r.id}" ${r.gate.ok && r.state.surveyed && !r.territory ? '' : 'disabled'}>🏙️ Fundar território</button>
+        <button class="act-btn" data-exp20-share="${r.id}" ${r.state.charted ? '' : 'disabled'}>🤝 Compartilhar mapa (aliada simulada)</button>
+      </div>
+      <div class="actions">${hubButtons}</div>
+      <div class="actions">${claimButtons}</div>
+    </div>`;
+  }
+  html += `<div class="section-title">🛰️ Rede de transporte interestelar</div>
+    <p class="online-note">Distância afeta custo de abertura, custo diário, tempo de trânsito e fluxo. Hub logístico amplia capacidade; estação de conexão reduz custo/tempo; gargalo é declarado, nunca punição escondida.</p>
+    <label class="field-label" for="exp20-route-from">De</label>
+    <select id="exp20-route-from" class="online-input">
+      <option value="origem">🌍 Origem</option>
+      ${p.regions.map((r) => `<option value="${r.id}">${escHtml(r.name)}</option>`).join('')}
+    </select>
+    <label class="field-label" for="exp20-route-to">Para</label>
+    <select id="exp20-route-to" class="online-input">
+      ${p.regions.map((r) => `<option value="${r.id}">${escHtml(r.name)}</option>`).join('')}
+      <option value="origem">🌍 Origem</option>
+    </select>
+    <label class="field-label" for="exp20-route-kind">Tipo de rota</label>
+    <select id="exp20-route-kind" class="online-input">
+      ${Object.entries(p.routeKinds).map(([id, def]) => `<option value="${id}">${escHtml(def.name)} — ${escHtml(def.desc)}</option>`).join('')}
+    </select>
+    <label class="field-label" for="exp20-route-cap">Capacidade nominal/dia</label>
+    <input id="exp20-route-cap" class="online-input" type="number" min="1" max="200" value="40">
+    <div class="panel-actions"><button class="act-btn primary" id="exp20-route-create">🛰️ Abrir rota</button></div>`
+    + (p.routes.length ? p.routes.map((r) => worldCard(
+      `${escHtml(r.kindName)} · ${escHtml(r.from)} → ${escHtml(r.to)}${r.marked ? ' 📍' : ''}`,
+      `Distância ${r.quote.distance} · trânsito ${r.quote.transitDays}d · capacidade efetiva ${r.quote.effectiveCapacity}/dia`
+      + ` · fluxo recente ${r.lastFlow}/dia${r.bottleneck ? ' · ⚠️ gargalo' : ''}`
+      + `<br>Movido ${fmt(r.totalMoved)} · custo 🪙 ${fmt(r.totalCost)} · receita 🪙 ${fmt(r.totalRevenue)}`,
+      `<button class="act-btn" data-exp20-route-mark="${r.id}">${r.marked ? 'Desmarcar rota' : '📍 Marcar rota'}</button>`)).join('')
+      : '<p class="online-note">Nenhuma rota da rede ainda. Cartografe/pesquise uma região e abra a primeira.</p>');
+  html += `<div class="section-title">🗺️ Cartografia cósmica e privacidade</div>
+    <p class="stat-rows">Compartilhamento: <b>${p.cartography.shareOptIn ? 'ligado (opt-in)' : 'desligado (privacidade padrão)'}</b>
+    ${p.cartography.sharedWith.length ? `· compartilhado com ${p.cartography.sharedWith.map(escHtml).join(', ')}` : ''}
+    ${p.marks.length ? `<br>Marcos: ${p.marks.map((m) => `📍 ${escHtml(m.label)} (${escHtml(m.regionId)}, dia ${fmt(m.day)})`).join(' · ')}` : ''}</p>
+    <div class="panel-actions">
+      <button class="act-btn" id="exp20-share-toggle">${p.cartography.shareOptIn ? 'Desligar compartilhamento' : 'Ligar compartilhamento (opt-in)'}</button>
+    </div>
+    <div class="section-title">⚖️ Comparação de regiões</div>
+    <p class="stat-rows">${p.comparison.map((r) => `${escHtml(r.name)}: distância ${r.distance} · ${escHtml(r.resource)} · econômico ${r.econPotential} · científico ${r.sciencePotential} · conhecimento ${r.knowledge}% · rival ${Math.round(r.rivalInterest)}`).join('<br>')}</p>
+    <div class="section-title">🔭 Descobertas astronômicas</div>`
+    + p.discoveries.map((d) => worldCard(
+      `${d.found ? '✅' : '🔒'} ${escHtml(d.name)}`,
+      `${escHtml(d.kind)} em ${escHtml(d.regionName)} · conhecimento ${d.knowledge}+<br>${escHtml(d.effect)}`,
+      '')).join('')
+    + `<div class="section-title">📜 Histórico da expansão</div>`
+    + (p.history.length ? p.history.slice(0, 25).map((h) => worldCard(
+      `Dia ${fmt(h.day)} — ${escHtml(h.title)}`, escHtml(h.body), '')).join('')
+      : '<p class="online-note">Nenhum registro ainda: envie a primeira expedição.</p>');
+  body.innerHTML = html;
+  body.querySelectorAll('[data-exp20-expedition]').forEach((btn) => {
+    btn.onclick = () => {
+      const [regionId, kind] = btn.dataset.exp20Expedition.split(':');
+      worldAct(startExpedition20(state, regionId, kind, Date.now()),
+        'Expedição enviada! 🚀');
+    };
+  });
+  body.querySelectorAll('[data-exp20-chart]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      chartRegion20(state, btn.dataset.exp20Chart, Date.now()),
+      'Região cartografada! 🗺️');
+  });
+  body.querySelectorAll('[data-exp20-mark]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      markRegion20(state, btn.dataset.exp20Mark,
+        'Marco de interesse', Date.now()), 'Marco registrado! 📍');
+  });
+  body.querySelectorAll('[data-exp20-colony]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      foundExpansionColony(state, btn.dataset.exp20Colony, {}, Date.now()),
+      'Território fundado! 🏙️');
+  });
+  body.querySelectorAll('[data-exp20-share]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      shareCartography20(state, btn.dataset.exp20Share,
+        p.partners[0], Date.now()), 'Mapa compartilhado com opt-in! 🤝');
+  });
+  body.querySelectorAll('[data-exp20-hub]').forEach((btn) => {
+    btn.onclick = () => {
+      const [regionId, kind] = btn.dataset.exp20Hub.split(':');
+      worldAct(buildExpansionHub(state, regionId, kind, Date.now()),
+        'Hub construído/atualizado! 🛰️');
+    };
+  });
+  body.querySelectorAll('[data-exp20-claim]').forEach((btn) => {
+    btn.onclick = () => {
+      const [regionId, mode] = btn.dataset.exp20Claim.split(':');
+      worldAct(claimOpportunity20(state, regionId, mode, Date.now()),
+        'Competição regulada registrada! ⚖️');
+    };
+  });
+  body.querySelectorAll('[data-exp20-route-mark]').forEach((btn) => {
+    btn.onclick = () => {
+      const route = p.routes.find((r) => r.id === btn.dataset.exp20RouteMark);
+      worldAct(markExpansionRoute(state, btn.dataset.exp20RouteMark,
+        !(route && route.marked), Date.now()), 'Rota marcada no mapa! 📍');
+    };
+  });
+  const routeCreate = $('exp20-route-create');
+  if (routeCreate) routeCreate.onclick = () => worldAct(
+    createExpansionRoute(state, {
+      from: $('exp20-route-from').value, to: $('exp20-route-to').value,
+      kind: $('exp20-route-kind').value,
+      capacity: Number($('exp20-route-cap').value) || 40,
+    }, Date.now()), 'Rota interestelar aberta! 🛰️');
+  const shareToggle = $('exp20-share-toggle');
+  if (shareToggle) shareToggle.onclick = () => worldAct(
+    setCartographySharing20(state,
+      { shareOptIn: !p.cartography.shareOptIn }, Date.now()),
+    p.cartography.shareOptIn
+      ? 'Compartilhamento desligado (mapas voltaram a privados).'
+      : 'Compartilhamento ligado por opt-in.');
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -3272,6 +3492,7 @@ function renderWorld() {
   if (worldTab === 'sociedade17') { renderHuman17(body, now); return; }
   if (worldTab === 'futuro18') { renderFuture18(body, now); return; }
   if (worldTab === 'universo19') { renderUniverse19(body, now); return; }
+  if (worldTab === 'expansao20') { renderExpansion20(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -4307,7 +4528,7 @@ function renderCosmos(body, now) {
         <p class="online-note">Sem a confirmação acima, projeto irreversível não começa. Custos, limites,
         riscos e consequências aparecem no cartão do projeto; progresso é gradual.</p>`;
   } else if (cosmosSubTab === 'interestelar') {
-    html += `<div class="section-title">✨ Colônias distantes (${panel.distantColonies.length}/4)</div>`
+    html += `<div class="section-title">✨ Colônias distantes (${panel.distantColonies.length}/10)</div>`
       + (panel.distantColonies.map((c) => worldCard(
         `${escHtml(c.system.name)} · ${escHtml(c.name)}`,
         `👥 ${fmt(c.pop)} · 😊 ${Math.round(c.satisfaction)}% · cultura ${escHtml(c.culture)}`

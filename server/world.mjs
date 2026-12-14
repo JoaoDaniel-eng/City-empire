@@ -59,6 +59,7 @@ import { ensureEcosystemState, tickEcosystems, ecosystemView }
 import { ensureHumanState, tickHuman, humanView } from './human.mjs';
 import { ensureFutureState, tickFuture, futureView } from './future.mjs';
 import { ensureUniverseState, tickUniverse, universeView } from './universe.mjs';
+import { ensureExpansionState, tickExpansion, expansionView } from './expansion.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -358,6 +359,8 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   // Fase 19: universo vivo/história/organizações sobre os sistemas
   // existentes (aditivo, sem duplicar).
   ensureUniverseState(state);
+  // Fase 20: expansão cósmica (regiões/interesse simulado, aditivo).
+  ensureExpansionState(state);
   return state;
 }
 
@@ -812,6 +815,9 @@ function tickDay(state, history) {
   // acontecimentos emergentes com causa, organizações e história) —
   // agregado e determinístico, evolui na ausência dentro dos limites.
   tickUniverse(state, history);
+  // Fase 20: regiões interestelares e expedições simuladas rotuladas —
+  // agregado e determinístico, sem tocar progresso de jogadores.
+  tickExpansion(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1040,6 +1046,23 @@ export function validateWorldState(state) {
       bad('universe19.series acima do teto');
     }
   }
+  // Fase 20 (quando presente): regiões dentro das faixas e tetos.
+  if (state.expansion20 && state.expansion20.regions) {
+    for (const [regionId, rec] of Object.entries(state.expansion20.regions)) {
+      if (!(rec.knowledge >= 0 && rec.knowledge <= 100)) {
+        bad(`expansion20.${regionId}.knowledge fora de 0..100`);
+      }
+      for (const [civId, v] of Object.entries(rec.interest || {})) {
+        if (!(v >= 0 && v <= 100)) {
+          bad(`expansion20.${regionId}.interest.${civId} fora de 0..100`);
+        }
+      }
+    }
+    if (Array.isArray(state.expansion20.history)
+        && state.expansion20.history.length > 200) {
+      bad('expansion20.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1093,6 +1116,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     futureTechnologies: futureView(state),
     // Fase 19: universo vivo/história/organizações/inteligência global.
     universe: universeView(state),
+    // Fase 20: expansão cósmica (regiões, interesse simulado, história).
+    expansion: expansionView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1129,6 +1154,7 @@ export function createWorldService(db, options = {}) {
     ensureHumanState(state); // migração aditiva Fase 17
     ensureFutureState(state); // migração aditiva Fase 18
     ensureUniverseState(state); // migração aditiva Fase 19
+    ensureExpansionState(state); // migração aditiva Fase 20
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

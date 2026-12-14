@@ -11,7 +11,7 @@ Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-PACOTE-15-19.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 19 — 1.14.0-beta, NO AR)
+## Como jogar agora (Fase 20 — 1.15.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -20,7 +20,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~1.400 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~1.500 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -81,7 +81,14 @@ com filtros/busca, acontecimentos emergentes com causa, inteligência
 estratégica global, organizações globais com votação anti-manipulação,
 rankings históricos e personalização local sem vantagem competitiva —
 offline e no servidor (aba **🌌 Universo** no Online, com programas
-coletivos em escrow). Sem servidor, essas áreas mostram
+coletivos em escrow). A aba **🗺️ Expansão cósmica** (Fase 20) abre
+8 regiões interestelares novas com expedições avançadas, descobertas
+com efeitos reais, territórios, hubs e rotas interestelares,
+cartografia com privacidade/opt-in e competição regulada por
+oportunidades (rival simulada rotulada, sem roubo de progresso) —
+offline com mapa e relatório de exploração, e no servidor (aba
+**🗺️ Expansão** no Online) com mapas compartilhados opt-in e
+regulações em escrow entre jogadores. Sem servidor, essas áreas mostram
 indisponibilidade clara e o jogo offline continua completo — nada é
 simulado. Deploy (Render gratuito + Neon Postgres):
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -94,7 +101,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 377 testes: simulação + backend + Postgres + Fases 4–19
+npm test           # 399 testes: simulação + backend + Postgres + Fases 4–20
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

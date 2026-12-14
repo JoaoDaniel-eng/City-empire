@@ -64,6 +64,9 @@ export const BACKUP_TABLES = [
   // Fase 19 (universo vivo; programas antes das contribuições)
   'uni_settings', 'uni_profiles', 'uni_memberships', 'uni_programs',
   'uni_contributions', 'uni_votes', 'uni_history',
+  // Fase 20 (expansão cósmica; reivindicações antes das contribuições)
+  'exp_settings', 'exp_profiles', 'exp_charts', 'exp_claims',
+  'exp_contributions', 'exp_history',
 ];
 
 function checksumOf(tables) {

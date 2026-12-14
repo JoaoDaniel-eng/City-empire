@@ -71,9 +71,9 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('versão 1.14.0-beta, schema v15 e overview honesto da sociedade', async () => {
-  assert.equal(BETA_VERSION, '1.14.0-beta');
-  assert.equal(SCHEMA_VERSION, 15);
+test('versão 1.15.0-beta, schema v16 e overview honesto da sociedade', async () => {
+  assert.equal(BETA_VERSION, '1.15.0-beta');
+  assert.equal(SCHEMA_VERSION, 16);
   const version = await api('/api/version');
   assert.equal(version.data.features.globalSociety, true);
   const noAuth = await api('/api/society/overview');
@@ -667,7 +667,7 @@ test('backup inclui tabelas da sociedade e restaura íntegro', async () => {
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 15);
+  assert.equal(backup.schemaVersion, 16);
   assert.ok(backup.counts.soc_orgs >= 2);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
@@ -738,7 +738,7 @@ test('Postgres (pg-mem): migração v8, organização, ordem e contrato', async 
   };
   try {
     const health = await pgApi('/health');
-    assert.equal(health.data.schemaVersion, 15);
+    assert.equal(health.data.schemaVersion, 16);
     const reg = async (email) => {
       const r = await pgApi('/api/auth/register', { method: 'POST',
         body: { email, password: 'senha-forte-123', displayName: email,

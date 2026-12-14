@@ -20,8 +20,8 @@ function hashC(s) {
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0) / 4294967296;
 }
-export const COSMOS_LIMITS = { megaprojectsActive: 9, systems: 6, distantColonies: 4,
-  interstellarRoutes: 12, terraformActive: 8, energyPerType: 20, history: 40,
+export const COSMOS_LIMITS = { megaprojectsActive: 9, systems: 14, distantColonies: 10,
+  interstellarRoutes: 24, terraformActive: 8, energyPerType: 20, history: 40,
   automationHistory: 40, agreements: 12 };
 
 // ---------- Classificação de civilização (capacidades reais) ----------
@@ -223,6 +223,33 @@ export const STAR_SYSTEMS = [
   { id: 'nuvem_icaro', name: '🟣 Nuvem de Ícaro', distance: 60, classMin: 5, x: 50, y: 8,
     planets: 'Enxame de habitats e asteroides ricos (ficção).',
     resources: 'Científicos e componentes.', habitability: 35 },
+  // Fase 20: sistemas das novas regiões interestelares (ficção rotulada;
+  // a camada de regiões/expedições/cartografia vive em expansion.js e
+  // reusa exploração/colônia distante/rota daqui, sem duplicar).
+  { id: 'porto_corredor', name: '⚓ Porto do Corredor', distance: 66, classMin: 3, x: 18, y: 48,
+    planets: 'Porto natural entre rotas longas (ficção).',
+    resources: 'Logística e comércio interestelar.', habitability: 52 },
+  { id: 'aurora_prime', name: '🌅 Aurora Prime', distance: 72, classMin: 3, x: 82, y: 44,
+    planets: 'Aglomerado jovem de estrelas brilhantes (ficção).',
+    resources: 'Energéticos e materiais avançados.', habitability: 50 },
+  { id: 'forja_distante', name: '🔥 Forja Distante', distance: 78, classMin: 3, x: 12, y: 70,
+    planets: 'Cinturão denso de asteroides metálicos (ficção).',
+    resources: 'Minerais raros em abundância.', habitability: 30 },
+  { id: 'serena_profunda', name: '🌫️ Serena Profunda', distance: 84, classMin: 4, x: 88, y: 66,
+    planets: 'Nebulosa calma com berçários estelares (ficção).',
+    resources: 'Materiais científicos e biológicos.', habitability: 42 },
+  { id: 'jardim_orbital', name: '🌺 Jardim Orbital', distance: 88, classMin: 4, x: 34, y: 86,
+    planets: 'Anel de habitats e ecossistemas artificiais (ficção).',
+    resources: 'Biológicos e qualidade de vida.', habitability: 68 },
+  { id: 'observatorio_longe', name: '🔭 Observatório do Longe', distance: 90, classMin: 4, x: 66, y: 86,
+    planets: 'Região escura ideal p/ astronomia profunda (ficção).',
+    resources: 'Ciência de fronteira.', habitability: 38 },
+  { id: 'mare_azul', name: '🌊 Maré Azul', distance: 96, classMin: 4, x: 50, y: 94,
+    planets: 'Mundo oceânico habitável com ilhas-estação (ficção).',
+    resources: 'Biológicos, água e turismo espacial.', habitability: 72 },
+  { id: 'sinal_sem_nome', name: '📡 Sinal sem Nome', distance: 110, classMin: 5, x: 50, y: 4,
+    planets: 'Sistema desconhecido: sinal regular não explicado (ficção).',
+    resources: 'Desconhecidos até explorar.', habitability: 25 },
 ];
 export const starSystem = (id) => STAR_SYSTEMS.find((s) => s.id === id) || null;
 
@@ -567,7 +594,9 @@ export function civilizationClassification(state, now) {
       + logScale((state.stock && state.stock.goods) || 0, 20000) * 0.3, 0, 100)),
     espaco: roundC(clampC(sp.colonies.length * 9 + sats * 1.2
       + sp.counters.missionsDone * 1.5 + co.distantColonies.length * 12
-      + Object.values(co.systems).filter((s) => s.explored).length * 4, 0, 100)),
+      + Object.values(co.systems).filter((s) => s.explored).length * 4
+      + ((state.expansion && state.expansion.counters
+        && state.expansion.counters.discoveries) || 0) * 1.5, 0, 100)),
     planetaria: roundC(clampC(terraformDone * 14
       + co.terraform.reduce((s, t) => s + t.progress / 100, 0) * 6
       + builtTotal * 8, 0, 100)),
@@ -576,7 +605,9 @@ export function civilizationClassification(state, now) {
     recursos: roundC(logScale(resourceTotal, 3000)),
     integracao: roundC(clampC(logScale(sp.counters.tradeVolume + co.counters.tradeVolume, 2000000) * 0.6
       + sp.routes.length * 3 + co.interstellarRoutes.length * 5
-      + co.agreements.length * 3, 0, 100)),
+      + co.agreements.length * 3
+      + ((state.expansion && state.expansion.routes) || []).length * 3
+      + ((state.expansion && state.expansion.hubs) || []).length * 2, 0, 100)),
     administracao: roundC(clampC((state.managers || []).length * 6
       + sp.colonies.reduce((s, c) => s + c.adminLevel, 0) * 2
       + (co.discoveries.done.includes('computacao_avancada') ? 15 : 0)
@@ -771,7 +802,13 @@ export function energyBalance(state, co) {
     + c.megaprojects.filter((p) => p.status === 'active')
       .reduce((s, p) => s + megastructure(p.kind).energyUse * 0.6, 0)
     + MEGASTRUCTURES.reduce((s, m) => s + m.energyUse * (c.built[m.id] || 0), 0)
-    + c.terraform.filter((t) => t.status === 'active').length * 15;
+    + c.terraform.filter((t) => t.status === 'active').length * 15
+    // Fase 20: hubs/rotas/expedições da expansão consomem da mesma rede.
+    + ((state.expansion && state.expansion.hubs) || [])
+      .reduce((sum, h) => sum + 6 * (h.level || 1), 0)
+    + ((state.expansion && state.expansion.routes) || []).length * 4
+    + ((state.expansion && state.expansion.expeditions) || [])
+      .filter((e) => e.status === 'active').length * 10;
   consumption *= (1 - efficiency);
   const lossRate = clampC(0.12 * (1 - lossCut), 0.02, 0.12);
   const losses = production * lossRate;
@@ -1311,7 +1348,14 @@ function stepCosmosChunk(state, hours, now, lines) {
       colony.stock -= move;
       const res = sys.id === 'vega_ficticia' ? 'biologicos'
         : sys.id === 'kepler_serena' ? 'minerais_raros'
-          : sys.id === 'nuvem_icaro' ? 'cientificos' : 'materiais_avancados';
+          : sys.id === 'nuvem_icaro' ? 'cientificos'
+            : sys.id === 'forja_distante' ? 'minerais_raros'
+              : sys.id === 'serena_profunda' || sys.id === 'observatorio_longe'
+                || sys.id === 'sinal_sem_nome' ? 'cientificos'
+                : sys.id === 'jardim_orbital' || sys.id === 'mare_azul'
+                  ? 'biologicos'
+                  : sys.id === 'aurora_prime' ? 'energeticos'
+                    : 'materiais_avancados';
       co.resources[res] = Math.min(1e7, (co.resources[res] || 0) + move * 0.2);
       const cost = move * sys.distance * 2 * discount;
       const paidCost = Math.min(state.coins, cost);

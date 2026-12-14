@@ -482,3 +482,32 @@ reais, declarado nas respostas.
 | POST | `/api/universe/ranking` | Opt-in do ranking público de prestígio do universo |
 | POST | `/api/universe/settings` | Personalização local validada (nunca aplicada ao mundo compartilhado) |
 | GET | `/api/admin/universe/summary` | (admin) Resumo do universo e contagens |
+
+## Fase 20 — expansão cósmica integrada
+
+8 regiões interestelares fictícias evoluem no tick do servidor
+(interesse das civilizações simuladas rotuladas, conhecimento
+coletivo e descobertas por expedições simuladas espaçadas);
+`/api/world` expõe a visão em `expansion`. Cartografia entre
+jogadores é privada por padrão: mapa só aparece para outros com
+`shared` **e** opt-in do dono (desligar revoga tudo). Competição por
+oportunidades é regulada (reivindicação, janela de exploração,
+mediação, administração compartilhada) com escrow da cidade
+sincronizada, fatias com teto (rival simulada mantém ≥ 25%),
+idempotência e reembolso de 90% na expiração/cancelamento (10% de
+custo administrativo declarado); ninguém perde progresso. Feature
+flag: `cosmicExpansion`. ~Zero jogadores reais, declarado nas
+respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/expansion` | (público) Regiões, interesse simulado, histórico e contadores |
+| GET | `/api/expansion/report` | (público) Mesmo relatório de exploração do servidor |
+| GET | `/api/expansion/regions/:id` | (público) Detalhe de uma região fictícia |
+| GET | `/api/expansion/overview` | Meu prestígio/opt-ins, meus mapas, mapas compartilhados opt-in, regulações, ranking opt-in |
+| POST | `/api/expansion/privacy` | Opt-in de compartilhamento de mapa e ranking (desligar revoga mapas) |
+| POST | `/api/expansion/chart` | Registrar mapa de região (conhecimento 0–100, compartilhado só com opt-in), idempotente |
+| POST | `/api/expansion/claims` | Abrir regulação (região/modo/moedas em escrow), idempotente |
+| POST | `/api/expansion/claims/:id/contribute` | Contribuir moedas em escrow, idempotente |
+| POST | `/api/expansion/claims/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow |
+| GET | `/api/admin/expansion/summary` | (admin) Resumo da expansão e contagens |
