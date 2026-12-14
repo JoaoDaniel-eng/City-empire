@@ -2,10 +2,10 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.4.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.5.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
-Fase 8 e, na Fase 9, civilizações/eras/mundo dinâmico 100% offline —
-`docs/FASE9.md`);
+Fase 8, civilizações/eras da Fase 9 e, na Fase 10, universo persistente
+autoritativo no servidor com espelho offline — `docs/FASE10.md`);
 ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 `docs/FASE7.md`.
 
@@ -26,6 +26,8 @@ ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 - Traduzir textos novos (Fases 5–8) para EN/ES (corpo do painel do assistente incluído).
 - Playtest do assistente/automação da Fase 8 e ajuste de pesos/limiares com retorno real.
 - Playtest do ritmo de eras/ciência/megaprojetos da Fase 9 e da clareza do Painel Global.
+- Playtest do ritmo do mundo vivo da Fase 10 (calendário 1 dia = 1h real,
+  preços do mercado mundial, recompensas de projetos coletivos).
 - Seletor completo de atribuição de gestores; cobertura de serviços por
   região exibida serviço a serviço.
 - Exportar/importar save pelo jogador; armazenar/desfazer construção;

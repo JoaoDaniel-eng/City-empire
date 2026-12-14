@@ -1,6 +1,6 @@
 # City Empire — Status honesto por fase
 
-Última atualização: 2026-12-14 — **Fase 8 (1.3.0-beta)**: assistente do prefeito e inteligência determinística 100% offline (economia com preços/consumo/dívida, população por grupos, 8 personagens, governança, planejamento, logística, eventos contextuais, automação configurável, cidades simuladas e mundo offline); 144/144 testes. Detalhes em `docs/FASE8.md`. Fase anterior — **Fase 7 (1.2.0-beta)**: PWA instalável, landing oficial em /sobre, códigos promocionais, fidelidade, métricas de negócio e kit de marketing; 123/123 testes. Deploy anterior (1.1.1-beta) verificado: jogo no ar em https://city-empire-6o3n.onrender.com (Render free, Virgínia, serviço `srv-dcfsh8mq1p3s73ah98gg`), banco Neon `city-empire` (`dry-tree-38726139`, aws-us-east-1), código em https://github.com/JoaoDaniel-eng/City-empire (público, autorizado pelo Joao). Verificado em produção em 14/12/2026: /health ok com Postgres, cadastro, sync, eventos, rankings, login admin e exclusão da conta de teste. · Regra: nada é "concluído" sem teste (GDD §18.5).
+Última atualização: 2026-12-14 — **Fase 10 (1.5.0-beta)**: universo persistente autoritativo no servidor (relógio global pelo tempo do servidor, 6 civilizações simuladas, 18 cidades vivas, mercado mundial, eventos/histórico, projetos coletivos) com espelho local offline; 194/194 testes. Detalhes em `docs/FASE10.md`. Fase anterior — **Fase 9 (1.4.0-beta)**: civilizações/eras/mundo dinâmico offline. Antes — **Fase 8 (1.3.0-beta)**: assistente do prefeito e inteligência determinística 100% offline (economia com preços/consumo/dívida, população por grupos, 8 personagens, governança, planejamento, logística, eventos contextuais, automação configurável, cidades simuladas e mundo offline); 144/144 testes. Detalhes em `docs/FASE8.md`. Fase anterior — **Fase 7 (1.2.0-beta)**: PWA instalável, landing oficial em /sobre, códigos promocionais, fidelidade, métricas de negócio e kit de marketing; 123/123 testes. Deploy anterior (1.1.1-beta) verificado: jogo no ar em https://city-empire-6o3n.onrender.com (Render free, Virgínia, serviço `srv-dcfsh8mq1p3s73ah98gg`), banco Neon `city-empire` (`dry-tree-38726139`, aws-us-east-1), código em https://github.com/JoaoDaniel-eng/City-empire (público, autorizado pelo Joao). Verificado em produção em 14/12/2026: /health ok com Postgres, cadastro, sync, eventos, rankings, login admin e exclusão da conta de teste. · Regra: nada é "concluído" sem teste (GDD §18.5).
 
 ## Fase 0 — Viabilidade técnica ✅
 
@@ -511,3 +511,34 @@ comerciais/abstratas, sem destruir cidades nem roubar progresso.
       com migração testada; screenshots mobile do Painel Global/eras/história
 - [ ] Playtest do Joao (ritmo de eras/ciência) e aparelhos Android reais;
       EN/ES do corpo do Painel Global (título já traduzido)
+
+## Fase 10 — Universo persistente e mundo vivo (1.5.0-beta) 🟢
+
+Detalhes, auditoria e números em `docs/FASE10.md`. Universo compartilhado
+autoritativo no servidor + espelho local offline; custo R$ 0; NPCs
+simulados e rotulados; nenhum jogador destrói progresso de outro.
+
+- [x] Estado global persistente (`world_state`/`world_history`/
+      `world_player`/`world_contributions`, schema v6 aditivo, backup/
+      restauração incluindo o mundo testados)
+- [x] Relógio global pelo tempo do servidor (1 dia = 1h real, ano 360d,
+      estações com efeitos explicados, ciclos econômicos), avanço
+      preguiçoso em lotes (máx. 720d/chamada, `pendingDays`), pausa sem salto
+- [x] 6 civilizações independentes no servidor (decisões por regras,
+      determinístico, sem vantagem artificial; estrutura p/ mais — 30 em teste)
+- [x] 18 cidades vivas nomeadas com crescimento/problemas/crise/recuperação
+- [x] Mercado mundial persistente (6 commodities, histórico 60d, propagação
+      de crises) + trade validado/idempotente contra o save sincronizado
+- [x] Acontecimentos globais contextuais, relações persistentes, ambiente
+      global de longo prazo, histórico mundial desde a fundação com filtros
+- [x] Projetos internacionais coletivos (contribuição validada, recompensa
+      idempotente), preparo p/ catástrofes, catástrofes raras/limitadas
+- [x] Aba 🌍 Mundo vivo no Painel Global (resumo, mercados c/ mini-gráfico,
+      trade, projetos, notícias, linha do tempo) + espelho offline rotulado
+      e resumo “o mundo mudou enquanto você estava fora”
+- [x] Admin: visão/integridade do mundo e controle pausar/retomar/avançar auditado
+- [x] **194/194 testes** (165 + 29 da Fase 10); tick 365d ~28ms (6 civs) /
+      ~208ms (30 civs); `/api/world` ~3,2ms média; screenshots mobile
+- [ ] Playtest do Joao (ritmo do calendário/mundo) e Android real;
+      diplomacia entre contas reais segue planejada; teto offline 8h
+      (48h só com condição de progressão)

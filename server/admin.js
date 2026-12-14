@@ -26,7 +26,7 @@ function table(rows, cols) {
 async function refresh() {
   const [overview, metrics, users, cities, events, reports, tickets, missions, purchases, audit,
     ops, economy, satisfaction, experiments, punishments, suggestionsAdmin,
-    business, promo] =
+    business, promo, world] =
     await Promise.all([
       api('/api/admin/overview'), api('/api/admin/metrics'), api('/api/admin/users'),
       api('/api/admin/cities'), api('/api/admin/events'), api('/api/admin/reports'),
@@ -35,6 +35,7 @@ async function refresh() {
       api('/api/admin/satisfaction'), api('/api/admin/experiments'),
       api('/api/admin/punishments'), api('/api/admin/suggestions'),
       api('/api/admin/business-metrics'), api('/api/admin/promo'),
+      api('/api/admin/world'),
     ]);
   $('overview').innerHTML = [
     ['Versão', overview.version], ['Contas', overview.users], ['Convidados', overview.guests],
@@ -222,6 +223,27 @@ async function refresh() {
     };
   });
 
+  // ----- Fase 10: universo persistente -----
+  $('world-summary').textContent =
+    `Dia ${world.calendar.day} · ${world.calendar.dayOfMonth}/${world.calendar.monthName}/ano ${world.calendar.year} · ` +
+    `${world.calendar.seasonName} · ciclo ${world.calendar.cycleName} · revisão ${world.revision}` +
+    `${world.paused ? ' · PAUSADO' : ''}${world.pendingDays ? ` · ${world.pendingDays} dia(s) pendente(s)` : ''} · ` +
+    `integridade: ${world.integrity.ok ? 'ok' : world.integrity.problems.join('; ')}`;
+  $('world-stats').innerHTML = [
+    ['Civilizações', world.civilizations], ['Cidades NPC', world.cities],
+    ['População NPC', world.population], ['Eventos ativos', world.activeEvents.length],
+    ['Histórico', world.historyCount], ['Jogadores no mundo', world.players],
+    ['Contribuições (moedas)', world.contributionsTotal],
+  ].map(([label, value]) => `<div class="stat"><b>${esc(value)}</b>${esc(label)}</div>`).join('');
+  $('world-markets').innerHTML = table(world.markets, [
+    { label: 'Mercado', render: (m) => esc(m.name) },
+    { label: 'Preço', key: 'price' }, { label: 'Base', key: 'basePrice' },
+    { label: 'Oferta', key: 'supply' }, { label: 'Demanda', key: 'demand' },
+    { label: 'Tendência', key: 'trend' },
+  ]) + table(world.projects, [
+    { label: 'Projeto', render: (p) => `${esc(p.emoji)} ${esc(p.name)}` },
+    { label: 'Progresso', render: (p) => `${p.progress} / ${p.goal}${p.completed ? ' · concluído' : ''}` },
+  ]);
   document.querySelectorAll('[data-close-event]').forEach((btn) => {
     btn.onclick = async () => { await api(`/api/admin/events/${btn.dataset.closeEvent}/close`, { method: 'POST', body: {} }); refresh(); };
   });
@@ -276,6 +298,18 @@ $('btn-logout').onclick = async () => {
   location.reload();
 };
 $('btn-refresh').onclick = () => refresh().catch((e) => alert(e.message));
+async function worldControl(action) {
+  try {
+    const days = Number($('world-days').value) || 30;
+    const data = await api('/api/admin/world/control', { method: 'POST',
+      body: action === 'advance' ? { action, days } : { action } });
+    $('world-msg').textContent = `Mundo: ${action} aplicado (dia ${data.calendar.day}, revisão ${data.revision}).`;
+    refresh();
+  } catch (e) { $('world-msg').textContent = e.message; }
+}
+$('btn-world-pause').onclick = () => worldControl('pause');
+$('btn-world-resume').onclick = () => worldControl('resume');
+$('btn-world-advance').onclick = () => worldControl('advance');
 $('btn-backup').onclick = async () => {
   $('backup-msg').textContent = 'Gerando backup…';
   try {

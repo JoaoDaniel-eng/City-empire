@@ -2,7 +2,7 @@
 // Fala com o backend real via cliente puro (src/core/online.js). Sem servidor,
 // mostra indisponibilidade clara; o jogo offline nunca é bloqueado.
 import { createOnlineClient, defaultApiUrl, decideSync, summarizeSave,
-  CLIENT_VERSION, checkCompatibility } from '../core/online.js';
+  CLIENT_VERSION, checkCompatibility, summarizeWorldChanges } from '../core/online.js';
 
 const onlineClient = createOnlineClient({ getApiUrl: () => defaultApiUrl(window.location) });
 let onlineHealth = { ok: false, state: 'unknown' };
@@ -613,9 +613,119 @@ $('conflict-keep-local').onclick = async () => {
 };
 $('conflict-later').onclick = () => $('modal-conflict').classList.remove('open');
 
+// ---------- Fase 10: mundo vivo (ponte p/ o Painel Global em app.js) ----------
+// O estado global é do servidor. Aqui só buscamos, guardamos o espelho
+// local rotulado com a idade e reconciliamos ao reconectar: se a revisão
+// avançou desde o espelho, um resumo aparece uma vez por sessão e o
+// servidor é avisado (worldSeen) quando há conta. Sem servidor, nada é
+// inventado: devolvemos o espelho (se houver) marcado como espelho.
+let liveWorldReconciled = false;
+let liveWorldInFlight = null;
+
+function liveWorldSessionInfo() {
+  return {
+    hasToken: !!onlineClient.session.token,
+    apiUrl: onlineClient.apiUrl || '',
+  };
+}
+function liveWorldMirror() { return onlineClient.loadWorldMirror(); }
+
+async function liveWorldLoad(params = {}) {
+  const filtered = !!(params.category || params.region);
+  if (!filtered && liveWorldInFlight) return liveWorldInFlight;
+  const run = (async () => {
+    const prevMirror = onlineClient.loadWorldMirror();
+    const result = await onlineClient.world({
+      sinceRevision: params.sinceRevision !== undefined
+        ? params.sinceRevision : (prevMirror ? prevMirror.revision : undefined),
+      category: params.category || undefined,
+      region: params.region || undefined,
+      historyLimit: params.historyLimit,
+    });
+    const payload = result && result.data;
+    if (!result.ok || !payload || typeof payload !== 'object' || payload.ok === false) {
+      return {
+        ok: false,
+        offline: !!(result && result.offline),
+        error: (payload && payload.error) || (result && result.error)
+          || 'Servidor do mundo vivo indisponível agora.',
+        data: prevMirror ? prevMirror.data : null,
+        fromMirror: !!prevMirror,
+        mirror: prevMirror,
+        changes: [],
+      };
+    }
+    let changes = prevMirror ? summarizeWorldChanges(prevMirror.data, payload) : [];
+    if (prevMirror && !changes.length && Array.isArray(payload.changesSince)) {
+      changes = payload.changesSince.slice(0, 3)
+        .map((entry) => entry && (entry.title || entry.body)).filter(Boolean);
+    }
+    // Espelho só de busca sem filtro, para não guardar histórico filtrado
+    // como se fosse o mundo inteiro.
+    const mirror = filtered ? prevMirror : onlineClient.saveWorldMirror(payload);
+    const revision = Number(payload.revision) || 0;
+    if (!liveWorldReconciled) {
+      liveWorldReconciled = true;
+      if (prevMirror && revision > prevMirror.revision && changes.length) {
+        toast(`🌍 O mundo mudou enquanto você estava fora: ${changes.join(' ')}`, 7000);
+      }
+    }
+    const lastSeen = payload.player ? Number(payload.player.lastRevision) : NaN;
+    if (onlineClient.session.token && revision > 0
+      && (!Number.isFinite(lastSeen) || lastSeen < revision)) {
+      onlineClient.worldSeen(revision).catch(() => { /* tenta na próxima */ });
+    }
+    return { ok: true, data: payload, fromMirror: false, mirror, changes, error: null };
+  })();
+  if (!filtered) {
+    liveWorldInFlight = run;
+    run.finally(() => { if (liveWorldInFlight === run) liveWorldInFlight = null; });
+  }
+  return run;
+}
+
+// Depois de trade/contribuição/resgate/preparo, o efeito cai no save
+// sincronizado do servidor: baixamos e adotamos a cidade da nuvem para o
+// jogador ver o resultado e um push futuro não desfazer a ação.
+async function liveWorldAdoptCloud() {
+  try {
+    const pulled = await onlineClient.pull();
+    if (!pulled.ok || !pulled.data.hasCity) return false;
+    const loaded = deserializeState(JSON.stringify(pulled.data.save), Date.now());
+    if (loaded.recovered) return false;
+    state = loaded.state;
+    applyOffline(state, Date.now());
+    onlineClient.setRevision(pulled.data.revision);
+    save(); updateHUD();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Ação do mundo vivo com conta: sincroniza antes (a ação usa o save
+// sincronizado), executa uma vez e adota o resultado da nuvem.
+async function liveWorldAct(action) {
+  if (!onlineClient.session.token) {
+    return { ok: false, error: 'Esta ação exige conta e cidade sincronizada. Abra o painel 🌐 Online, entre (pode ser como convidado) e volte aqui.' };
+  }
+  const sync = await onlineSyncNow();
+  if (!sync || !sync.ok) {
+    return { ok: false, error: sync && sync.status === 409
+      ? 'Há um conflito de sincronização entre aparelhos. Resolva no painel 🌐 Online antes de agir no mundo vivo.'
+      : `Não consegui sincronizar sua cidade antes da ação${sync && sync.error ? `: ${sync.error}` : '.'}` };
+  }
+  const result = await action(onlineClient);
+  if (!result.ok) return result;
+  const adopted = await liveWorldAdoptCloud();
+  return { ...result, adopted };
+}
+
 // Sincronização automática: ao abrir (se logado) e ao fechar/ocultar.
 if (!new URLSearchParams(location.search).has('demo')) {
-  onlineSyncOnOpen().catch(() => { /* offline: jogo local segue normal */ });
+  onlineSyncOnOpen().catch(() => { /* offline: jogo local segue normal */ })
+    .then(() => liveWorldLoad())
+    .catch(() => { /* offline: espelho/mundo local seguem normais */ });
   const onlinePushOnClose = () => {
     if (!onlineClient.session.token || !onlineHealth.ok) return;
     save();

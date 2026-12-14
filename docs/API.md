@@ -1,4 +1,4 @@
-# City Empire — API do backend (Fase 7, beta 1.2.0 — no ar em https://city-empire-6o3n.onrender.com)
+# City Empire — API do backend (Fase 10, beta 1.5.0 — no ar em https://city-empire-6o3n.onrender.com)
 
 Base: mesma origem do jogo quando servido pelo backend. Autenticação por
 `Authorization: Bearer <token>` (token opaco, sessão revogável no servidor).
@@ -199,3 +199,26 @@ A atividade é um registro leve e agregado (`activity_days`: no máximo
 `collectionStartedAt` marca o início e períodos sem dado suficiente vêm
 rotulados (`sufficient: false`, valores `null` onde aplicável) — nenhum
 número é estimado retroativamente nem inventado.
+
+## Fase 10 — universo persistente / mundo vivo
+
+Mundo global único e autoritativo no servidor (`server/world.mjs`, schema
+v6). Relógio global pelo tempo do servidor: 1 dia do mundo = 1 hora real
+(`WORLD_DAY_MS`), ano de 360 dias, estações de 90 dias. O avanço é
+preguiçoso em lotes (máx. 720 dias por chamada; restante em
+`calendar.pendingDays`) — não há loop contínuo e o relógio do cliente não
+influencia o mundo. Civilizações/cidades são **simuladas e rotuladas**
+(`simulated: true`). Nenhum jogador altera o estado global diretamente:
+operações são validadas contra o save sincronizado, idempotentes e
+auditadas. Detalhes e desenho em `docs/FASE10.md`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/world` | Retrato público do universo: `revision`, `calendar` (dia/mês/ano/estação/ciclo), `civilizations`, `cities`, `markets` (preço/oferta/demanda/tendência/histórico 60d), `relations`, `events`, `environment`, `projects`, `news`, `history`. Query: `sinceRevision` (→ `changesSince`), `category`, `region`, `historyLimit`. Autenticado inclui `player` (preparo, última revisão, contribuições, resgates) |
+| POST | `/api/world/trade` | (login) `{ resource, quantity, side: 'buy'\|'sell', idempotencyKey }` — compra/vende commodity (`alimentos`, `energia`, `materias_primas`, `industriais`, `tecnologicos`, `estrategicos`) ao preço do servidor contra moedas/estoque do save sincronizado; sem save → `409`; repetir a chave não duplica |
+| POST | `/api/world/projects/:id/contribute` | (login) `{ coins, idempotencyKey }` — contribui p/ projeto internacional coletivo debitando do save sincronizado |
+| POST | `/api/world/projects/:id/claim` | (login) `{ idempotencyKey }` — resgata a recompensa proporcional uma única vez, só com projeto concluído e contribuição > 0 |
+| POST | `/api/world/preparedness` | (login) `{ coins, idempotencyKey }` — investe em preparo p/ catástrofes (0–100, custo crescente por ponto) |
+| POST | `/api/world/seen` | (login) `{ revision }` — registra a última revisão do mundo vista pelo jogador |
+| GET | `/api/admin/world` | (admin) Resumo do universo + integridade (`validateWorldState`) |
+| POST | `/api/admin/world/control` | (admin) `{ action: 'pause'\|'resume'\|'advance', days? }` — controle auditado; pausar não acumula salto ao retomar |

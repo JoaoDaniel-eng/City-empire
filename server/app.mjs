@@ -16,8 +16,10 @@ import { computeLoyalty, loyaltyTitleFor } from './loyalty.mjs';
 import { markdownToHtml, publicPageHtml, supportPageBody } from './site.mjs';
 import { LANDING_SHOTS_JPEG } from './landing-shots.mjs';
 import { MISSIONS, ACHIEVEMENTS } from '../src/data/buildings.js';
+import { createWorldService, WORLD_COMMODITIES, getSaveStock, adjustSaveStock,
+  preparednessPointsFor, projectView } from './world.mjs';
 
-export const BETA_VERSION = '1.4.0-beta';
+export const BETA_VERSION = '1.5.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -86,6 +88,9 @@ export async function createApp(options = {}) {
   const rateBuckets = new Map();
 
   await seed(db, options);
+  // Fase 10: universo persistente (criado preguiçosamente no 1º acesso).
+  const world = createWorldService(db, { dayMs: options.worldDayMs,
+    seed: options.worldSeed });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -326,6 +331,52 @@ export async function createApp(options = {}) {
     await db.run('INSERT INTO sync_log (user_id, revision, action, detail, created_at) VALUES (?, ?, ?, ?, ?)', [userId, revision, 'server-credit', reason, now()]);
     await recordRevision(userId, revision, check.state, 'server-credit');
     return revision;
+  }
+
+  // ----- Fase 10: helpers do universo persistente -----
+  // Mesmo padrão do marketplace (loadSave/storeSave), mas com sync_log
+  // próprio ('world') e uso dentro da transação do world.mutate().
+  async function loadCitySave(userId) {
+    const row = await cityRow(userId);
+    return row ? { row, save: JSON.parse(row.save_json) } : null;
+  }
+  async function storeCitySave(userId, save, reason) {
+    const check = validateSave(save, now());
+    if (!check.ok) return null;
+    const row = await cityRow(userId);
+    const revision = row.revision + 1;
+    await db.run(`UPDATE cities SET save_json = ?, revision = ?, city_name = ?, level = ?,
+      population = ?, development = ?, economy = ?, achievements = ?, updated_at = ?
+      WHERE user_id = ?`,
+      [JSON.stringify(check.state), revision, check.summary.cityName, check.metrics.level,
+       check.metrics.population, check.metrics.development, check.metrics.economy,
+       check.metrics.achievements, now(), userId]);
+    await db.run('INSERT INTO sync_log (user_id, revision, action, detail, created_at) VALUES (?, ?, ?, ?, ?)',
+      [userId, revision, 'world', reason, now()]);
+    await recordRevision(userId, revision, check.state, 'world');
+    return revision;
+  }
+  const worldError = (status, message, code) => Object.assign(
+    new Error(message), { status, ...(code ? { code } : {}) });
+  // Idempotência das operações do mundo: chave namespaced + fingerprint dos
+  // parâmetros (mesma chave com parâmetros diferentes = 409, não replay).
+  async function worldIdemReplay(userId, key, fingerprint) {
+    const row = await db.get(
+      'SELECT response_json FROM idempotency WHERE user_id = ? AND key = ?',
+      [userId, key]);
+    if (!row) return null;
+    const stored = JSON.parse(row.response_json);
+    if (stored.fingerprint !== fingerprint) {
+      throw worldError(409,
+        'Esta chave de idempotência já foi usada com outros parâmetros.',
+        'idempotency_conflict');
+    }
+    return stored.body;
+  }
+  async function storeWorldIdem(userId, key, fingerprint, body) {
+    await db.run(`INSERT OR IGNORE INTO idempotency
+      (user_id, key, response_json, created_at) VALUES (?, ?, ?, ?)`,
+      [userId, key, JSON.stringify({ fingerprint, body }), now()]);
   }
 
   async function idempotent(userId, key) {
@@ -753,7 +804,8 @@ export async function createApp(options = {}) {
           latestClientVersion: BETA_VERSION,
           minClientVersion: MIN_CLIENT_VERSION,
           features: { googleLogin: false, emailRecovery: false, pushNotifications: false,
-            purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true } });
+            purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true,
+            persistentWorld: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -2197,6 +2249,255 @@ export async function createApp(options = {}) {
         return;
       }
 
+      // ----- Fase 10: universo persistente (mundo global do servidor) -----
+      // GET é público (player só quando autenticado). O relógio é só do
+      // servidor: qualquer tempo enviado pelo cliente é ignorado.
+      if (method === 'GET' && path === '/api/world') {
+        const view = await world.getWorldView({
+          nowMs: now(), userId: user ? user.id : null,
+          sinceRevision: url.searchParams.has('sinceRevision')
+            ? Number(url.searchParams.get('sinceRevision')) : null,
+          category: url.searchParams.get('category'),
+          region: url.searchParams.get('region'),
+          historyLimit: Number(url.searchParams.get('historyLimit')) || 50,
+        });
+        status = json(res, 200, view);
+        return;
+      }
+      const worldProjectMatch = path.match(
+        /^\/api\/world\/projects\/([a-z0-9_]+)\/(contribute|claim)$/);
+      if (method === 'POST' && (path === '/api/world/trade' || worldProjectMatch
+          || path === '/api/world/preparedness' || path === '/api/world/seen')) {
+        if (!requireUser()) return;
+        if (path === '/api/world/seen') {
+          const revision = Math.floor(Number(body.revision));
+          if (!Number.isFinite(revision) || revision < 0) {
+            status = fail(res, 400, 'Informe a revisão vista (inteiro ≥ 0).');
+            return;
+          }
+          status = json(res, 200, await world.setSeen(user.id, revision, now()));
+          return;
+        }
+        const idemKey = body.idempotencyKey || req.headers['idempotency-key'];
+        if (!idemKey || String(idemKey).length > 128) {
+          status = fail(res, 400,
+            'idempotencyKey é obrigatório nas operações do universo (evita duplicar em caso de retry).');
+          return;
+        }
+        let auditAction = null; let auditDetail = null; let replayed = false;
+        const syncRequired = () => worldError(409,
+          'Sincronize sua cidade primeiro (Online → Sincronizar): as operações do universo usam moedas/estoque da cidade sincronizada.',
+          'sync_required');
+        let result;
+        if (path === '/api/world/trade') {
+          const resource = body.resource;
+          const side = body.side;
+          const quantity = Number(body.quantity);
+          if (!WORLD_COMMODITIES[resource]) {
+            status = fail(res, 400,
+              `Recurso inválido. Use: ${Object.keys(WORLD_COMMODITIES).join(', ')}.`);
+            return;
+          }
+          if (!['buy', 'sell'].includes(side)) {
+            status = fail(res, 400, "side precisa ser 'buy' ou 'sell'.");
+            return;
+          }
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500) {
+            status = fail(res, 400, 'Quantidade inteira entre 1 e 500.');
+            return;
+          }
+          const key = `world:trade:${idemKey}`;
+          const fingerprint = `trade:${resource}:${side}:${quantity}`;
+          result = await world.mutate(now(), async ({ state, nextRevision }) => {
+            const replay = await worldIdemReplay(user.id, key, fingerprint);
+            if (replay) { replayed = true; return { result: replay, changed: false }; }
+            const loaded = await loadCitySave(user.id);
+            if (!loaded) throw syncRequired();
+            const market = state.markets[resource];
+            // Preço do servidor; venda com spread de 5% (anti-arbitragem).
+            const unitPrice = side === 'buy' ? market.price
+              : Math.round(market.price * 0.95 * 100) / 100;
+            const total = Math.max(1, Math.round(unitPrice * quantity));
+            const coins = Math.floor(loaded.save.coins);
+            let stock = getSaveStock(loaded.save, resource);
+            if (side === 'buy') {
+              if (coins < total) {
+                throw worldError(409,
+                  `Moedas insuficientes na cidade sincronizada (tem ${coins}, precisa de ${total}). Sincronize após coletar mais.`,
+                  'insufficient_coins');
+              }
+              loaded.save.coins = coins - total;
+              stock = adjustSaveStock(loaded.save, resource, quantity);
+              market.supply = Math.max(10, market.supply - quantity * 0.02);
+              market.demand = Math.min(250, market.demand + quantity * 0.02);
+            } else {
+              if (stock < quantity) {
+                throw worldError(409,
+                  `Estoque sincronizado insuficiente de ${WORLD_COMMODITIES[resource].name} (tem ${stock}, tentou vender ${quantity}).`,
+                  'insufficient_stock');
+              }
+              loaded.save.coins = coins + total;
+              stock = adjustSaveStock(loaded.save, resource, -quantity);
+              market.supply = Math.min(250, market.supply + quantity * 0.02);
+              market.demand = Math.max(10, market.demand - quantity * 0.02);
+            }
+            const target = market.basePrice
+              * Math.min(2.5, Math.max(0.4, market.demand / market.supply));
+            market.price = Math.round(
+              (market.price + (target - market.price) * 0.1) * 100) / 100;
+            if (await storeCitySave(user.id, loaded.save,
+              `world-trade ${side} ${resource}x${quantity}`) === null) {
+              throw worldError(422, 'Save fora dos limites plausíveis após a operação.');
+            }
+            const response = { ok: true, resource, quantity, side, unitPrice,
+              total, coins: Math.floor(loaded.save.coins), stock,
+              revision: nextRevision };
+            await storeWorldIdem(user.id, key, fingerprint, response);
+            auditAction = 'world.trade';
+            auditDetail = `${side} ${resource}x${quantity}@${unitPrice}=${total}`;
+            return { result: response, changed: true };
+          });
+        } else if (worldProjectMatch && worldProjectMatch[2] === 'contribute') {
+          const projectId = worldProjectMatch[1];
+          const coinsIn = Number(body.coins);
+          if (!Number.isInteger(coinsIn) || coinsIn < 1 || coinsIn > 10000) {
+            status = fail(res, 400, 'Contribuição inteira entre 1 e 10.000 moedas por operação.');
+            return;
+          }
+          const key = `world:contribute:${idemKey}`;
+          const fingerprint = `contribute:${projectId}:${coinsIn}`;
+          result = await world.mutate(now(), async ({ state }) => {
+            const replay = await worldIdemReplay(user.id, key, fingerprint);
+            if (replay) { replayed = true; return { result: replay, changed: false }; }
+            const project = state.projects.find((p) => p.id === projectId);
+            if (!project) throw worldError(404, 'Projeto internacional não encontrado (pode ter virado de rodada; atualize o universo).');
+            if (project.completed) throw worldError(409, 'Este projeto já foi concluído; contribua na rodada atual.');
+            const loaded = await loadCitySave(user.id);
+            if (!loaded) throw syncRequired();
+            const coins = Math.floor(loaded.save.coins);
+            if (coins < coinsIn) {
+              throw worldError(409,
+                `Moedas insuficientes na cidade sincronizada (tem ${coins}, contribuição de ${coinsIn}).`,
+                'insufficient_coins');
+            }
+            loaded.save.coins = coins - coinsIn;
+            if (await storeCitySave(user.id, loaded.save,
+              `world-project ${projectId}`) === null) {
+              throw worldError(422, 'Save fora dos limites plausíveis após a operação.');
+            }
+            project.progress = Math.min(project.goal, project.progress + coinsIn);
+            if (project.progress >= project.goal && !project.completed) {
+              project.completed = true;
+              project.completedDay = state.day;
+            }
+            await db.run(`INSERT INTO world_contributions
+              (project_id, user_id, amount, claimed_at) VALUES (?, ?, ?, NULL)
+              ON CONFLICT(project_id, user_id) DO UPDATE SET
+                amount = world_contributions.amount + excluded.amount`,
+              [projectId, user.id, coinsIn]);
+            const response = { ok: true, project: projectView(project),
+              contributed: coinsIn, coins: Math.floor(loaded.save.coins) };
+            await storeWorldIdem(user.id, key, fingerprint, response);
+            auditAction = 'world.project.contribute';
+            auditDetail = `${projectId}:${coinsIn}`;
+            return { result: response, changed: true };
+          });
+        } else if (worldProjectMatch && worldProjectMatch[2] === 'claim') {
+          const projectId = worldProjectMatch[1];
+          const key = `world:claim:${idemKey}`;
+          const fingerprint = `claim:${projectId}`;
+          result = await world.mutate(now(), async ({ state }) => {
+            const replay = await worldIdemReplay(user.id, key, fingerprint);
+            if (replay) { replayed = true; return { result: replay, changed: false }; }
+            const project = [...state.projects, ...state.archivedProjects]
+              .find((p) => p.id === projectId);
+            if (!project) throw worldError(404, 'Projeto internacional não encontrado.');
+            if (!project.completed) throw worldError(409, 'Projeto ainda não concluído.');
+            const contribution = await db.get(
+              'SELECT * FROM world_contributions WHERE project_id = ? AND user_id = ?',
+              [projectId, user.id]);
+            if (!contribution || Number(contribution.amount) <= 0) {
+              throw worldError(409, 'Você não contribuiu para este projeto.');
+            }
+            if (contribution.claimed_at) {
+              throw worldError(409, 'Recompensa deste projeto já resgatada.');
+            }
+            const loaded = await loadCitySave(user.id);
+            if (!loaded) throw syncRequired();
+            // Recompensa integral a partir de 1.000 moedas contribuídas;
+            // abaixo disso, proporcional (contribuir 1 moeda não rende o prêmio cheio).
+            const factor = Math.min(1, Number(contribution.amount) / 1000);
+            const rewardCoins = Math.floor(project.rewardCoins * factor);
+            const rewardGems = Math.floor(project.rewardGems * factor);
+            loaded.save.coins = Math.floor(loaded.save.coins) + rewardCoins;
+            loaded.save.gems = Math.floor(loaded.save.gems) + rewardGems;
+            if (await storeCitySave(user.id, loaded.save,
+              `world-project-claim ${projectId}`) === null) {
+              throw worldError(422, 'Save fora dos limites plausíveis após a operação.');
+            }
+            const claimed = await db.run(`UPDATE world_contributions
+              SET claimed_at = ? WHERE project_id = ? AND user_id = ?
+              AND claimed_at IS NULL`, [now(), projectId, user.id]);
+            if (!claimed.changes) throw worldError(409, 'Recompensa deste projeto já resgatada.');
+            const response = { ok: true, rewardCoins, rewardGems };
+            await storeWorldIdem(user.id, key, fingerprint, response);
+            auditAction = 'world.project.claim';
+            auditDetail = `${projectId}:🪙${rewardCoins} 💎${rewardGems}`;
+            return { result: response, changed: true };
+          });
+        } else { // preparedness
+          const coinsIn = Number(body.coins);
+          if (!Number.isInteger(coinsIn) || coinsIn < 1 || coinsIn > 1_000_000) {
+            status = fail(res, 400, 'Investimento inteiro entre 1 e 1.000.000 moedas.');
+            return;
+          }
+          const key = `world:preparedness:${idemKey}`;
+          const fingerprint = `preparedness:${coinsIn}`;
+          result = await world.mutate(now(), async () => {
+            const replay = await worldIdemReplay(user.id, key, fingerprint);
+            if (replay) { replayed = true; return { result: replay, changed: false }; }
+            const loaded = await loadCitySave(user.id);
+            if (!loaded) throw syncRequired();
+            const playerRow = await db.get(
+              'SELECT preparedness FROM world_player WHERE user_id = ?', [user.id]);
+            const current = playerRow ? Number(playerRow.preparedness) : 0;
+            if (current >= 100) throw worldError(409, 'Preparo já está no máximo (100).');
+            const { preparedness, spent } = preparednessPointsFor(coinsIn, current);
+            if (!spent) {
+              throw worldError(409,
+                `Investimento insuficiente para o próximo ponto de preparo (custa ${200 + 40 * current} moedas no nível ${current}).`,
+                'insufficient_investment');
+            }
+            const coins = Math.floor(loaded.save.coins);
+            if (coins < spent) {
+              throw worldError(409,
+                `Moedas insuficientes na cidade sincronizada (tem ${coins}, preparo custa ${spent}).`,
+                'insufficient_coins');
+            }
+            loaded.save.coins = coins - spent;
+            if (await storeCitySave(user.id, loaded.save,
+              'world-preparedness') === null) {
+              throw worldError(422, 'Save fora dos limites plausíveis após a operação.');
+            }
+            await db.run(`INSERT INTO world_player
+              (user_id, last_revision, preparedness, updated_at) VALUES (?, 0, ?, ?)
+              ON CONFLICT(user_id) DO UPDATE SET
+                preparedness = excluded.preparedness,
+                updated_at = excluded.updated_at`,
+              [user.id, preparedness, now()]);
+            const response = { ok: true, preparedness,
+              coins: Math.floor(loaded.save.coins), spent };
+            await storeWorldIdem(user.id, key, fingerprint, response);
+            auditAction = 'world.preparedness';
+            auditDetail = `${current}->${preparedness} por ${spent}`;
+            return { result: response, changed: true };
+          });
+        }
+        if (!replayed && auditAction) await audit(db, user.id, auditAction, auditDetail);
+        status = json(res, 200, result);
+        return;
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -2217,6 +2518,27 @@ export async function createApp(options = {}) {
               COALESCE(AVG(level),0) AS avgLevel, COALESCE(SUM(economy),0) AS economy FROM cities`),
             suspicions: await count('SELECT COUNT(*) AS n FROM suspicion_log'),
           });
+          return;
+        }
+        if (method === 'GET' && path === '/api/admin/world') {
+          status = json(res, 200, await world.adminSummary(now()));
+          return;
+        }
+        if (method === 'POST' && path === '/api/admin/world/control') {
+          const action = body.action;
+          if (!['pause', 'resume', 'advance'].includes(action)) {
+            status = fail(res, 400, 'Ação inválida (pause, resume ou advance).');
+            return;
+          }
+          const days = action === 'advance' ? Math.floor(Number(body.days)) : 0;
+          if (action === 'advance' && (!Number.isInteger(days) || days < 1 || days > 720)) {
+            status = fail(res, 400, 'advance precisa de days inteiro entre 1 e 720.');
+            return;
+          }
+          const control = await world.control(action, days, now());
+          await audit(db, user.id, 'admin.world.control',
+            action === 'advance' ? `advance:${days}` : action);
+          status = json(res, 200, control);
           return;
         }
         if (method === 'GET' && path === '/api/admin/metrics') {
@@ -2692,7 +3014,9 @@ export async function createApp(options = {}) {
       status = fail(res, 404, 'Rota não encontrada.');
     } catch (err) {
       metrics.errors += 1;
-      status = fail(res, err.status || 500, err.status ? err.message : 'Erro interno do servidor.');
+      status = fail(res, err.status || 500,
+        err.status ? err.message : 'Erro interno do servidor.',
+        err.code ? { code: err.code } : {});
       if (!err.status) console.error(JSON.stringify({ level: 'error', path, error: String(err && err.stack || err) }));
     } finally {
       const latency = now() - started;
@@ -2708,7 +3032,7 @@ export async function createApp(options = {}) {
   }
 
   const server = createServer((req, res) => { handle(req, res); });
-  return { server, db, metrics, backupNow, checkAlerts,
+  return { server, db, metrics, backupNow, checkAlerts, world,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
 }
 

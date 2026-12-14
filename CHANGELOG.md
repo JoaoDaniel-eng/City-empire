@@ -1,5 +1,28 @@
 # City Empire — Histórico de alterações
 
+## 1.5.0-beta — Fase 10, universo persistente e mundo vivo (14/12/2026)
+- Novo **universo compartilhado no servidor**: um mundo global persistente
+  que avança pelo relógio do servidor (1 dia do mundo = 1 hora real, ano de
+  360 dias, estações com efeitos explicados nos mercados), mesmo com você
+  fora do jogo e com o servidor dormindo — ao voltar, ele avança em lotes
+  limitados e você vê o resumo “o mundo mudou enquanto você estava fora”.
+- 6 civilizações **simuladas e rotuladas** vivendo no servidor com 18
+  cidades vivas nomeadas, decisões por regras contextuais, relações
+  diplomáticas persistentes, acontecimentos globais, ambiente de longo
+  prazo e arquivo histórico mundial desde a fundação.
+- **Mercado mundial persistente** (alimentos, energia, matérias-primas,
+  industriais, tecnológicos, estratégicos) com preços por oferta × demanda,
+  histórico e propagação de crises; comprar/vender usa sua cidade
+  sincronizada, com validação e idempotência no servidor.
+- **Projetos internacionais coletivos** com contribuição validada e
+  recompensa única proporcional, e investimento em **preparo para
+  catástrofes** (raras e de impacto limitado — nunca apagam progresso).
+- Painel Global ganha a aba **🌍 Mundo vivo**; offline, ela mostra o
+  espelho local rotulado com a idade e o mundo local das Fases 8–9 continua
+  completo nas outras abas. Nenhum jogador altera o estado global direto
+  nem destrói progresso de outro.
+- 194 testes automatizados (165 + 29 novos). Detalhes em docs/FASE10.md.
+
 ## 1.4.0-beta — Fase 9, civilizações, eras históricas e mundo dinâmico (14/12/2026)
 - Painel Global 🌍 (HUD, Prefeitura e Relatórios): mapa mundial estilizado
   e 9 abas — resumo, civilizações, eras & ciência, cultura & IDH,

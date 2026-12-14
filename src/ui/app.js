@@ -39,6 +39,7 @@ import {
   seekForeignInvestment, startMegaprojectStage, startSpaceStage,
 } from '../core/world.js';
 import { drawScene, isoToWorld, worldToTile, TILE_W, TILE_H } from './render.js';
+import { formatWorldMirrorAge, worldMirrorAge, makeIdempotencyKey } from '../core/online.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -307,12 +308,12 @@ function updateTutorial() {
 
 // ---------- Toast ----------
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, durationMs) {
   const el = $('toast');
   el.textContent = msg;
   el.className = 'show';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = ''; }, 2600);
+  toastTimer = setTimeout(() => { el.className = ''; }, durationMs || 2600);
 }
 
 // ---------- Folhas e modais ----------
@@ -855,8 +856,8 @@ $('city-reports').onclick = () => { sfx.pop(); renderReportsHome(); };
 $('city-empire').onclick = () => { sfx.pop(); renderEmpire(); openSheet('sheet-empire'); };
 $('btn-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
 $('city-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
-$('btn-world').onclick = () => { sfx.pop(); openWorld('resumo'); };
-$('city-world').onclick = () => { sfx.pop(); openWorld('resumo'); };
+$('btn-world').onclick = () => { sfx.pop(); openWorld('vivo'); };
+$('city-world').onclick = () => { sfx.pop(); openWorld('vivo'); };
 $('hud-city').onclick = () => { sfx.pop(); renderCityPanel(); openSheet('sheet-city'); };
 $('city-name-save').onclick = () => {
   const r = renameCity(state, $('city-name-input').value);
@@ -991,7 +992,7 @@ function renderReportsHome() {
 }
 function renderReport(kind) {
   if (kind === 'intel') { openIntel('assistente'); return; }
-  if (kind === 'world') { openWorld('resumo'); return; }
+  if (kind === 'world') { openWorld('vivo'); return; }
   const now = Date.now();
   const st = computeStats(state, now);
   if (kind === 'ledger') { renderLedger(); openSheet('sheet-ledger'); return; }
@@ -1784,11 +1785,11 @@ function checkIntelEvent() {
 
 
 // ---------- Fase 9: Painel Global (civilizações, eras e mundo) ----------
-let worldTab = 'resumo';
+let worldTab = 'vivo';
 let worldHistoryFilter = 'todas';
 let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direction: 'export' };
 const WORLD_TABS = [
-  ['resumo', '🌍 Resumo'], ['civilizacoes', '👑 Civilizações'],
+  ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -1833,6 +1834,459 @@ function worldMapSvg(panel) {
   <p class="online-note">Mapa estilizado: anel verde = relação boa, vermelho = guerra comercial abstrata. `
   + `As civilizações marcadas <b>(simulada)</b> são simuladas offline — <b>não são jogadores reais</b>.</p>`;
 }
+// ---------- Fase 10: aba 🌍 Mundo vivo (servidor, com espelho offline) ----------
+// O estado global vive no servidor; aqui só mostramos o retrato recebido
+// (ou o espelho local rotulado com a idade) e pedimos ações com
+// idempotencyKey. Sem servidor/conta, nada é fingido: as abas locais da
+// Fase 9 continuam funcionando offline do mesmo jeito.
+let liveWorldState = {
+  data: null, mirror: null, fromMirror: false, loading: false,
+  loadedOnce: false, error: null, changes: [],
+  category: '', region: '',
+  trade: { resource: '', side: 'buy', qty: 10 },
+  amounts: {}, prepCoins: 1000, busyKey: null, pendingKeys: {},
+};
+function lwArr(value) { return Array.isArray(value) ? value : []; }
+function lwNum(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return escHtml(value ?? '—');
+  return Number.isInteger(n) ? fmt(n) : n.toFixed(2).replace(/\.?0+$/, '');
+}
+function lwVal(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'number') return lwNum(Math.round(value * 10) / 10);
+  if (typeof value === 'boolean') return value ? 'sim' : 'não';
+  if (Array.isArray(value)) return value.map((v) => lwVal(v)).join(', ') || '—';
+  if (typeof value === 'object') {
+    return Object.entries(value).slice(0, 4)
+      .map(([k, v]) => `${escHtml(k)}: ${lwVal(v)}`).join(' · ') || '—';
+  }
+  return escHtml(value);
+}
+function lwSparkline(history) {
+  const points = lwArr(history).map(Number).filter(Number.isFinite);
+  if (points.length < 2) return '<p class="online-note">Histórico de preços ainda curto para o gráfico.</p>';
+  const min = Math.min(...points); const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((p, i) => `${(i / (points.length - 1)) * 118 + 1},${30 - ((p - min) / span) * 26}`).join(' ');
+  return `<svg class="live-world-spark" viewBox="0 0 120 34" preserveAspectRatio="none" role="img"
+    aria-label="Mini-gráfico do histórico de preços">
+    <polyline points="${coords}" fill="none" stroke="#1971c2" stroke-width="2"/></svg>
+    <span class="online-note">histórico: mín 🪙 ${lwNum(min)} · máx 🪙 ${lwNum(max)}</span>`;
+}
+function lwTrend(market) {
+  const trend = market.trend;
+  if (typeof trend === 'number' && Number.isFinite(trend)) {
+    if (trend > 0) return `📈 subindo (${trend > 1 ? '+' : ''}${lwNum(trend)}${Math.abs(trend) <= 1 ? '' : '%'})`;
+    if (trend < 0) return `📉 caindo (${lwNum(trend)}${Math.abs(trend) <= 1 ? '' : '%'})`;
+    return '➡️ estável';
+  }
+  const text = String(trend || '').toLowerCase();
+  if (/up|alta|sub/.test(text)) return '📈 em alta';
+  if (/down|baixa|cai|queda/.test(text)) return '📉 em queda';
+  if (text) return `➡️ ${escHtml(trend)}`;
+  return '➡️ sem tendência informada';
+}
+function lwContribution(player, projectId) {
+  if (!player || !player.contributions) return 0;
+  const value = player.contributions[projectId];
+  if (typeof value === 'number') return value;
+  if (value && typeof value === 'object') return Number(value.coins) || 0;
+  return Number(value) || 0;
+}
+async function loadLiveWorldPanel() {
+  if (liveWorldState.loading) return;
+  liveWorldState.loading = true;
+  if (!liveWorldState.data) {
+    const mirror = liveWorldMirror();
+    if (mirror) {
+      liveWorldState.data = mirror.data;
+      liveWorldState.mirror = mirror;
+      liveWorldState.fromMirror = true;
+    }
+  }
+  if (worldTab === 'vivo') renderWorld();
+  let result;
+  try {
+    result = await liveWorldLoad({
+      category: liveWorldState.category || undefined,
+      region: liveWorldState.region || undefined,
+      historyLimit: 60,
+    });
+  } catch {
+    result = { ok: false, data: liveWorldState.data, fromMirror: liveWorldState.fromMirror,
+      mirror: liveWorldState.mirror, changes: [],
+      error: 'Servidor do mundo vivo indisponível agora.' };
+  }
+  liveWorldState.loading = false;
+  liveWorldState.loadedOnce = true;
+  if (result.data) {
+    liveWorldState.data = result.data;
+    liveWorldState.fromMirror = result.fromMirror;
+    liveWorldState.mirror = result.mirror;
+  }
+  liveWorldState.error = result.ok ? null : result.error;
+  liveWorldState.changes = result.changes || [];
+  if (worldTab === 'vivo') renderWorld();
+}
+async function runLiveWorldAction(key, action, successMsg) {
+  if (liveWorldState.busyKey) return;
+  liveWorldState.busyKey = key;
+  // A chave é gerada uma vez por intenção e reaproveitada em retry após
+  // falha: o servidor reconhece a repetição e não duplica o efeito.
+  if (!liveWorldState.pendingKeys[key]) {
+    liveWorldState.pendingKeys[key] = makeIdempotencyKey(key);
+  }
+  const idempotencyKey = liveWorldState.pendingKeys[key];
+  if (worldTab === 'vivo') renderWorld();
+  let result;
+  try {
+    result = await liveWorldAct((client) => action(client, idempotencyKey));
+  } catch {
+    result = { ok: false, error: 'A ação não foi concluída. Tente de novo — a mesma chave de segurança é reaproveitada.' };
+  }
+  liveWorldState.busyKey = null;
+  if (result.ok) {
+    delete liveWorldState.pendingKeys[key];
+    sfx.coin();
+    const serverMsg = result.data && (result.data.message || result.data.msg);
+    toast(serverMsg || successMsg, 4500);
+    if (!result.adopted) {
+      toast('Ação registrada no servidor. Sincronize no 🌐 Online para ver o efeito na sua cidade.', 6000);
+    }
+    await loadLiveWorldPanel();
+  } else {
+    sfx.error();
+    toast(result.error || 'Não foi possível concluir a ação no mundo vivo.', 6000);
+    if (worldTab === 'vivo') renderWorld();
+  }
+}
+function renderLiveWorld(body) {
+  const lw = liveWorldState;
+  if (!lw.loadedOnce && !lw.loading) loadLiveWorldPanel();
+  const session = liveWorldSessionInfo();
+  const data = lw.data;
+  const busy = !!lw.busyKey;
+  const ageText = lw.mirror ? formatWorldMirrorAge(worldMirrorAge(lw.mirror, Date.now())) : '';
+  const statusLine = !data
+    ? (lw.loading ? '🔄 Buscando o mundo vivo no servidor…' : '📴 Sem retrato do mundo vivo neste aparelho ainda.')
+    : lw.fromMirror
+      ? `📴 <b>Espelho ${ageText === 'agora mesmo' ? 'de agora mesmo' : `de ${ageText.replace(/^há /, '')} atrás`}</b>`
+        + ` (revisão ${lwNum(data.revision)}) — offline ou servidor indisponível; o mundo local continua nas outras abas.`
+      : `🟢 <b>Atualizado agora</b> do servidor · revisão ${lwNum(data.revision)}`
+        + `${lw.loading ? ' · 🔄 atualizando…' : ''}`;
+  let html = `<p class="stat-rows">🌍 <b>Mundo vivo</b> — civilizações, cidades, mercados e eventos
+    simulados pelo servidor, avançando mesmo com você fora do jogo. Suas ações aqui usam a
+    <b>cidade sincronizada</b> e exigem conta; nada é alterado direto no estado global pelo aparelho.<br>
+    ${statusLine}</p>
+    <div class="panel-actions">
+      <button class="act-btn primary" id="lw-refresh" ${lw.loading ? 'disabled' : ''}>🔄 Atualizar mundo</button>
+      <button class="act-btn" id="lw-goto-local">🏠 Mundo local (offline)</button>
+    </div>`;
+  if (lw.error && data) {
+    html += `<p class="stat-rows">⚠️ Não consegui atualizar agora: ${escHtml(lw.error)}
+      Mostrando ${lw.fromMirror ? 'o espelho salvo' : 'o último retrato recebido'}.</p>`;
+  }
+  if (!data) {
+    html += worldCard('📴 Mundo vivo indisponível por enquanto',
+      `${session.apiUrl
+        ? 'O servidor não respondeu e ainda não há espelho salvo neste aparelho.'
+        : 'Nenhum servidor está configurado neste aparelho (arquivo único ou hospedagem estática). '
+          + 'Informe a URL do servidor no painel 🌐 Online para ver o mundo vivo.'}<br>`
+      + 'Isso não trava nada: o <b>mundo local da Fase 9</b> (civilizações simuladas offline, eras, '
+      + 'diplomacia, mercado e história) continua completo nas outras abas deste painel.');
+    body.innerHTML = html;
+    $('lw-refresh').onclick = () => { sfx.pop(); loadLiveWorldPanel(); };
+    $('lw-goto-local').onclick = () => { worldTab = 'resumo'; renderWorld(); };
+    return;
+  }
+
+  const cal = data.calendar || {};
+  const civs = lwArr(data.civilizations);
+  const cities = lwArr(data.cities);
+  const markets = lwArr(data.markets);
+  const relations = lwArr(data.relations);
+  const events = lwArr(data.events);
+  const projects = lwArr(data.projects);
+  const news = lwArr(data.news);
+  const history = lwArr(data.history);
+  const env = data.environment || {};
+  const player = data.player || null;
+  const civName = (id) => {
+    const civ = civs.find((c) => String(c.id) === String(id));
+    return civ ? `${civ.emoji || ''} ${escHtml(civ.name || id)}` : escHtml(id ?? '—');
+  };
+  const actionDisabled = busy || !session.hasToken;
+  const authNote = session.hasToken ? ''
+    : '<p class="stat-rows">🔐 Você está vendo o mundo sem conta. Para negociar, contribuir, '
+      + 'resgatar recompensas e investir em preparo, entre no painel <b>🌐 Online</b> '
+      + '(pode ser como convidado) e sincronize sua cidade.</p>';
+
+  // Resumo primeiro: calendário, revisão e o que mudou.
+  html += `<div class="section-title">📅 Calendário mundial</div>
+    <p class="stat-rows">🗓️ <b>${lwNum(cal.dayOfMonth)} de ${escHtml(cal.monthName || '—')} de ${lwNum(cal.year)}</b>
+    · ${escHtml(cal.seasonName || cal.season || '—')} · ciclo ${escHtml(cal.cycleName || cal.cycle || '—')}<br>
+    Dia absoluto do mundo: <b>${lwNum(cal.day)}</b> · revisão <b>${lwNum(data.revision)}</b>
+    ${cal.paused ? '· ⏸️ <b>calendário pausado no servidor</b>' : ''}
+    ${Number(cal.pendingDays) > 0 ? `· ⏳ ${lwNum(cal.pendingDays)} dia(s) aguardando processamento` : ''}<br>
+    👑 ${civs.length} civilização(ões) simulada(s) · 🏙️ ${cities.length} cidade(s) viva(s) ·
+    ⚡ ${events.length} evento(s) ativo(s) · 🏗️ ${projects.filter((p) => !p.completed).length} projeto(s) global(is) em andamento</p>`;
+  if (lw.changes.length) {
+    html += `<div class="section-title">📰 O que mudou desde sua última visita</div>
+      <p class="stat-rows">${lw.changes.map((change) => `• ${escHtml(change)}`).join('<br>')}</p>`;
+  }
+  html += authNote;
+
+  // Civilizações do servidor (simuladas, rotuladas).
+  html += `<div class="section-title">👑 Civilizações do servidor <small>(simuladas)</small></div>`;
+  html += civs.length ? civs.map((civ) => worldCard(
+    `${escHtml(civ.emoji || '👑')} ${escHtml(civ.name || civ.id)} <small>(simulada)</small>`,
+    `🏙️ Capital: <b>${escHtml(civ.capital || '—')}</b> · 🗺️ ${escHtml(civ.region || '—')}`
+    + `${civ.continent ? ` · ${escHtml(civ.continent)}` : ''}${civ.biome ? ` · ${escHtml(civ.biome)}` : ''}<br>`
+    + `👥 População ${lwNum(civ.population)} · 🌅 era ${lwVal(civ.era)} · 😊 aprovação ${lwVal(civ.approval)}<br>`
+    + `💰 Economia ${lwVal(civ.economy)} · 🏛️ governo ${lwVal(civ.government)} · 🎭 cultura ${lwVal(civ.culture)}<br>`
+    + `🏗️ Infraestrutura ${lwVal(civ.infrastructure)} · 🔬 tecnologia ${lwVal(civ.technology)} · `
+    + `⛏️ recursos ${lwVal(civ.resources)} · 🚢 comércio ${lwVal(civ.trade)}`
+    + `${civ.objective ? `<br>🎯 Objetivo: ${escHtml(civ.objective)}` : ''}`,
+  )).join('') : '<p class="empty-note">O servidor não enviou civilizações neste retrato.</p>';
+
+  // Cidades vivas.
+  const topCities = [...cities]
+    .sort((a, b) => (Number(b.population) || 0) - (Number(a.population) || 0)).slice(0, 12);
+  html += `<div class="section-title">🏙️ Cidades vivas${cities.length > topCities.length
+    ? ` <small>(maiores ${topCities.length} de ${cities.length})</small>` : ''}</div>`;
+  html += topCities.length ? topCities.map((city) => worldCard(
+    `🏙️ ${escHtml(city.name || city.id)}${city.level ? ` · Nv. ${lwNum(city.level)}` : ''}`,
+    `${civName(city.civId)} · 👥 ${lwNum(city.population)} · 📈 desenvolvimento ${lwVal(city.development)}`
+    + ` · 🏗️ infraestrutura ${lwVal(city.infrastructure)}`
+    + `${city.problems ? `<br>⚠️ Problemas: ${lwVal(city.problems)}` : ''}`
+    + `${city.crisis ? `<br>🚨 Crise: ${lwVal(city.crisis)}` : ''}`
+    + `${city.recovery ? `<br>🌱 Recuperação: ${lwVal(city.recovery)}` : ''}`,
+  )).join('') : '<p class="empty-note">O servidor não enviou cidades neste retrato.</p>';
+
+  // Mercados com tendência, mini-gráfico e formulário de trade.
+  html += '<div class="section-title">🌐 Mercados mundiais</div>';
+  html += markets.length ? markets.map((market) => worldCard(
+    `${escHtml(market.emoji || '📦')} ${escHtml(market.name || market.id)}`,
+    `Preço atual: <b>🪙 ${lwNum(market.price)}</b>`
+    + `${market.basePrice !== undefined ? ` · base 🪙 ${lwNum(market.basePrice)}` : ''} · ${lwTrend(market)}<br>`
+    + `📦 Oferta ${lwVal(market.supply)} · 🛒 demanda ${lwVal(market.demand)}`
+    + lwSparkline(market.history),
+  )).join('') : '<p class="empty-note">O servidor não enviou mercados neste retrato.</p>';
+  if (markets.length) {
+    if (!markets.some((m) => String(m.id) === String(lw.trade.resource))) {
+      lw.trade.resource = markets[0].id;
+    }
+    const chosen = markets.find((m) => String(m.id) === String(lw.trade.resource)) || markets[0];
+    const estimate = (Number(chosen.price) || 0) * Math.max(1, Number(lw.trade.qty) || 1);
+    html += `<div class="section-title">🚢 Negociar no mercado mundial</div>
+      <p class="stat-rows">Compra e venda usam o <b>save sincronizado</b> no servidor e exigem
+      conta + sincronização. O servidor confere preço, saldo e estoque — o aparelho não decide nada.</p>
+      <label class="field-label" for="lw-trade-resource">Commodity</label>
+      <select id="lw-trade-resource" class="intel-select">${markets.map((market) =>
+        `<option value="${escHtml(market.id)}" ${String(market.id) === String(lw.trade.resource) ? 'selected' : ''}>`
+        + `${escHtml(market.emoji || '📦')} ${escHtml(market.name || market.id)} · 🪙 ${lwNum(market.price)}</option>`).join('')}</select>
+      <label class="field-label" for="lw-trade-side">Operação</label>
+      <select id="lw-trade-side" class="intel-select">
+        <option value="buy" ${lw.trade.side === 'buy' ? 'selected' : ''}>📥 Comprar</option>
+        <option value="sell" ${lw.trade.side === 'sell' ? 'selected' : ''}>📤 Vender</option>
+      </select>
+      <label class="field-label" for="lw-trade-qty">Quantidade</label>
+      <input class="online-input" id="lw-trade-qty" type="number" min="1" value="${escHtml(lw.trade.qty)}">
+      <p class="stat-rows">Estimativa pelo preço atual: <b>🪙 ${lwNum(estimate)}</b>
+      (o valor final é o do servidor no momento da operação).</p>
+      <div class="panel-actions"><button class="act-btn primary" id="lw-trade-execute"
+        ${actionDisabled ? 'disabled' : ''}>${busy ? '⏳ Processando…' : '✅ Executar negociação'}</button></div>`;
+  }
+
+  // Relações entre civilizações.
+  const topRelations = [...relations]
+    .sort((a, b) => Math.abs(Number(b.score) || 0) - Math.abs(Number(a.score) || 0)).slice(0, 10);
+  html += '<div class="section-title">🤝 Relações entre civilizações</div>';
+  html += topRelations.length ? topRelations.map((rel) => worldCard(
+    `${civName(rel.a)} ↔ ${civName(rel.b)}`,
+    `Relação <b>${lwVal(rel.score)}</b>${rel.label ? ` (${escHtml(rel.label)})` : ''}`
+    + `${lwArr(rel.treaties).length ? `<br>📜 Tratados: ${lwVal(rel.treaties)}` : ''}`,
+  )).join('') : '<p class="empty-note">Sem relações informadas neste retrato.</p>';
+
+  // Eventos ativos.
+  html += '<div class="section-title">⚡ Eventos mundiais ativos</div>';
+  html += events.length ? events.map((event) => worldCard(
+    `${escHtml(event.title || event.kind || 'Evento mundial')}`,
+    `${event.body ? `${escHtml(event.body)}<br>` : ''}`
+    + `${event.region ? `🗺️ ${escHtml(event.region)} · ` : ''}`
+    + `${event.civId ? `${civName(event.civId)} · ` : ''}`
+    + `${event.severity !== undefined ? `gravidade ${lwVal(event.severity)} · ` : ''}`
+    + `dia ${lwNum(event.startedDay)}${event.endsDay ? ` até o dia ${lwNum(event.endsDay)}` : ''}`,
+  )).join('') : '<p class="empty-note">Nenhum evento mundial ativo agora.</p>';
+
+  // Ambiente global.
+  const envBars = [['💧 Água', env.water], ['🦋 Biodiversidade', env.biodiversity],
+    ['🌳 Vegetação', env.vegetation], ['🌱 Solo', env.soil],
+    ['♻️ Sustentabilidade', env.sustainability]]
+    .filter(([, value]) => Number.isFinite(Number(value)));
+  html += `<div class="section-title">🌿 Ambiente global</div>
+    <p class="stat-rows">🌡️ Clima: <b>${lwVal(env.climate)}</b>`
+    + `${env.temperature !== undefined ? ` · temperatura ${lwVal(env.temperature)}` : ''}`
+    + `${env.pollution !== undefined ? ` · 🏭 poluição ${lwVal(env.pollution)}` : ''}</p>`
+    + envBars.map(([label, value]) => needBar(label, Math.max(0, Math.min(100, Number(value))))).join('');
+
+  // Projetos globais: contribuir e resgatar.
+  html += '<div class="section-title">🏗️ Projetos globais</div>';
+  html += projects.length ? projects.map((project) => {
+    const goal = Number(project.goal) || 0;
+    const progress = Number(project.progress) || 0;
+    const pct = goal > 0 ? Math.min(100, (progress / goal) * 100) : (project.completed ? 100 : 0);
+    const mine = lwContribution(player, project.id);
+    const claimed = player && lwArr(player.claimedProjects)
+      .some((id) => String(id) === String(project.id));
+    let actions = '';
+    if (project.completed) {
+      actions = claimed
+        ? '<button disabled>✅ Recompensa já resgatada</button>'
+        : `<button data-lw-claim="${escHtml(project.id)}" ${actionDisabled ? 'disabled' : ''}>`
+          + `🎁 Resgatar 🪙 ${lwNum(project.rewardCoins || 0)}`
+          + `${project.rewardGems ? ` + 💎 ${lwNum(project.rewardGems)}` : ''}</button>`;
+    } else {
+      actions = `<input class="online-input" type="number" min="1"
+          data-lw-amount="${escHtml(project.id)}" value="${escHtml(lw.amounts[project.id] || 1000)}"
+          aria-label="Moedas para contribuir">
+        <button data-lw-contribute="${escHtml(project.id)}" ${actionDisabled ? 'disabled' : ''}>`
+        + `${busy ? '⏳ Processando…' : '🤝 Contribuir moedas'}</button>`;
+    }
+    return worldCard(
+      `${project.completed ? '🏆' : escHtml(project.emoji || '🏗️')} ${escHtml(project.name || project.id)}`
+      + `${project.completed ? ' · concluído' : ''}`,
+      `${project.desc ? `${escHtml(project.desc)}<br>` : ''}`
+      + needBar(`Progresso 🪙 ${fmt(progress)}/${fmt(goal)}`, pct)
+      + `🎁 Recompensa: 🪙 ${lwNum(project.rewardCoins || 0)}`
+      + `${project.rewardGems ? ` + 💎 ${lwNum(project.rewardGems)}` : ''}`
+      + `${player ? `<br>Sua contribuição: <b>🪙 ${fmt(mine)}</b>` : ''}`,
+      actions);
+  }).join('') : '<p class="empty-note">Nenhum projeto global neste retrato.</p>';
+
+  // Preparo para catástrofes.
+  const preparedness = player ? player.preparedness : null;
+  const prepLevel = preparedness && typeof preparedness === 'object'
+    ? (preparedness.level ?? preparedness.value ?? preparedness.score)
+    : preparedness;
+  html += `<div class="section-title">🛡️ Preparo para catástrofes</div>
+    <p class="stat-rows">${player
+      ? `Seu nível de preparo: <b>${lwVal(prepLevel)}</b>`
+        + `${preparedness && typeof preparedness === 'object' && preparedness.invested !== undefined
+          ? ` · investido 🪙 ${lwNum(preparedness.invested)}` : ''}. `
+      : 'Entre com sua conta para ver e aumentar seu preparo. '}`
+    + `Investir moedas do save sincronizado aumenta sua proteção quando um evento mundial atingir sua região.</p>
+    <label class="field-label" for="lw-prep-coins">Moedas para investir</label>
+    <input class="online-input" id="lw-prep-coins" type="number" min="1" value="${escHtml(lw.prepCoins)}">
+    <div class="panel-actions"><button class="act-btn primary" id="lw-prep-execute"
+      ${actionDisabled ? 'disabled' : ''}>${busy ? '⏳ Processando…' : '🛡️ Investir em preparo'}</button></div>`;
+
+  // Notícias relevantes.
+  html += '<div class="section-title">📰 Notícias do mundo vivo</div>';
+  html += news.length ? news.slice(0, 6).map((entry) => worldCard(
+    `📰 ${escHtml(entry.title || 'Notícia mundial')}`,
+    `${entry.body ? `${escHtml(entry.body)}<br>` : ''}`
+    + `<span class="online-note">${entry.day !== undefined ? `dia ${lwNum(entry.day)}` : ''}`
+    + `${entry.year !== undefined ? ` · ano ${lwNum(entry.year)}` : ''}`
+    + `${entry.region ? ` · 🗺️ ${escHtml(entry.region)}` : ''}</span>`,
+  )).join('') : '<p class="empty-note">Sem notícias neste retrato.</p>';
+
+  // Linha do tempo mundial com filtros por categoria e região.
+  const categories = [...new Set([...history, ...news, ...lwArr(data.changesSince)]
+    .map((entry) => entry && entry.category).filter(Boolean).map(String))];
+  if (lw.category && !categories.includes(lw.category)) categories.push(lw.category);
+  const regions = [...new Set([...civs.map((civ) => civ.region),
+    ...history.map((entry) => entry && entry.region)].filter(Boolean).map(String))];
+  if (lw.region && !regions.includes(lw.region)) regions.push(lw.region);
+  const visibleHistory = history.filter((entry) => entry
+    && (!lw.category || String(entry.category) === lw.category)
+    && (!lw.region || String(entry.region) === lw.region)).slice(0, 30);
+  html += `<div class="section-title">📜 Linha do tempo mundial</div>
+    <label class="field-label" for="lw-history-category">Categoria</label>
+    <select id="lw-history-category" class="intel-select">
+      <option value="" ${!lw.category ? 'selected' : ''}>📜 Todas as categorias</option>
+      ${categories.map((category) => `<option value="${escHtml(category)}"
+        ${lw.category === category ? 'selected' : ''}>${escHtml(category)}</option>`).join('')}
+    </select>
+    <label class="field-label" for="lw-history-region">Região</label>
+    <select id="lw-history-region" class="intel-select">
+      <option value="" ${!lw.region ? 'selected' : ''}>🗺️ Todas as regiões</option>
+      ${regions.map((region) => `<option value="${escHtml(region)}"
+        ${lw.region === region ? 'selected' : ''}>${escHtml(region)}</option>`).join('')}
+    </select>`;
+  html += visibleHistory.length ? visibleHistory.map((entry) => worldCard(
+    `📜 ${escHtml(entry.title || 'Registro mundial')}`,
+    `${entry.body ? `${escHtml(entry.body)}<br>` : ''}`
+    + `<span class="online-note">${entry.day !== undefined ? `dia ${lwNum(entry.day)}` : ''}`
+    + `${entry.year !== undefined ? ` · ano ${lwNum(entry.year)}` : ''}`
+    + `${entry.category ? ` · ${escHtml(entry.category)}` : ''}`
+    + `${entry.region ? ` · 🗺️ ${escHtml(entry.region)}` : ''}`
+    + `${entry.civId ? ` · ${civName(entry.civId)}` : ''}</span>`,
+  )).join('') : '<p class="empty-note">Nenhum registro com esses filtros neste retrato.</p>';
+
+  body.innerHTML = html;
+
+  $('lw-refresh').onclick = () => { sfx.pop(); loadLiveWorldPanel(); };
+  $('lw-goto-local').onclick = () => { worldTab = 'resumo'; renderWorld(); };
+  const tradeExecute = $('lw-trade-execute');
+  if (tradeExecute) {
+    const syncTradeForm = () => {
+      lw.trade = {
+        resource: $('lw-trade-resource').value,
+        side: $('lw-trade-side').value,
+        qty: Math.max(1, Math.floor(Number($('lw-trade-qty').value) || 1)),
+      };
+    };
+    for (const id of ['lw-trade-resource', 'lw-trade-side', 'lw-trade-qty']) {
+      $(id).onchange = () => { syncTradeForm(); renderWorld(); };
+    }
+    tradeExecute.onclick = () => {
+      syncTradeForm();
+      const { resource, side, qty } = lw.trade;
+      runLiveWorldAction(`world-trade-${resource}-${side}-${qty}`,
+        (client, idempotencyKey) => client.worldTrade({ resource, quantity: qty, side, idempotencyKey }),
+        side === 'buy' ? '📥 Compra feita no mercado mundial!' : '📤 Venda feita no mercado mundial!');
+    };
+  }
+  body.querySelectorAll('[data-lw-contribute]').forEach((btn) => {
+    btn.onclick = () => {
+      const projectId = btn.dataset.lwContribute;
+      const input = [...body.querySelectorAll('[data-lw-amount]')]
+        .find((el) => el.dataset.lwAmount === projectId);
+      const coins = Math.max(1, Math.floor(Number(input && input.value) || 0));
+      lw.amounts[projectId] = coins;
+      runLiveWorldAction(`world-contribute-${projectId}-${coins}`,
+        (client, idempotencyKey) => client.worldContribute(projectId, { coins, idempotencyKey }),
+        `🤝 Contribuição de 🪙 ${fmt(coins)} registrada no projeto global!`);
+    };
+  });
+  body.querySelectorAll('[data-lw-claim]').forEach((btn) => {
+    btn.onclick = () => {
+      const projectId = btn.dataset.lwClaim;
+      runLiveWorldAction(`world-claim-${projectId}`,
+        (client, idempotencyKey) => client.worldClaim(projectId, { idempotencyKey }),
+        '🎁 Recompensa do projeto global resgatada!');
+    };
+  });
+  const prepExecute = $('lw-prep-execute');
+  if (prepExecute) {
+    prepExecute.onclick = () => {
+      const coins = Math.max(1, Math.floor(Number($('lw-prep-coins').value) || 0));
+      lw.prepCoins = coins;
+      runLiveWorldAction(`world-preparedness-${coins}`,
+        (client, idempotencyKey) => client.worldPreparedness({ coins, idempotencyKey }),
+        `🛡️ Preparo reforçado com 🪙 ${fmt(coins)}!`);
+    };
+  }
+  $('lw-history-category').onchange = (event) => {
+    lw.category = event.target.value; loadLiveWorldPanel();
+  };
+  $('lw-history-region').onchange = (event) => {
+    lw.region = event.target.value; loadLiveWorldPanel();
+  };
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -1844,6 +2298,7 @@ function renderWorld() {
     btn.onclick = () => { sfx.pop(); worldTab = btn.dataset.worldTab; renderWorld(); };
   });
   const body = $('world-body');
+  if (worldTab === 'vivo') { renderLiveWorld(body); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

@@ -24,6 +24,8 @@ export const BACKUP_TABLES = [
   // Fase 7 (promo depois de users; resgates depois do código e do usuário)
   'app_meta', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks',
   'activity_days',
+  // Fase 10 (universo persistente; jogador/contribuições depois de users)
+  'world_state', 'world_history', 'world_player', 'world_contributions',
 ];
 
 function checksumOf(tables) {

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const MIGRATIONS = [
   `
@@ -439,13 +439,57 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_activity_days_day ON activity_days(day);
   CREATE INDEX IF NOT EXISTS idx_loyalty_unlocks_user ON loyalty_unlocks(user_id);
   `,
+  // Fase 10: universo persistente do servidor (mundo global compartilhado).
+  // Migração apenas ADITIVA: tabelas novas, nada apagado; o rollback é
+  // voltar o código anterior (as tabelas novas são ignoradas). O estado do
+  // mundo vive em world_state (id=1, JSON + revision otimista); o histórico
+  // só nasce da simulação (world_history); preparo/contribuições por jogador
+  // em world_player/world_contributions (depois de users no backup).
+  `
+  CREATE TABLE IF NOT EXISTS world_state (
+    id INTEGER PRIMARY KEY,
+    revision INTEGER NOT NULL DEFAULT 1,
+    epoch_at INTEGER NOT NULL,
+    sim_at INTEGER NOT NULL,
+    paused INTEGER NOT NULL DEFAULT 0,
+    state_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS world_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    revision INTEGER NOT NULL,
+    world_day INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    region TEXT,
+    civ_id TEXT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS world_player (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    last_revision INTEGER NOT NULL DEFAULT 0,
+    preparedness INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS world_contributions (
+    project_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL DEFAULT 0,
+    claimed_at INTEGER,
+    PRIMARY KEY (project_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_world_history_revision ON world_history(revision, id);
+  CREATE INDEX IF NOT EXISTS idx_world_history_category ON world_history(category, id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
   'gifts', 'tickets', 'ticket_messages', 'notifications', 'purchases', 'audit_log', 'suspicion_log',
   'alliances', 'alliance_requests', 'marketplace_offers', 'marketplace_tx', 'messages',
   'seasons', 'suggestions', 'city_revisions', 'ops_alerts', 'punishments',
-  'experiments', 'backups_log', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks']);
+  'experiments', 'backups_log', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks',
+  'world_state', 'world_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

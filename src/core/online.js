@@ -8,7 +8,147 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // minClientVersion/latestClientVersion em /api/version e /health; o
 // cliente compara e avisa o jogador quando precisa atualizar. Manter em
 // sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
-export const CLIENT_VERSION = '1.4.0-beta';
+// Fase 10 (mundo vivo): cliente sobe para 1.5.0-beta.
+export const CLIENT_VERSION = '1.5.0-beta';
+
+// Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
+// com a idade — sem servidor, o cliente mostra o espelho como espelho e
+// nunca finge que são dados novos.
+export const WORLD_MIRROR_KEY = 'cityEmpireWorldMirrorV1';
+
+export function makeIdempotencyKey(prefix) {
+  return `${prefix || 'world'}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function defaultWorldStorage() {
+  return {
+    getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+    removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+  };
+}
+
+// Salva {fetchedAt, revision, data}. Só aceita objeto de mundo de verdade;
+// qualquer outra coisa devolve null e não grava nada inventado.
+export function saveWorldMirror(storage, data, now) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const store = storage || defaultWorldStorage();
+  const mirror = {
+    fetchedAt: Number(now) || Date.now(),
+    revision: Number(data.revision) || 0,
+    data,
+  };
+  try { store.setItem(WORLD_MIRROR_KEY, JSON.stringify(mirror)); } catch { return null; }
+  return mirror;
+}
+
+// Devolve o espelho salvo ou null (ausente/corrompido). Nunca inventa dados.
+export function loadWorldMirror(storage) {
+  const store = storage || defaultWorldStorage();
+  try {
+    const raw = store.getItem(WORLD_MIRROR_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data)) return null;
+    if (!Number(parsed.fetchedAt)) return null;
+    return {
+      fetchedAt: Number(parsed.fetchedAt),
+      revision: Number(parsed.revision) || Number(parsed.data.revision) || 0,
+      data: parsed.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Idade do espelho em ms, ou null sem espelho válido.
+export function worldMirrorAge(mirror, now) {
+  if (!mirror || !Number(mirror.fetchedAt)) return null;
+  return Math.max(0, (Number(now) || Date.now()) - Number(mirror.fetchedAt));
+}
+
+export function formatWorldMirrorAge(ageMs) {
+  if (ageMs === null || ageMs === undefined || !Number.isFinite(Number(ageMs))) return 'idade desconhecida';
+  const ms = Math.max(0, Number(ageMs));
+  if (ms < 60 * 1000) return 'agora mesmo';
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `há ${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} dia${days === 1 ? '' : 's'}`;
+}
+
+function unwrapWorldData(value) {
+  if (!value || typeof value !== 'object') return null;
+  // Aceita tanto o payload do /api/world quanto o espelho {data: payload}.
+  if (!value.calendar && value.data && typeof value.data === 'object') return value.data;
+  return value;
+}
+
+// Resumo curto, em PT-BR, do que mudou entre dois retratos do mundo:
+// calendário, eventos novos, maiores variações de preço e projetos
+// concluídos. Sem retrato anterior (primeira vez) devolve [] — não há
+// comparação honesta a fazer.
+export function summarizeWorldChanges(oldData, newData) {
+  const oldWorld = unwrapWorldData(oldData);
+  const newWorld = unwrapWorldData(newData);
+  if (!oldWorld || !newWorld) return [];
+  const changes = [];
+
+  const oldDay = Number(oldWorld.calendar && oldWorld.calendar.day);
+  const newDay = Number(newWorld.calendar && newWorld.calendar.day);
+  if (Number.isFinite(oldDay) && Number.isFinite(newDay) && newDay > oldDay) {
+    const days = newDay - oldDay;
+    const cal = newWorld.calendar || {};
+    const when = cal.monthName
+      ? ` (agora: ${cal.dayOfMonth || '?'} de ${cal.monthName} de ${cal.year || '?'})` : '';
+    changes.push(`O calendário mundial avançou ${days} dia${days === 1 ? '' : 's'}${when}.`);
+  }
+
+  const oldEventIds = new Set((Array.isArray(oldWorld.events) ? oldWorld.events : [])
+    .map((e) => e && e.id));
+  const newEvents = (Array.isArray(newWorld.events) ? newWorld.events : [])
+    .filter((e) => e && !oldEventIds.has(e.id));
+  for (const event of newEvents.slice(0, 2)) {
+    changes.push(`Novo evento mundial: ${event.title || event.kind || 'evento sem título'}.`);
+  }
+  if (newEvents.length > 2) {
+    changes.push(`E mais ${newEvents.length - 2} evento(s) mundial(is) novo(s).`);
+  }
+
+  const oldMarkets = new Map((Array.isArray(oldWorld.markets) ? oldWorld.markets : [])
+    .filter((m) => m && m.id !== undefined).map((m) => [m.id, m]));
+  const priceMoves = [];
+  for (const market of (Array.isArray(newWorld.markets) ? newWorld.markets : [])) {
+    if (!market || market.id === undefined) continue;
+    const before = oldMarkets.get(market.id);
+    const oldPrice = Number(before && before.price);
+    const newPrice = Number(market.price);
+    if (!before || !Number.isFinite(oldPrice) || !Number.isFinite(newPrice) || oldPrice <= 0) continue;
+    const pct = ((newPrice - oldPrice) / oldPrice) * 100;
+    if (Math.abs(pct) >= 1) priceMoves.push({ market, newPrice, pct });
+  }
+  priceMoves.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  for (const move of priceMoves.slice(0, 2)) {
+    const name = move.market.name || move.market.id;
+    const direction = move.pct > 0 ? 'subiu' : 'caiu';
+    changes.push(`Preço de ${name} ${direction} ${Math.abs(move.pct).toFixed(0)}% `
+      + `(agora 🪙 ${move.newPrice}).`);
+  }
+
+  const oldProjects = new Map((Array.isArray(oldWorld.projects) ? oldWorld.projects : [])
+    .filter((p) => p && p.id !== undefined).map((p) => [p.id, p]));
+  for (const project of (Array.isArray(newWorld.projects) ? newWorld.projects : [])) {
+    if (!project || !project.completed) continue;
+    const before = oldProjects.get(project.id);
+    if (before && !before.completed) {
+      changes.push(`Projeto global concluído: ${project.name || project.id}.`);
+    }
+  }
+
+  return changes.slice(0, 6);
+}
 
 export function compareVersions(a, b) {
   const parse = (v) => String(v || '0').split('-')[0].split('.')
@@ -227,5 +367,57 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     equipLoyalty(payload) { return request('/api/me/loyalty', { method: 'PUT', body: payload }); },
     versionInfo() { return request('/api/version'); },
     publicStats() { return request('/api/public/stats'); },
+    // Fase 10 (mundo vivo): o estado global é do servidor; o cliente só lê
+    // e pede ações (trade/contribuição/resgate/preparo) com idempotencyKey
+    // para nunca duplicar recompensa ou cobrança em retry.
+    world(params = {}) {
+      const query = new URLSearchParams();
+      if (params.sinceRevision !== undefined && params.sinceRevision !== null && params.sinceRevision !== '') {
+        query.set('sinceRevision', String(params.sinceRevision));
+      }
+      if (params.category) query.set('category', String(params.category));
+      if (params.region) query.set('region', String(params.region));
+      if (params.historyLimit !== undefined && params.historyLimit !== null && params.historyLimit !== '') {
+        query.set('historyLimit', String(params.historyLimit));
+      }
+      const suffix = query.toString();
+      return request(`/api/world${suffix ? `?${suffix}` : ''}`);
+    },
+    worldTrade(payload = {}) {
+      return request('/api/world/trade', { method: 'POST', body: {
+        resource: payload.resource,
+        quantity: payload.quantity,
+        side: payload.side,
+        idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('world-trade'),
+      } });
+    },
+    worldContribute(id, payload = {}) {
+      return request(`/api/world/projects/${encodeURIComponent(id)}/contribute`, {
+        method: 'POST',
+        body: {
+          coins: payload.coins,
+          idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('world-contribute'),
+        },
+      });
+    },
+    worldClaim(id, payload = {}) {
+      return request(`/api/world/projects/${encodeURIComponent(id)}/claim`, {
+        method: 'POST',
+        body: { idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('world-claim') },
+      });
+    },
+    worldPreparedness(payload = {}) {
+      return request('/api/world/preparedness', { method: 'POST', body: {
+        coins: payload.coins,
+        idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('world-preparedness'),
+      } });
+    },
+    worldSeen(revision) {
+      return request('/api/world/seen', { method: 'POST',
+        body: { revision: Number(revision) || 0 } });
+    },
+    // Espelho local usando o mesmo storage da sessão (injetável em teste).
+    saveWorldMirror(data, now) { return saveWorldMirror(store, data, now); },
+    loadWorldMirror() { return loadWorldMirror(store); },
   };
 }
