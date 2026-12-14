@@ -276,5 +276,26 @@ isoladamente. Resultado registrado na seção de publicação abaixo.
 
 ## Publicação e verificação de produção
 
-- A preencher após o push/deploy (commit, deploy Render, /health
-  1.14.0-beta, schema v15, endpoints novos, /sobre e jogo servido).
+- Push principal (41 arquivos: código, servidor, testes e docs —
+  incluindo `docs/FASE18.md` com as evidências da Fase 18 e
+  `docs/AUDITORIA-PACOTE-15-19.md`): commit
+  `1a173dd7ca1ce38ec70659559d7331474068140f` na `main`, aprovado pelo
+  Joao e confirmado; registro de sincronização atualizado.
+- Push dividido do build single-file (`index.html` +
+  `city-empire.html` atualizados, incluindo a pendência das Fases
+  17/18): commit `dfc0a4fce5d9390836b4f87e436f98c831ffac19` na `main`,
+  também aprovado e confirmado — **pendência dos cartões expirados
+  resolvida**, repositório e produção alinhados.
+- Deploy Render automático a partir da `main` verificado em produção em
+  14/12/2026: `/health` ok com `version: 1.14.0-beta`,
+  `schemaVersion: 15`, Postgres; `/api/version` com feature
+  `livingUniverse: true`; `/api/universe/report`,
+  `/api/universe/timeline?category=fundacao`,
+  `/api/universe/organizations` e
+  `/api/universe/civilizations/nova_tecnica` respondendo com dimensões/
+  vitalidade reais e nota de honestidade (~zero jogadores reais);
+  `/sobre` 200.
+- Jogo servido em produção é o build 1.14.0-beta da Fase 19 (HTML
+  servido idêntico, byte a byte, ao `index.html` local gerado pelo
+  build). Nenhuma conta de teste foi criada em produção nesta
+  verificação (só endpoints públicos); sem resíduos.

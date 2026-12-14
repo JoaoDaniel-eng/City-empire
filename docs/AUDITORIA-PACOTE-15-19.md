@@ -150,12 +150,11 @@ sistema, save ou decisão do GDD; todas as migrações foram **aditivas**
   verificada em produção (`/health` com versão/schema, `/api/version`
   com a feature da fase, endpoints novos, `/api/world`, `/sobre` e jogo
   servido) — evidências em `docs/FASE15.md` … `docs/FASE19.md`.
-- Pendência operacional registrada: nas Fases 17 e 18 o cartão de
-  aprovação do push dividido de `index.html`/`city-empire.html` expirou
-  e o repositório ficou atrás do build servido em produção (o servidor
-  gera o bundle do código publicado). Os arquivos atualizados foram
-  incluídos no push da Fase 19; resultado na seção de publicação de
-  `docs/FASE19.md`.
+- Pendência operacional das Fases 17/18 (cartão de aprovação expirado no
+  push dividido de `index.html`/`city-empire.html`) **resolvida na Fase
+  19**: os dois arquivos atualizados foram aprovados e publicados
+  (commit `dfc0a4fce5d9390836b4f87e436f98c831ffac19`), e o HTML servido
+  em produção confere byte a byte com o build local 1.14.0-beta.
 - Android: PWA instalável + arquivo único; sem APK/AAB (ambiente sem
   Java/Android SDK) e sem teste em aparelho real — ambos declarados,
   nenhum fingido. Capacitor segue como caminho planejado.
