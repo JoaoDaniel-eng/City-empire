@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const MIGRATIONS = [
   `
@@ -1005,6 +1005,88 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_geo_history_created ON geo_history(id);
   CREATE INDEX IF NOT EXISTS idx_geo_appeals_user ON geo_appeals(user_id, status);
   `,
+  // Fase 13: cooperação espacial multiplayer (projetos conjuntos com
+  // escrow, acordos, comércio espacial direto, prestígio). Migração apenas
+  // ADITIVA: tabelas space_* novas, nada apagado nem alterado; rollback =
+  // código anterior. Referências econômicas/históricas a usuários são
+  // INTEGER simples (sem FK) p/ o histórico da contraparte sobreviver à
+  // exclusão de conta; perfil (dado pessoal) usa ON DELETE CASCADE.
+  // counterparty_id é TEXT (jogador como texto ou slug de civilização
+  // simulada do mundo vivo).
+  `
+  CREATE TABLE IF NOT EXISTS space_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS space_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS space_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS space_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES space_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    resource TEXT,
+    qty INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS space_agreements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposer_id INTEGER NOT NULL,
+    counterparty_type TEXT NOT NULL,
+    counterparty_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    ends_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS space_trades (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_id INTEGER NOT NULL,
+    buyer_id INTEGER,
+    resource TEXT NOT NULL,
+    qty INTEGER NOT NULL,
+    price_coins INTEGER NOT NULL,
+    fee_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS space_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_space_projects_status ON space_projects(status, destination);
+  CREATE INDEX IF NOT EXISTS idx_space_projects_owner ON space_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_space_contributions_project ON space_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_space_agreements_parties ON space_agreements(proposer_id, counterparty_type, counterparty_id, status);
+  CREATE INDEX IF NOT EXISTS idx_space_trades_status ON space_trades(status, seller_id);
+  CREATE INDEX IF NOT EXISTS idx_space_history_created ON space_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1023,7 +1105,10 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'soc_fraud_flags', 'soc_transfer_log',
   // Fase 12 (geopolítica): tabelas com id gerado pelo banco
   'geo_territory_claims', 'geo_disputes', 'geo_conflicts', 'geo_pacts',
-  'geo_resolutions', 'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals']);
+  'geo_resolutions', 'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals',
+  // Fase 13 (cooperação espacial): tabelas com id gerado pelo banco
+  'space_projects', 'space_contributions', 'space_agreements',
+  'space_trades', 'space_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

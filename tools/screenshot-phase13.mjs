@@ -1,0 +1,215 @@
+// Verificação visual Fase 13: mapa estelar, colônias e missões (offline)
+// + cooperação espacial (servidor) em mobile 390×844, servidor local
+// temporário com contas/save de demonstração semeados pelas APIs reais.
+// Uso: CHROME=/caminho/do/chromium node tools/screenshot-phase13.mjs
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../server/app.mjs';
+import { createState, placeBuilding, serializeState } from '../src/core/sim.js';
+import * as sp from '../src/core/space.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const chromeBin = process.env.CHROME;
+if (!chromeBin) { console.error('Defina CHROME=/caminho/do/chromium'); process.exit(1); }
+mkdirSync(join(root, 'screenshots'), { recursive: true });
+
+const tmp = mkdtempSync(join(tmpdir(), 'ce-f13-shot-'));
+const app = await createApp({ dbPath: join(tmp, 'shot.db'), quiet: true,
+  adminEmail: 'admin@captura.test', adminPassword: 'senha-admin-captura',
+  environment: 'test', backupDir: join(tmp, 'backups') });
+await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${app.server.address().port}`;
+console.log('servidor de captura em', base);
+
+async function api(path, { token, method = 'GET', body } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`${path} -> ${res.status} ${JSON.stringify(data)}`);
+  return data;
+}
+async function tryStep(label, fn) {
+  try { const out = await fn(); console.log('seed ok:', label); return out; }
+  catch (error) { console.log('seed pulado:', label, '-', error.message); return null; }
+}
+
+// Save local de demonstração com programa espacial avançado (mesmas funções
+// do jogo): agência, satélites, colônias Lua/Marte, rotas e missão ativa.
+function demoSave() {
+  const now = Date.now();
+  const s = createState(now);
+  s.world.eraIndex = 8;
+  s.world.science.done.push('espaco_1', 'espaco_2');
+  s.world.science.points = 4000;
+  s.coins = 9000000;
+  s.population = 3200;
+  placeBuilding(s, 'prefeitura', 3, 3, now - 3600_000);
+  placeBuilding(s, 'centro_espacial', 1, 5, now - 3600_000);
+  placeBuilding(s, 'plataforma_satelites', 4, 5, now - 3600_000);
+  for (const b of s.buildings) b.readyAt = now - 1000;
+  s.world.stocks.alimentos = 8000;
+  s.stock = { raw: 4000, goods: 4000 };
+  sp.foundSpaceAgency(s, { name: 'Agência Aurora' }, now);
+  for (const t of ['propulsao', 'habitats', 'energia_eficiente', 'reciclagem',
+    'agricultura_controlada', 'automacao_espacial', 'robotica_espacial']) {
+    s.space.tech.done.push(t);
+  }
+  for (const id of ['comunicacao', 'comunicacao', 'meteorologico', 'cientifico',
+    'navegacao', 'observacao', 'estacao']) sp.launchSatellite(s, id, now);
+  for (const dest of ['lua', 'marte']) {
+    s.space.explored[dest] = { missions: 3, knowledge: 70, firstAt: now };
+  }
+  const lua = sp.foundColony(s, 'lua', { name: 'Nova Aurora Lunar' }, now).colony;
+  const marte = sp.foundColony(s, 'marte', { name: 'Porto Vermelho' }, now).colony;
+  for (const colony of [lua, marte]) {
+    colony.pop = colony.destId === 'lua' ? 520 : 260;
+    colony.housing = 900;
+    sp.createSpaceRoute(s, { from: 'terra', to: colony.id, kind: 'suprimentos', capacity: 40 }, now);
+    sp.createSpaceRoute(s, { from: colony.id, to: 'terra', kind: 'carga', capacity: 40 }, now);
+  }
+  sp.startSpaceMission13(s, 'tripulada', 'asteroides', now);
+  sp.spaceStepHours(s, 24 * 30, now + 30 * 24 * 3600_000);
+  s.lastSeen = now; s.maxSeen = now; s.lastTick = now;
+  return serializeState(s, now);
+}
+const saveJson = demoSave();
+
+async function makePlayer(email, name) {
+  const reg = await api('/api/auth/register', { method: 'POST',
+    body: { email, password: 'senha-forte-123', displayName: name, consent: true } });
+  const save = JSON.parse(saveJson);
+  save.world.stocks.espacial = 40;
+  await api('/api/sync', { token: reg.token, method: 'POST',
+    body: { save, baseRevision: 0, idempotencyKey: `shot-${email}` } });
+  return reg;
+}
+const ana = await makePlayer('ana@captura.test', 'Ana Prefeita');
+const bruno = await makePlayer('bruno@captura.test', 'Bruno Prefeito');
+const project = await tryStep('projeto conjunto', () => api('/api/space/projects',
+  { token: ana.token, method: 'POST',
+    body: { kind: 'estacao_compartilhada', destination: 'orbita',
+      title: 'Estação Aurora compartilhada', goalCoins: 200000, durationDays: 30 } }));
+if (project) {
+  await tryStep('contribuição', () => api(
+    `/api/space/projects/${project.project.id}/contribute`,
+    { token: bruno.token, method: 'POST',
+      body: { coins: 50000, idempotencyKey: 'shot-space-contrib' } }));
+}
+await tryStep('oferta espacial', () => api('/api/space/trades',
+  { token: ana.token, method: 'POST',
+    body: { resource: 'estrategicos', qty: 5, priceCoins: 6000,
+      idempotencyKey: 'shot-space-trade' } }));
+
+const chrome = spawn(chromeBin, ['--headless', '--disable-gpu', '--no-sandbox',
+  '--hide-scrollbars', '--remote-debugging-port=9233',
+  '--user-data-dir=/tmp/ce-chrome-profile13', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let wsUrl = null;
+for (let i = 0; i < 40 && !wsUrl; i++) {
+  try {
+    const list = await (await fetch('http://localhost:9233/json/list')).json();
+    wsUrl = list[0]?.webSocketDebuggerUrl;
+  } catch { await sleep(250); }
+}
+if (!wsUrl) { console.error('Chromium não respondeu'); chrome.kill(); process.exit(1); }
+const ws = new WebSocket(wsUrl);
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let nextId = 1;
+const pending = new Map();
+const consoleErrors = [];
+ws.addEventListener('message', (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+    consoleErrors.push(msg.params.args.map((a) => a.value || a.description).join(' '));
+  }
+  if (msg.method === 'Runtime.exceptionThrown') {
+    consoleErrors.push('EXCEPTION: ' + (msg.params.exceptionDetails.exception?.description
+      || msg.params.exceptionDetails.text));
+  }
+});
+const send = (method, params = {}) => new Promise((resolve) => {
+  const id = nextId++;
+  pending.set(id, resolve);
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluate = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true });
+  return r.result?.result?.value;
+};
+async function shot(name) {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(root, 'screenshots', name), Buffer.from(r.result.data, 'base64'));
+  console.log('screenshot:', name);
+}
+
+await send('Page.enable');
+await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride',
+  { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+const session = JSON.stringify({ token: ana.token, user: ana.user, revision: 1, apiUrl: '' });
+await send('Page.addScriptToEvaluateOnNewDocument', {
+  source: `localStorage.setItem('cityEmpireOnlineV1', ${JSON.stringify(session)});`
+    + `localStorage.setItem('cityEmpireSaveV1', ${JSON.stringify(saveJson)});`,
+});
+// Sem ?demo: o save de demonstração semeado no localStorage é o carregado.
+await send('Page.navigate', { url: `${base}/` });
+await sleep(2800);
+await evaluate("document.getElementById('title').classList.add('hidden')");
+await evaluate("document.getElementById('btn-world').click()");
+await sleep(900);
+const tabFound = await evaluate(
+  "!!document.querySelector('[data-world-tab=\"espaco\"]')");
+console.log('aba Espaço presente:', tabFound);
+if (tabFound) {
+  await evaluate("document.querySelector('[data-world-tab=\"espaco\"]').click()");
+  await sleep(900);
+}
+console.log('espaço:', await evaluate(
+  "document.getElementById('world-body').innerText.slice(0, 340).replace(/\\n/g, ' | ')"));
+await shot('fase13-mapa-estelar-mobile.png');
+await evaluate("document.querySelector('[data-space-tab=\"colonias\"]').click()");
+await sleep(800);
+console.log('colônias:', await evaluate(
+  "document.getElementById('world-body').innerText.slice(0, 300).replace(/\\n/g, ' | ')"));
+await shot('fase13-colonias-mobile.png');
+await evaluate("document.querySelector('[data-space-tab=\"missoes\"]').click()");
+await sleep(800);
+console.log('missões:', await evaluate(
+  "document.getElementById('world-body').innerText.slice(0, 300).replace(/\\n/g, ' | ')"));
+await shot('fase13-missoes-mobile.png');
+// Cooperação espacial no painel Online (servidor).
+await evaluate("document.querySelector('#sheet-world .close-btn, #sheet-world [data-close]')?.click()");
+await sleep(400);
+await evaluate("document.getElementById('btn-online').click()");
+await sleep(1500);
+const coopTab = await evaluate(
+  "!!document.querySelector('[data-online-tab=\"espaco\"]')");
+console.log('aba Coop. espacial presente:', coopTab);
+if (coopTab) {
+  await evaluate("document.querySelector('[data-online-tab=\"espaco\"]').click()");
+  for (let i = 0; i < 20; i++) {
+    const text = await evaluate(
+      "document.getElementById('online-body').innerText") || '';
+    if (text.includes('Projetos conjuntos') || text.includes('ainda não tem a cooperação')
+      || text.includes('Servidor indisponível')) break;
+    await sleep(400);
+  }
+}
+console.log('cooperação:', await evaluate(
+  "document.getElementById('online-body').innerText.slice(0, 340).replace(/\\n/g, ' | ')"));
+await shot('fase13-cooperacao-mobile.png');
+
+console.log('erros de console:', consoleErrors.length ? consoleErrors : 'nenhum');
+chrome.kill();
+app.server.close();
+await app.close();
+rmSync(tmp, { recursive: true, force: true });
+process.exit(consoleErrors.length ? 1 : 0);

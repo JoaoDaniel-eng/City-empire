@@ -33,8 +33,8 @@ function clientWith(calls, storage = fakeStorage()) {
   });
 }
 
-test('F10 CLIENT_VERSION sobe para 1.7.0-beta', () => {
-  assert.equal(CLIENT_VERSION, '1.7.0-beta');
+test('F10 CLIENT_VERSION sobe para 1.8.0-beta', () => {
+  assert.equal(CLIENT_VERSION, '1.8.0-beta');
 });
 
 test('F10 world() monta a query do contrato e omite parâmetros vazios', async () => {
@@ -71,7 +71,7 @@ test('F10 trade/contribute/claim/preparedness/seen chamam rotas e payloads certo
   assert.equal(calls[0].body.side, 'buy');
   assert.ok(calls[0].body.idempotencyKey, 'idempotencyKey gerada');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer tok-teste');
-  assert.equal(calls[0].options.headers['X-Client-Version'], '1.7.0-beta');
+  assert.equal(calls[0].options.headers['X-Client-Version'], '1.8.0-beta');
 
   await client.worldTrade({ resource: 'tech', quantity: 2, side: 'sell', idempotencyKey: 'chave-fixa' });
   assert.equal(calls[1].body.idempotencyKey, 'chave-fixa', 'chave fornecida é preservada p/ retry');

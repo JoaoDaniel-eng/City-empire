@@ -2,11 +2,12 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.6.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.8.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
-da Fase 10 e, na Fase 11, sociedade global entre jogadores —
-`docs/FASE11.md`); ainda sem AAB, conta Play ou jogadores reais.
+da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
+Fase 13, exploração espacial/colônias/civilização interplanetária —
+`docs/FASE13.md`); ainda sem AAB, conta Play ou jogadores reais.
 Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)
@@ -35,9 +36,12 @@ Roadmap comercial: `docs/FASE7.md`.
 
 ## Médio prazo (conteúdo e sistemas)
 
-- Módulos 5.3–5.7: economia global entre jogadores, geopolítica
-  profunda, finanças avançadas (crédito/dívida), editor completo de
-  mapas com compartilhamento moderado, escalabilidade.
+- Módulos 5.3–5.7: finanças avançadas (crédito/dívida), editor completo
+  de mapas com compartilhamento moderado, escalabilidade.
+- Espaço (pós-Fase 13, planejado declarado): colônia compartilhada
+  jogável no mapa estelar local e rotas comerciais automáticas entre
+  impérios (hoje: projeto conjunto com fatias/prestígio + ofertas diretas
+  com escrow).
 - ~~Geopolítica profunda (módulo 5.4)~~ — entregue na Fase 12
   (territórios fictícios, influência, defesa/segurança, disputas e
   conflitos abstratos com teto coordenado, pactos, assembleia, crises,

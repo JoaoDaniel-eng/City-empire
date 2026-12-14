@@ -748,3 +748,25 @@ Depois dessa análise, comece a desenvolver a Fase 0 e avance para a Fase 1 quan
 Se precisar adaptar algo, apresente a justificativa e preserve o objetivo original.
 
 OBJETIVO FINAL: transformar City Empire em um jogo mobile de verdade, com identidade própria, construção de cidades, economia profunda, população dinâmica, progressão de longo prazo e possibilidade de expansão para um grande simulador de civilizações.
+
+---
+
+## REGISTRO DE FASE — Fase 13 (1.8.0-beta, 14/12/2026)
+
+Exploração espacial, colônias e civilização interplanetária, dentro das
+decisões deste GDD (sem alterá-las): programa espacial administrável
+(agência/orçamento/instalações), 8 destinos progressivos com gating por
+era/ciência/investimento, missões com risco apenas administrativo,
+ativos orbitais com benefícios limitados, colônias administráveis
+agregadas (base→posto→vila→cidade extraterrestre) sem morte gráfica nem
+apagamento, rotas/mineração de reservas finitas/economia interplanetária
+com conservação de estoques, árvore tecnológica espacial no pool de
+ciência existente, governança e sociedade extraterrestre agregadas,
+eventos contextuais espaçados, conquistas espaciais e cooperação
+multiplayer autoritativa no servidor (projetos conjuntos, estações
+compartilhadas, colonização coletiva, competições, acordos e comércio
+com escrow/idempotência; recompensa = prestígio, sem pay-to-win e sem
+destruir progresso). Offline essencial dentro do teto de 8h; saves
+preservados (campo aditivo + migração do legado espacial). Detalhes,
+evidências e limitações honestas em `docs/FASE13.md`.
+

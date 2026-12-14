@@ -1,5 +1,45 @@
 # City Empire — Histórico de alterações
 
+## 1.8.0-beta — Fase 13, exploração espacial, colônias e civilização interplanetária (14/12/2026)
+- Nova aba **🚀 Espaço** no Painel Global (offline): **mapa estelar** vertical
+  com 8 destinos (órbita, Lua, Marte, asteroides, Ceres, Europa, Titã e o
+  Sistema Auriga tardio), colônias, estações e rotas com gargalo visível.
+- **Agência espacial administrável**: orçamento configurável, investimento
+  privado com trade-off, prioridades e 6 instalações com níveis
+  (pesquisa/lançamento/monitoramento/comunicação/controle/laboratórios),
+  funcionários agregados e manutenção real.
+- **Missões** por destino (sonda/tripulada/suprimentos/mineração/ciência)
+  com custo/duração/requisitos/recompensas e risco só administrativo
+  (atraso ou custo extra ≤15% — nunca perda punitiva).
+- **Ativos orbitais** (comunicação, meteorológico, científico, navegação,
+  observação, estação, plataforma de pesquisa, rede interplanetária) com
+  benefícios limitados a economia/ciência/logística/clima e manutenção.
+- **Colônias administráveis** (base→posto→vila→cidade extraterrestre):
+  população agregada, habitação/energia/água/alimentos/medicina/pesquisa/
+  administração, especializações, autonomia, economia própria, sociedade
+  (saúde/educação/cultura/qualidade de vida/desigualdade) e escassez como
+  crise administrável com migração de retorno — sem morte nem apagamento.
+- **Infraestrutura e economia interplanetárias**: rotas com
+  distância/tempo/custo/capacidade/gargalo, mineração de reservas finitas
+  com processamento, comércio colônias↔Terra e entre colônias integrado ao
+  estoque mundial/marketplace, contratos com empresas abstratas, imposto
+  espacial, rentabilidade por colônia/rota e gestão delegada com limites.
+  Estoques se movem, nunca se duplicam (conservação testada).
+- **Árvore tecnológica espacial** (10 tecnologias) no mesmo pool de ciência,
+  **governança interplanetária** (centralização×autonomia, regulação de
+  mineração, distribuição), **eventos espaciais** contextuais espaçados e
+  **9 conquistas espaciais** com prestígio.
+- Nova aba **🚀 Coop. espacial** no painel Online (servidor autoritativo):
+  projetos científicos conjuntos, estações compartilhadas, colonização
+  coletiva e competições científicas com escrow/idempotência e prestígio
+  por fatia; acordos de exploração/parceria/comércio/ciência (jogadores e
+  civilizações simuladas rotuladas); comércio espacial direto com escrow e
+  taxa transparente; ranking de prestígio opt-in. Schema v9 aditivo.
+- Gating por era/ciência/investimento (nada espacial avançado no início),
+  offline dentro do teto de 8h, migração do legado espacial (etapas/
+  megaprojetos/missões clássicas viram conhecimento/ativos).
+- 256 testes automatizados (232 + 24 novos). Detalhes em docs/FASE13.md.
+
 ## 1.7.0-beta — Fase 12, geopolítica e conflitos abstratos (14/12/2026)
 - Nova aba **🧭 Geopolítica** no painel Online: mapa político estilizado
   com 8 territórios estratégicos fictícios, blocos, rotas e percentuais de

@@ -38,6 +38,16 @@ import {
   joinInternationalOrg, proposeOrgResolution, joinEconomicBloc, tradeWorld,
   seekForeignInvestment, startMegaprojectStage, startSpaceStage,
 } from '../core/world.js';
+import {
+  SPACE_DESTINATIONS, SPACE_FACILITIES, SPACE_PRIORITIES, SPACE_SATELLITES,
+  SPACE_TECHS, SPACE_MISSION_KINDS, COLONY_SPECS, SPACE_GOVERNANCE,
+  SPACE_ROUTE_KINDS, SPACE_COMPANIES, spacePanel, missionQuote,
+  foundSpaceAgency, setSpaceAgency, upgradeSpaceFacility, startSpaceTech,
+  launchSatellite, startSpaceMission13, foundColony, upgradeColony,
+  setColonyPolicy, createSpaceRoute, updateSpaceRoute, deleteSpaceRoute,
+  setSpaceGovernance, setSpaceDelegation, signSpaceContract, spaceTrade,
+  resolveSpaceEvent,
+} from '../core/space.js';
 import { drawScene, isoToWorld, worldToTile, TILE_W, TILE_H } from './render.js';
 import { formatWorldMirrorAge, worldMirrorAge, makeIdempotencyKey } from '../core/online.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
@@ -1793,6 +1803,7 @@ const WORLD_TABS = [
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
+  ['espaco', '🚀 Espaço'],
   ['historia', '📜 História'],
 ];
 function openWorld(tab) {
@@ -2299,6 +2310,7 @@ function renderWorld() {
   });
   const body = $('world-body');
   if (worldTab === 'vivo') { renderLiveWorld(body); return; }
+  if (worldTab === 'espaco') { renderSpace(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -2737,6 +2749,447 @@ function checkWorldEra() {
   worldEraToastFor = key;
   toast('🌅 Sua civilização pode avançar de era! Veja no Painel Global 🌍.');
 }
+
+// ---------- Fase 13: aba 🚀 Espaço (offline, mapa estelar) ----------
+let spaceSubTab = 'mapa';
+const SPACE_SUBTABS = [
+  ['mapa', '✨ Mapa estelar'], ['agencia', '🏛️ Agência'], ['missoes', '🚀 Missões'],
+  ['colonias', '🏙️ Colônias'], ['economia', '💰 Economia & rotas'],
+  ['governanca', '⚖️ Governança'], ['conquistas', '🏆 Conquistas'],
+];
+function spaceStarMap(panel) {
+  const earth = { x: 50, y: 58 };
+  const routes = panel.routes.map((route) => {
+    const endpoint = (id) => {
+      if (id === 'terra') return earth;
+      const colony = panel.colonies.find((c) => c.id === id);
+      return colony ? { x: colony.dest.x, y: colony.dest.y * 0.82 } : earth;
+    };
+    const a = endpoint(route.from); const b = endpoint(route.to);
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" `
+      + `stroke="${route.bottleneck ? '#e03131' : '#74c0fc'}" stroke-width="0.7" `
+      + `stroke-dasharray="1.6 1.2" opacity="0.85"><title>Rota ${escHtml(route.kind)}`
+      + `${route.bottleneck ? ' (gargalo!)' : ''}</title></line>`;
+  }).join('');
+  const stars = Array.from({ length: 60 }, (_, i) => {
+    const x = ((i * 37) % 100); const y = ((i * 53) % 82);
+    return `<circle cx="${x}" cy="${y}" r="${0.25 + (i % 3) * 0.14}" fill="#e7f5ff" opacity="0.8"/>`;
+  }).join('');
+  const bodies = panel.destinations.filter((d) => d.id !== 'orbita').map((dest) => {
+    const y = dest.y * 0.82;
+    const colony = dest.colony;
+    const locked = !dest.gate.ok;
+    return `<g opacity="${locked ? 0.45 : 1}">
+      <circle cx="${dest.x}" cy="${y}" r="${colony ? 4.6 : 3.6}" fill="${dest.color}" `
+      + `stroke="${colony ? '#ffd43b' : '#ffffff'}" stroke-width="${colony ? 1.4 : 0.7}"/>`
+      + `<text x="${dest.x}" y="${y + 1.4}" font-size="3.6" text-anchor="middle">${dest.emoji}</text>`
+      + `<text x="${dest.x}" y="${y + 8}" font-size="3" text-anchor="middle" fill="#e7f5ff" font-weight="bold">${escHtml(dest.name)}${locked ? ' 🔒' : ''}</text>`
+      + `<text x="${dest.x}" y="${y + 11.4}" font-size="2.4" text-anchor="middle" fill="#a5d8ff">`
+      + `${colony ? `${escHtml(colony.name)} · 👥 ${fmt(colony.pop)}` : `conhecimento ${Math.floor(dest.explored.knowledge)}%`}</text></g>`;
+  }).join('');
+  const sats = Object.values(panel.satellites).reduce((a, v) => a + v, 0);
+  return `<svg viewBox="0 0 100 82" style="width:100%;height:auto;background:linear-gradient(#0b1026,#1b2a4a 60%,#243b6b);border-radius:14px" role="img" aria-label="Mapa estelar estilizado com destinos, colônias e rotas">
+    ${stars}${routes}
+    <circle cx="${earth.x}" cy="${earth.y}" r="7.5" fill="none" stroke="#74c0fc" stroke-width="0.5" stroke-dasharray="1.4 1.4"/>
+    <circle cx="${earth.x}" cy="${earth.y}" r="5.2" fill="#4dabf7" stroke="#d0ebff" stroke-width="1"/>
+    <text x="${earth.x}" y="${earth.y + 1.8}" font-size="4.6" text-anchor="middle">🌍</text>
+    <text x="${earth.x}" y="${earth.y + 11}" font-size="3.1" text-anchor="middle" fill="#e7f5ff" font-weight="bold">Terra · 🛰️ ${sats} ativos orbitais</text>
+    ${bodies}
+  </svg>
+  <p class="online-note">Mapa estelar estilizado (vertical): anel dourado = colônia sua, `
+  + `linha tracejada = rota (vermelha = gargalo), 🔒 = destino ainda gated por era/tecnologia. `
+  + `Alterne entre cidade 🏙️, Painel Global 🌍 e esta visão espacial 🚀.</p>`;
+}
+function renderSpace(body, now) {
+  const panel = spacePanel(state, now);
+  const subTabs = `<div class="online-tabs">${SPACE_SUBTABS.map(([id, label]) =>
+    `<button data-space-tab="${id}" class="${spaceSubTab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  const bindSubTabs = () => {
+    body.querySelectorAll('[data-space-tab]').forEach((btn) => {
+      btn.onclick = () => { sfx.pop(); spaceSubTab = btn.dataset.spaceTab; renderWorld(); };
+    });
+  };
+  if (!panel.founded) {
+    body.innerHTML = subTabs + `
+      <div class="section-title">🚀 Programa espacial administrável</div>
+      <p class="stat-rows">Agência com orçamento e instalações, satélites com benefícios reais
+      limitados, missões a 8 destinos, colônias administráveis, rotas, mineração de reservas
+      finitas, economia e governança interplanetárias — tudo <b>offline</b> e agregado.
+      Risco é só administrativo (atraso/custo extra limitado): nada é destruído.</p>
+      ${panel.gate.ok
+        ? `<p class="stat-rows">✅ Pré-requisitos cumpridos (${escHtml(panel.era.name)}).
+           Fundar custa 🪙 20.000 e exige Centro Espacial/Plataforma de Satélites ou o projeto Programa orbital.</p>
+           <label class="field-label">Nome da agência</label>
+           <input class="online-input" id="space-agency-name" maxlength="40" value="Agência Espacial Imperial">
+           <div class="panel-actions"><button class="act-btn primary" id="space-found">🚀 Fundar agência espacial · 🪙 20.000</button></div>`
+        : `<p class="stat-rows">🔒 ${escHtml(panel.gate.error)}</p>
+           ${spaceStarMap(panel)}
+           <p class="online-note">As etapas espaciais clássicas continuam em 🏗️ Projetos &amp; Espaço;
+           quando a agência abrir, elas viram conhecimento e ativos iniciais (nada é cobrado de novo).</p>`}
+      ${panel.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}`;
+    bindSubTabs();
+    const found = $('space-found');
+    if (found) found.onclick = () => worldAct(
+      foundSpaceAgency(state, { name: $('space-agency-name').value }, Date.now()),
+      'Agência espacial fundada! 🚀');
+    return;
+  }
+  const eventHtml = panel.event ? `
+    <div class="section-title">${escHtml(panel.event.name)}</div>
+    <p class="stat-rows">${escHtml(panel.event.desc)}</p>
+    <div class="panel-actions">${panel.event.options.map((option) =>
+      `<button class="act-btn" data-space-event="${option.id}">${escHtml(option.label)}`
+      + `${option.coins ? ` · 🪙 ${fmt(option.coins)}` : ''}</button>`).join('')}</div>` : '';
+  const header = `
+    <p class="stat-rows">🚀 <b>${escHtml(panel.agency.name)}</b> · ${panel.era.emoji} ${escHtml(panel.era.name)}
+    · 👥 colonos: <b>${fmt(panel.populationTotal)}</b> em ${panel.colonies.length} colônia(s)
+    · 🏅 prestígio espacial: <b>${fmt(panel.counters.prestige)}</b><br>
+    💰 Orçamento 🪙 ${fmt(panel.agency.budgetPerDay)}/dia (privado ${Math.round(panel.agency.privateShare)}%)
+    · manutenção 🪙 ${fmt(panel.upkeepPerDay)}/dia · funcionários agregados: ${fmt(panel.staff)}<br>
+    📈 Finanças espaciais acumuladas: receita 🪙 ${fmt(panel.finance.revenue)} ·
+    custos 🪙 ${fmt(panel.finance.costs)} · impostos coloniais 🪙 ${fmt(panel.finance.taxes)}</p>
+    ${panel.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${eventHtml}`;
+  let html = subTabs + header;
+  if (spaceSubTab === 'mapa') {
+    html += spaceStarMap(panel)
+      + `<div class="section-title">🪐 Destinos</div>`
+      + panel.destinations.map((dest) => worldCard(
+        `${dest.emoji} ${escHtml(dest.name)}${dest.colony ? ` · ${escHtml(dest.colony.name)}` : ''}`,
+        `${escHtml(dest.env)}<br>Potencial: ${escHtml(dest.potential)}<br>`
+        + `Infraestrutura: ${escHtml(dest.infra)} · dificuldade ${dest.difficulty}/5 · distância ${dest.distance}<br>`
+        + `Conhecimento: <b>${Math.floor(dest.explored.knowledge)}%</b> (${dest.explored.missions} missões)`
+        + `${dest.reserveLeft ? ` · reserva mineral: <b>${fmt(dest.reserveLeft)}</b>` : ''}`
+        + `${dest.colony ? `<br>👥 ${fmt(dest.colony.pop)} · 😊 ${Math.round(dest.colony.satisfaction)}% · ${escHtml(dest.colony.stage.name)}` : ''}`
+        + `${dest.colonyGate.ok ? '' : `<br><span class="online-note">🔒 Colônia: ${escHtml(dest.colonyGate.error)}</span>`}`)).join('')
+      + `<div class="section-title">🔭 Relatórios científicos</div>`
+      + (panel.reports.slice(0, 6).map((r) => worldCard(escHtml(r.title),
+          `${new Date(r.t).toLocaleString(getLanguage())} · ${escHtml(r.detail)}`)).join('')
+        || '<p class="empty-note">Nenhum relatório ainda: conclua missões para gerar ciência.</p>');
+  } else if (spaceSubTab === 'agencia') {
+    html += `
+      <div class="section-title">🏛️ Agência e orçamento</div>
+      <label class="field-label">Nome</label>
+      <input class="online-input" id="space-name" maxlength="40" value="${escHtml(panel.agency.name)}">
+      <label class="field-label">Orçamento por dia (🪙)</label>
+      <input class="online-input" id="space-budget" type="number" min="0" max="200000" value="${Math.round(panel.agency.budgetPerDay)}">
+      <label class="field-label">Investimento privado (% do orçamento, máx. 60)</label>
+      <input class="online-input" id="space-private" type="number" min="0" max="60" value="${Math.round(panel.agency.privateShare)}">
+      <label class="field-label">Prioridade</label>
+      <select class="online-input" id="space-priority">${Object.entries(SPACE_PRIORITIES).map(([id, p]) =>
+        `<option value="${id}" ${panel.agency.priority === id ? 'selected' : ''}>${p.name} — ${escHtml(p.desc)}</option>`).join('')}</select>
+      <div class="panel-actions"><button class="act-btn primary" id="space-agency-save">💾 Salvar agência</button></div>
+      <p class="online-note">Orçamento maior acelera missões/pesquisa; privado reduz custo público,
+      mas acima de 40% reduz satisfação colonial. Manutenção atual: 🪙 ${fmt(panel.upkeepPerDay)}/dia.</p>
+      <div class="section-title">🏗️ Instalações (estruturas com níveis)</div>
+      ${SPACE_FACILITIES.map((facility) => {
+        const level = panel.agency.facilities[facility.id] || 0;
+        const cost = Math.round(facility.baseCost * Math.pow(1.8, level));
+        return worldCard(`${escHtml(facility.name)} · nível ${level}/5`,
+          `${escHtml(facility.desc)}<br>Funcionários: ${facility.staff * Math.max(1, level)} · manutenção 🪙 ${fmt(facility.upkeepDay * level)}/dia`,
+          level >= 5 ? '' : `<button data-space-facility="${facility.id}">Ampliar · 🪙 ${fmt(cost)}</button>`);
+      }).join('')}
+      <div class="section-title">🛰️ Ativos orbitais</div>
+      <p class="stat-rows">Benefícios limitados aplicados à economia/ciência/logística/clima:
+      comércio +${Math.round(panel.factors.trade * 100)}% · pesquisa +${Math.round(panel.factors.research * 100)}%
+      · satisfação +${panel.factors.satisfaction} · ambiente +${panel.factors.env}.</p>
+      ${SPACE_SATELLITES.map((sat) => worldCard(
+        `${escHtml(sat.name)} · ${panel.satellites[sat.id] || 0} ativo(s)`,
+        `${escHtml(sat.benefit)}<br>Era: ${WORLD_ERAS[sat.era].emoji} ${escHtml(WORLD_ERAS[sat.era].name)}`
+        + ` · manutenção 🪙 ${fmt(sat.upkeepDay)}/dia cada${sat.revenueDay ? ` · receita até 🪙 ${fmt(sat.revenueDay)}/dia` : ''}`,
+        `<button data-space-sat="${sat.id}">Lançar · 🪙 ${fmt(sat.cost)}</button>`)).join('')}
+      <div class="section-title">🔬 Árvore tecnológica espacial</div>
+      <p class="stat-rows">Pontos de ciência (mesmo pool): <b>${fmt(panel.tech.sciencePoints)}</b>
+      ${panel.tech.active ? `· em andamento: <b>${escHtml(SPACE_TECHS.find((t) => t.id === panel.tech.active.id).name)}</b> (${Math.floor(panel.tech.active.progressHours)}h)` : ''}</p>
+      ${SPACE_TECHS.map((tech) => {
+        const done = panel.tech.done.includes(tech.id);
+        const active = panel.tech.active && panel.tech.active.id === tech.id;
+        return worldCard(`${done ? '✅' : active ? '⏳' : '🔬'} ${escHtml(tech.name)}`,
+          `${escHtml(tech.effect)}<br>Era: ${WORLD_ERAS[tech.era].emoji} ${escHtml(WORLD_ERAS[tech.era].name)}`
+          + `${tech.requires ? ` · requer ${escHtml(SPACE_TECHS.find((t) => t.id === tech.requires).name)}` : ''}`
+          + ` · ${tech.points} pts + 🪙 ${fmt(tech.coins)} · ${tech.hours}h`,
+          done || active ? '' : `<button data-space-tech="${tech.id}">Pesquisar</button>`);
+      }).join('')}`;
+  } else if (spaceSubTab === 'missoes') {
+    const active = panel.missions.filter((m) => m.status === 'active');
+    html += `
+      <div class="section-title">🚀 Missões em andamento (${active.length})</div>
+      ${active.map((m) => {
+        const dest = SPACE_DESTINATIONS.find((d) => d.id === m.destId);
+        return worldCard(`${escHtml(SPACE_MISSION_KINDS[m.kind].name)} → ${dest.emoji} ${escHtml(dest.name)}`,
+          `Termina em ~${Math.max(0, Math.ceil((m.endsAt - now) / 3600000))}h de jogo`
+          + `${m.delayed ? ' · ⏳ atraso administrativo (sem perdas)' : ''} · custo 🪙 ${fmt(m.cost)}`);
+      }).join('') || '<p class="empty-note">Nenhuma missão ativa. Lance uma abaixo.</p>'}
+      <div class="section-title">🧭 Lançar missão</div>
+      <label class="field-label">Tipo</label>
+      <select class="online-input" id="space-mission-kind">${Object.entries(SPACE_MISSION_KINDS).map(([id, k]) =>
+        `<option value="${id}">${k.name} — ${escHtml(k.reward)}</option>`).join('')}</select>
+      <label class="field-label">Destino</label>
+      <select class="online-input" id="space-mission-dest">${panel.destinations.map((dest) =>
+        `<option value="${dest.id}">${dest.emoji} ${escHtml(dest.name)}${dest.gate.ok ? '' : ' 🔒'}</option>`).join('')}</select>
+      <p class="stat-rows" id="space-mission-quote"></p>
+      <div class="panel-actions"><button class="act-btn primary" id="space-mission-start">🚀 Lançar missão</button></div>
+      <p class="online-note">Risco é só administrativo (atraso ou custo extra ≤15%, mostrado na cotação):
+      missão nunca falha nem perde carga. As 3 missões clássicas continuam no Painel do Império.</p>
+      <div class="section-title">📜 Missões concluídas recentes</div>
+      ${panel.missions.filter((m) => m.status === 'done').slice(-6).reverse().map((m) => {
+        const dest = SPACE_DESTINATIONS.find((d) => d.id === m.destId);
+        return worldCard(`✅ ${escHtml(SPACE_MISSION_KINDS[m.kind].name)} → ${dest.emoji} ${escHtml(dest.name)}`,
+          `Custo 🪙 ${fmt(m.cost)}${m.extraCost ? ` + extra 🪙 ${fmt(m.extraCost)}` : ''}`);
+      }).join('') || '<p class="empty-note">Nenhuma ainda.</p>'}`;
+  } else if (spaceSubTab === 'colonias') {
+    html += `<div class="section-title">🏙️ Colônias administráveis (${panel.colonies.length}/8)</div>`
+      + panel.colonies.map((colony) => `
+        ${worldCard(`${colony.dest.emoji} ${escHtml(colony.name)} · ${escHtml(colony.stage.name)}`,
+          `👥 ${fmt(colony.pop)} colonos (moradia ${fmt(colony.housing)}) · 😊 satisfação ${Math.round(colony.satisfaction)}%`
+          + ` · 🏥 saúde ${Math.round(colony.health)} · 🎓 educação ${Math.round(colony.education)}`
+          + ` · 🎭 cultura ${Math.round(colony.culture)} · ⚖️ desigualdade ${Math.round(colony.inequality)}<br>`
+          + `Especialização: ${escHtml(COLONY_SPECS[colony.spec].name)} · autonomia ${Math.round(colony.autonomy)}%`
+          + ` · administração Nv. ${colony.adminLevel} · mineração Nv. ${colony.miningLevel}<br>`
+          + `Estoques: 🌾 ${fmt(colony.stocks.alimentos)} · 💧 ${fmt(colony.stocks.agua)} · ⛏️ ${fmt(colony.stocks.minerais)}`
+          + ` · ☄️ processados ${fmt(colony.stocks.processados)} · 📦 ${fmt(colony.stocks.goods)}`
+          + ` · reserva do destino: ${fmt(colony.reserveLeft)}<br>`
+          + `Caixa próprio 🪙 ${fmt(colony.balance)} · lucro/dia 🪙 ${fmt(colony.lastProfitDay)}`
+          + ` · impostos pagos 🪙 ${fmt(colony.totalTaxes)}`
+          + `${colony.crisis ? '<br>⚠️ <b>Escassez administrável</b>: envie suprimentos ou amplie produção (migração de retorno, sem apagamento).' : ''}`,
+          `<button data-colony-upgrade="${colony.id}:habitacao">🏠 Habitação</button>
+           <button data-colony-upgrade="${colony.id}:alimentos">🌱 Alimentos</button>
+           <button data-colony-upgrade="${colony.id}:agua">💧 Água</button>
+           <button data-colony-upgrade="${colony.id}:energia">⚡ Energia</button>
+           <button data-colony-upgrade="${colony.id}:medicina">🏥 Medicina</button>
+           <button data-colony-upgrade="${colony.id}:pesquisa">🔬 Pesquisa</button>
+           <button data-colony-upgrade="${colony.id}:mineracao">⛏️ Mineração</button>
+           <button data-colony-upgrade="${colony.id}:administracao">🏛️ Administração</button>`)}
+        <label class="field-label">Especialização de ${escHtml(colony.name)}</label>
+        <select class="online-input" data-colony-spec="${colony.id}">${Object.entries(COLONY_SPECS).map(([id, spec]) =>
+          `<option value="${id}" ${colony.spec === id ? 'selected' : ''}>${spec.name} — ${escHtml(spec.desc)}</option>`).join('')}</select>
+        <label class="field-label">Autonomia (%)</label>
+        <input class="online-input" type="number" min="0" max="100" value="${Math.round(colony.autonomy)}" data-colony-autonomy="${colony.id}">`)
+        .join('')
+      + `<div class="section-title">🌱 Fundar nova colônia</div>
+        <label class="field-label">Destino</label>
+        <select class="online-input" id="space-colony-dest">${panel.destinations.filter((d) => d.colony).map((dest) =>
+          `<option value="${dest.id}">${dest.emoji} ${escHtml(dest.name)}${dest.colony ? ' (já tem colônia)' : dest.colonyGate.ok ? '' : ' 🔒'}</option>`).join('')}</select>
+        <label class="field-label">Nome</label>
+        <input class="online-input" id="space-colony-name" maxlength="32" placeholder="Ex.: Nova Aurora">
+        <div class="panel-actions"><button class="act-btn primary" id="space-colony-found">🏙️ Fundar colônia</button></div>
+        <p class="online-note">Exige exploração prévia, tecnologia do destino e investimento alto;
+        suprimentos reais saem do estoque terrestre. Evolução: base → posto → vila → cidade extraterrestre.</p>`;
+  } else if (spaceSubTab === 'economia') {
+    const endpointName = (id) => id === 'terra' ? '🌍 Terra'
+      : escHtml((panel.colonies.find((c) => c.id === id) || {}).name || id);
+    html += `
+      <div class="section-title">🛣️ Rotas interplanetárias (${panel.routes.length}/24)</div>
+      ${panel.routes.map((route) => worldCard(
+        `${escHtml(SPACE_ROUTE_KINDS[route.kind].name)}: ${endpointName(route.from)} → ${endpointName(route.to)}`,
+        `Distância ${route.distance} · capacidade ${route.capacity}/dia · movido ${fmt(route.totalMoved)}`
+        + ` · custo acumulado 🪙 ${fmt(route.totalCost)} · lucro/dia 🪙 ${fmt(route.lastProfitDay)}`
+        + `${route.bottleneck ? '<br>⚠️ <b>Gargalo</b>: demanda acima da capacidade.' : ''}`
+        + `<br>Automação: ${route.auto ? 'ligada' : 'desligada'}`,
+        `<button data-route-cap="${route.id}">+10 capacidade/dia</button>
+         <button data-route-auto="${route.id}">${route.auto ? 'Pausar automação' : 'Retomar automação'}</button>
+         <button data-route-del="${route.id}">Encerrar rota</button>`)).join('')
+        || '<p class="empty-note">Nenhuma rota. Funde uma colônia e abra rotas de suprimentos/carga.</p>'}
+      <div class="section-title">➕ Nova rota</div>
+      <label class="field-label">Tipo</label>
+      <select class="online-input" id="space-route-kind">${Object.entries(SPACE_ROUTE_KINDS).map(([id, k]) =>
+        `<option value="${id}">${k.name} — ${escHtml(k.desc)}</option>`).join('')}</select>
+      <label class="field-label">Origem</label>
+      <select class="online-input" id="space-route-from"><option value="terra">🌍 Terra</option>
+        ${panel.colonies.map((c) => `<option value="${c.id}">${c.dest.emoji} ${escHtml(c.name)}</option>`).join('')}</select>
+      <label class="field-label">Destino</label>
+      <select class="online-input" id="space-route-to">
+        ${panel.colonies.map((c) => `<option value="${c.id}">${c.dest.emoji} ${escHtml(c.name)}</option>`).join('')}
+        <option value="terra">🌍 Terra</option></select>
+      <label class="field-label">Capacidade/dia</label>
+      <input class="online-input" id="space-route-cap" type="number" min="1" max="200" value="30">
+      <div class="panel-actions"><button class="act-btn primary" id="space-route-create">🛣️ Abrir rota</button></div>
+      <div class="section-title">💱 Comércio interplanetário manual</div>
+      <label class="field-label">Colônia</label>
+      <select class="online-input" id="space-trade-colony">${panel.colonies.map((c) =>
+        `<option value="${c.id}">${c.dest.emoji} ${escHtml(c.name)} (processados ${fmt(c.stocks.processados)})</option>`).join('')}</select>
+      <label class="field-label">Quantidade</label>
+      <input class="online-input" id="space-trade-qty" type="number" min="1" value="50">
+      <div class="panel-actions">
+        <button class="act-btn" id="space-trade-export">☄️ Vender processados p/ Terra</button>
+        <button class="act-btn" id="space-trade-import">🌾 Comprar alimentos da Terra</button>
+      </div>
+      <p class="online-note">10 processados = 1 recurso extraterrestre no estoque mundial
+      (mesma commodity do mercado/marketplace). Estoques só mudam de lugar — sem duplicação.</p>
+      <div class="section-title">💼 Contratos com empresas abstratas</div>
+      ${SPACE_COMPANIES.map((company) => {
+        const active = panel.contracts.find((c) => c.companyId === company.id);
+        return worldCard(escHtml(company.name),
+          active ? `Ativo: 🪙 ${fmt(active.revenueDay)}/dia por ${Math.ceil(active.daysLeft)} dias.`
+            : 'Investimento privado abstrato com prazo de 30 dias (receita limitada).',
+          active ? '' : `<button data-space-contract="${company.id}">Assinar contrato</button>`);
+      }).join('')}
+      <div class="section-title">🤖 Gestão delegada (com limites)</div>
+      <label class="online-check"><input type="checkbox" id="space-deleg-enabled" ${panel.delegation.enabled ? 'checked' : ''}>
+        Ativar gestão delegada</label>
+      <label class="online-check"><input type="checkbox" id="space-deleg-supply" ${panel.delegation.autoSupply ? 'checked' : ''}>
+        Suprimento automático pelas rotas</label>
+      <label class="online-check"><input type="checkbox" id="space-deleg-sell" ${panel.delegation.autoSell ? 'checked' : ''}>
+        Vender excedente processado</label>
+      <label class="field-label">Limite diário de venda delegada (🪙)</label>
+      <input class="online-input" id="space-deleg-max" type="number" min="0" max="100000" value="${Math.round(panel.delegation.maxDailySpend)}">
+      <div class="panel-actions"><button class="act-btn" id="space-deleg-save">Salvar delegação</button></div>
+      <p class="online-note">Delegação nunca funda colônia, nunca gasta gemas e registra tudo no ledger.</p>`;
+  } else if (spaceSubTab === 'governanca') {
+    html += `
+      <div class="section-title">⚖️ Governança interplanetária</div>
+      <label class="field-label">Centralização × autonomia</label>
+      <select class="online-input" id="space-gov-central">${Object.entries(SPACE_GOVERNANCE.centralizacao).map(([id, label]) =>
+        `<option value="${id}" ${panel.governance.centralization === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      <label class="field-label">Regulação de mineração</label>
+      <select class="online-input" id="space-gov-mining">${Object.entries(SPACE_GOVERNANCE.miningRegulation).map(([id, label]) =>
+        `<option value="${id}" ${panel.governance.miningRegulation === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      <label class="field-label">Imposto espacial sobre receita colonial (%)</label>
+      <input class="online-input" id="space-gov-tax" type="number" min="0" max="35" value="${Math.round(panel.governance.taxRate)}">
+      <label class="field-label">Distribuição</label>
+      <select class="online-input" id="space-gov-dist">
+        <option value="necessidade" ${panel.governance.distribution === 'necessidade' ? 'selected' : ''}>Por necessidade</option>
+        <option value="igualitaria" ${panel.governance.distribution === 'igualitaria' ? 'selected' : ''}>Igualitária (desigualdade −)</option>
+        <option value="produtividade" ${panel.governance.distribution === 'produtividade' ? 'selected' : ''}>Por produtividade (desigualdade +)</option>
+      </select>
+      <div class="panel-actions"><button class="act-btn primary" id="space-gov-save">💾 Salvar governança</button></div>
+      <p class="online-note">Consequências reais: imposto alto arrecada e reduz satisfação/atração;
+      autonomia local aumenta satisfação e reduz imposto efetivo; mineração livre acelera e esgota reservas;
+      preservação protege reservas e satisfação. Governos locais = autonomia por colônia (aba Colônias).
+      Tratados e acordos entre impérios ficam na aba 🚀 Coop. espacial do painel Online (servidor).</p>
+      <div class="section-title">🏙️ Relações entre colônias</div>
+      ${panel.colonies.length > 1
+        ? panel.colonies.map((c) => worldCard(`${c.dest.emoji} ${escHtml(c.name)}`,
+            `Autonomia ${Math.round(c.autonomy)}% · satisfação ${Math.round(c.satisfaction)}% · `
+            + `rotas ligadas: ${panel.routes.filter((r) => r.from === c.id || r.to === c.id).length}`)).join('')
+        : '<p class="empty-note">Com 2+ colônias, rotas entre elas ligam economias e sociedades.</p>'}`;
+  } else if (spaceSubTab === 'conquistas') {
+    const spaceAchievements = ACHIEVEMENTS.filter((a) => a.metric.startsWith('space'));
+    html += `<div class="section-title">🏆 Conquistas espaciais</div>
+      <p class="stat-rows">Prestígio espacial: <b>${fmt(panel.counters.prestige)}</b> ·
+      missões ${fmt(panel.counters.missionsDone)} · satélites ${fmt(panel.counters.satellitesLaunched)} ·
+      minerado ${fmt(panel.counters.minedTotal)} · comércio 🪙 ${fmt(panel.counters.tradeVolume)}</p>`
+      + spaceAchievements.map((achievement) => {
+        const progress = achievementProgress(state, achievement, now);
+        return worldCard(`${progress.claimed ? '✅' : progress.done ? '🎁' : '🏆'} ${escHtml(achievement.title)}`,
+          `${escHtml(achievement.desc)} · ${fmt(progress.current)}/${fmt(progress.target)}`
+          + ` · recompensa 🪙 ${fmt(achievement.rewardCoins)} + 💎 ${achievement.rewardGems}`,
+          progress.done && !progress.claimed
+            ? `<button data-space-achievement="${achievement.id}">Resgatar</button>` : '');
+      }).join('');
+  }
+  body.innerHTML = html;
+  bindSubTabs();
+  body.querySelectorAll('[data-space-event]').forEach((btn) => {
+    btn.onclick = () => worldAct(resolveSpaceEvent(state, btn.dataset.spaceEvent, Date.now()),
+      'Evento espacial resolvido.');
+  });
+  const agencySave = $('space-agency-save');
+  if (agencySave) agencySave.onclick = () => worldAct(setSpaceAgency(state, {
+    name: $('space-name').value, budgetPerDay: Number($('space-budget').value),
+    privateShare: Number($('space-private').value), priority: $('space-priority').value,
+  }, Date.now()), 'Agência atualizada! 🏛️');
+  body.querySelectorAll('[data-space-facility]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradeSpaceFacility(state, btn.dataset.spaceFacility, Date.now()),
+      'Instalação ampliada! 🏗️');
+  });
+  body.querySelectorAll('[data-space-sat]').forEach((btn) => {
+    btn.onclick = () => worldAct(launchSatellite(state, btn.dataset.spaceSat, Date.now()),
+      'Ativo orbital lançado! 🛰️');
+  });
+  body.querySelectorAll('[data-space-tech]').forEach((btn) => {
+    btn.onclick = () => worldAct(startSpaceTech(state, btn.dataset.spaceTech, Date.now()),
+      'Tecnologia espacial iniciada! 🔬');
+  });
+  const missionQuoteEl = $('space-mission-quote');
+  const syncMissionQuote = () => {
+    if (!missionQuoteEl) return;
+    const quote = missionQuote(state, $('space-mission-kind').value,
+      $('space-mission-dest').value, Date.now());
+    missionQuoteEl.innerHTML = quote.ok
+      ? `Cotação: 🪙 <b>${fmt(quote.cost)}</b> · ${quote.hours}h de jogo · `
+        + `risco administrativo <b>${quote.riskPct}%</b> (atraso ou custo extra ≤15%).<br>${escHtml(quote.reward)}`
+      : escHtml(quote.error || '');
+  };
+  if (missionQuoteEl) {
+    $('space-mission-kind').onchange = syncMissionQuote;
+    $('space-mission-dest').onchange = syncMissionQuote;
+    syncMissionQuote();
+    $('space-mission-start').onclick = () => worldAct(
+      startSpaceMission13(state, $('space-mission-kind').value,
+        $('space-mission-dest').value, Date.now()), 'Missão lançada! 🚀');
+  }
+  body.querySelectorAll('[data-colony-upgrade]').forEach((btn) => {
+    btn.onclick = () => {
+      const [colonyId, upgradeId] = btn.dataset.colonyUpgrade.split(':');
+      worldAct(upgradeColony(state, colonyId, upgradeId, Date.now()), 'Colônia ampliada! 🏙️');
+    };
+  });
+  body.querySelectorAll('[data-colony-spec]').forEach((select) => {
+    select.onchange = () => worldAct(
+      setColonyPolicy(state, select.dataset.colonySpec, { spec: select.value }, Date.now()),
+      'Especialização atualizada.');
+  });
+  body.querySelectorAll('[data-colony-autonomy]').forEach((input) => {
+    input.onchange = () => worldAct(
+      setColonyPolicy(state, input.dataset.colonyAutonomy,
+        { autonomy: Number(input.value) }, Date.now()), 'Autonomia atualizada.');
+  });
+  const colonyFound = $('space-colony-found');
+  if (colonyFound) colonyFound.onclick = () => worldAct(
+    foundColony(state, $('space-colony-dest').value,
+      { name: $('space-colony-name').value }, Date.now()), 'Colônia fundada! 🏙️');
+  const routeCreate = $('space-route-create');
+  if (routeCreate) routeCreate.onclick = () => worldAct(createSpaceRoute(state, {
+    kind: $('space-route-kind').value, from: $('space-route-from').value,
+    to: $('space-route-to').value, capacity: Number($('space-route-cap').value),
+  }, Date.now()), 'Rota aberta! 🛣️');
+  body.querySelectorAll('[data-route-cap]').forEach((btn) => {
+    btn.onclick = () => {
+      const route = panel.routes.find((r) => r.id === btn.dataset.routeCap);
+      worldAct(updateSpaceRoute(state, btn.dataset.routeCap,
+        { capacity: (route ? route.capacity : 0) + 10 }, Date.now()), 'Capacidade ampliada.');
+    };
+  });
+  body.querySelectorAll('[data-route-auto]').forEach((btn) => {
+    btn.onclick = () => {
+      const route = panel.routes.find((r) => r.id === btn.dataset.routeAuto);
+      worldAct(updateSpaceRoute(state, btn.dataset.routeAuto,
+        { auto: !(route && route.auto) }, Date.now()), 'Automação da rota atualizada.');
+    };
+  });
+  body.querySelectorAll('[data-route-del]').forEach((btn) => {
+    btn.onclick = () => worldAct(deleteSpaceRoute(state, btn.dataset.routeDel, Date.now()),
+      'Rota encerrada (colônias preservadas).');
+  });
+  const tradeExport = $('space-trade-export');
+  if (tradeExport) tradeExport.onclick = () => worldAct(spaceTrade(state, {
+    colonyId: $('space-trade-colony').value, direction: 'export',
+    qty: Number($('space-trade-qty').value) }, Date.now()), 'Comércio interplanetário feito! ☄️');
+  const tradeImport = $('space-trade-import');
+  if (tradeImport) tradeImport.onclick = () => worldAct(spaceTrade(state, {
+    colonyId: $('space-trade-colony').value, direction: 'import',
+    qty: Number($('space-trade-qty').value) }, Date.now()), 'Suprimentos enviados! 🌾');
+  body.querySelectorAll('[data-space-contract]').forEach((btn) => {
+    btn.onclick = () => worldAct(signSpaceContract(state, btn.dataset.spaceContract, Date.now()),
+      'Contrato assinado! 💼');
+  });
+  const delegSave = $('space-deleg-save');
+  if (delegSave) delegSave.onclick = () => worldAct(setSpaceDelegation(state, {
+    enabled: $('space-deleg-enabled').checked, autoSupply: $('space-deleg-supply').checked,
+    autoSell: $('space-deleg-sell').checked, maxDailySpend: Number($('space-deleg-max').value),
+  }, Date.now()), 'Delegação atualizada.');
+  const govSave = $('space-gov-save');
+  if (govSave) govSave.onclick = () => worldAct(setSpaceGovernance(state, {
+    centralization: $('space-gov-central').value, miningRegulation: $('space-gov-mining').value,
+    taxRate: Number($('space-gov-tax').value), distribution: $('space-gov-dist').value,
+  }, Date.now()), 'Governança atualizada! ⚖️');
+  body.querySelectorAll('[data-space-achievement]').forEach((btn) => {
+    btn.onclick = () => worldAct(claimAchievement(state, btn.dataset.spaceAchievement, Date.now()),
+      'Conquista espacial resgatada! 🏆');
+  });
+}
+
 
 // ---------- Loop principal ----------
 let lastHud = 0;

@@ -115,7 +115,7 @@ async function onlineSyncOnOpen() {
 function onlineTabsHtml() {
   const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
     ['sociedade', '🌐 Sociedade'],
-    ['geopolitica', '🧭 Geopolítica'],
+    ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -169,7 +169,7 @@ async function onlineRender() {
   const renderers = {
     conta: onlineRenderAccount, recompensas: onlineRenderRewards,
     sociedade: onlineRenderSociety,
-    geopolitica: onlineRenderGeopolitics,
+    geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -2229,3 +2229,231 @@ async function onlineRenderGeopolitics() {
     if (installBtn) installBtn.style.display = 'none';
   });
 })();
+
+// ---------- Fase 13: cooperação espacial multiplayer (servidor) ----------
+async function onlineRenderSpaceCoop() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/space/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    let msg;
+    if (r.offline || r.status === 0) {
+      msg = '🔴 Servidor indisponível agora. A cooperação espacial precisa do servidor; '
+        + 'o programa espacial offline (Painel Global 🚀 Espaço) continua completo.';
+    } else if (r.status === 401 || r.status === 403) {
+      msg = '🔑 Você precisa estar conectado (pode ser como convidado) para a cooperação '
+        + 'espacial. Abra a aba 👤 Conta, entre e volte aqui.';
+    } else if (r.status === 404) {
+      msg = '🚀 Este servidor ainda não tem a cooperação espacial (Fase 13). '
+        + 'Nada foi inventado aqui: quando o servidor atualizar, esta aba passa a funcionar.';
+    } else {
+      msg = `🚀 Não consegui carregar a cooperação espacial: ${r.error || 'erro desconhecido'}. `
+        + 'As outras abas continuam funcionando.';
+    }
+    onlineTabBody(`<div class="online-card"><h3>🚀 Cooperação espacial</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row">
+        <button class="act-btn primary" id="space-coop-retry">Tentar de novo</button>
+        <button class="act-btn" id="space-coop-account">👤 Ir para a conta</button>
+      </div></div>`);
+    $('space-coop-retry').onclick = () => onlineRender();
+    $('space-coop-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const destName = (id) => {
+    const dest = (d.destinations || []).find((x) => x.id === id);
+    return dest ? `${dest.emoji} ${dest.name}` : id;
+  };
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) {
+      toast(successMsg);
+      if (result.data && result.data.revision) {
+        onlineClient.setRevision(result.data.revision);
+      }
+      onlineRender();
+    } else {
+      toast(result.error || 'Não foi possível.');
+    }
+  };
+  let html = `<div class="online-card"><h3>🚀 Cooperação espacial</h3>
+    <p>Projetos conjuntos, estações compartilhadas, colonização coletiva, competições
+    científicas, acordos e comércio espacial entre impérios — <b>validado no servidor</b>,
+    com escrow e idempotência. Recompensa é <b>prestígio</b>: nenhuma moeda é criada do nada
+    e nada destrói cidade ou colônia de ninguém.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏅 Meu prestígio espacial: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity
+      ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)} · ☄️ estratégicos ${fmt(d.me.estrategicos)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) para contribuir/comerciar'}</p>
+    <label class="online-check"><input type="checkbox" id="space-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio espacial</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking de prestígio (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+
+  html += `<div class="online-card"><h3>🛰️ Projetos conjuntos</h3>
+    ${(d.projects || []).map((project) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+        <div class="desc">${esc(destName(project.destination))} · dono: ${esc(project.ownerName)}${project.mine ? ' (você)' : ''}
+        · status: <b>${esc(project.status)}</b><br>
+        Meta 🪙 ${fmt(project.goalCoins)} · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)<br>
+        ${project.contributors.length
+          ? `Contribuintes: ${project.contributors.map((c) => `${esc(c.name)} ${c.sharePct}%`).join(' · ')}<br>` : ''}
+        <span class="online-note">${esc(project.responsibility)}</span></div>
+      </div></div>
+      ${project.status === 'open' ? `<div class="actions">
+        <input class="online-input" type="number" min="1" value="5000" id="space-contrib-${project.id}" style="max-width:130px">
+        <button data-space-contribute="${project.id}">Contribuir (escrow)</button>
+        ${project.mine ? `<button data-space-project-cancel="${project.id}">Cancelar e devolver escrow</button>` : ''}
+      </div>` : ''}</div>`).join('')
+      || '<p>Nenhum projeto ainda. Abra o primeiro abaixo.</p>'}
+    <div class="section-title">➕ Novo projeto conjunto</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="space-project-kind">${Object.entries(d.projectKinds || {}).map(([id, label]) =>
+      `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Destino</label>
+    <select class="online-input" id="space-project-dest">${(d.destinations || []).map((dest) =>
+      `<option value="${dest.id}">${dest.emoji} ${esc(dest.name)}</option>`).join('')}</select>
+    <label class="field-label">Título</label>
+    <input class="online-input" id="space-project-title" maxlength="80" placeholder="Ex.: Estação Aurora compartilhada">
+    <label class="field-label">Meta (🪙)</label>
+    <input class="online-input" id="space-project-goal" type="number" min="1000" value="100000">
+    <div class="online-row"><button class="act-btn primary" id="space-project-create">Abrir projeto</button></div>
+    </div>`;
+
+  html += `<div class="online-card"><h3>🤝 Acordos espaciais</h3>
+    ${(d.agreements || []).map((agreement) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(agreement.kindLabel)} · ${esc(destName(agreement.destination))}</div>
+        <div class="desc">${esc(agreement.proposerName)} ↔ ${esc(agreement.counterpartyName)}`
+        + `${agreement.counterpartySimulated ? ' 🤖 (civilização simulada)' : ''} · status: <b>${esc(agreement.status)}</b></div>
+      </div></div>
+      <div class="actions">
+        ${agreement.iAmCounterparty && agreement.status === 'pending'
+          ? `<button data-space-agreement-accept="${agreement.id}">Aceitar</button>
+             <button data-space-agreement-reject="${agreement.id}">Recusar</button>` : ''}
+        ${agreement.mine && ['pending', 'active'].includes(agreement.status)
+          ? `<button data-space-agreement-end="${agreement.id}">Encerrar</button>` : ''}
+      </div></div>`).join('') || '<p>Nenhum acordo ainda.</p>'}
+    <div class="section-title">➕ Propor acordo</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="space-agreement-kind">${Object.entries(d.agreementKinds || {}).map(([id, label]) =>
+      `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Destino</label>
+    <select class="online-input" id="space-agreement-dest">${(d.destinations || []).map((dest) =>
+      `<option value="${dest.id}">${dest.emoji} ${esc(dest.name)}</option>`).join('')}</select>
+    <label class="field-label">Parceiro (civilização simulada 🤖 ou ID de jogador)</label>
+    <select class="online-input" id="space-agreement-civ">
+      <option value="">— escolher civilização simulada 🤖 —</option>
+      ${(d.civilizations || []).map((civ) =>
+        `<option value="${esc(civ.id)}">${esc(civ.emoji || '')} ${esc(civ.name)} 🤖 (simulada)</option>`).join('')}
+    </select>
+    <input class="online-input" id="space-agreement-player" type="number" min="1" placeholder="Ou ID numérico de jogador real">
+    <div class="online-row"><button class="act-btn primary" id="space-agreement-create">Propor acordo</button></div>
+    </div>`;
+
+  html += `<div class="online-card"><h3>💱 Comércio espacial entre impérios</h3>
+    <p class="online-note">Ofertas diretas com escrow (taxa transparente). O marketplace
+    internacional da Fase 11 continua valendo para as 6 commodities.</p>
+    ${(d.trades || []).map((trade) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">☄️ ${fmt(trade.qty)} ${esc(trade.resourceLabel)} · 🪙 ${fmt(trade.priceCoins)}</div>
+        <div class="desc">Vendedor: ${esc(trade.sellerName)}${trade.mine ? ' (você)' : ''} · status: <b>${esc(trade.status)}</b></div>
+      </div></div>
+      <div class="actions">
+        ${trade.status === 'open' && !trade.mine
+          ? `<button data-space-trade-buy="${trade.id}">Comprar</button>` : ''}
+        ${trade.status === 'open' && trade.mine
+          ? `<button data-space-trade-cancel="${trade.id}">Cancelar e recuperar escrow</button>` : ''}
+      </div></div>`).join('') || '<p>Nenhuma oferta aberta.</p>'}
+    <div class="section-title">➕ Nova oferta (recursos estratégicos ☄️)</div>
+    <label class="field-label">Quantidade</label>
+    <input class="online-input" id="space-trade-qty" type="number" min="1" value="5">
+    <label class="field-label">Preço total (🪙)</label>
+    <input class="online-input" id="space-trade-price" type="number" min="1" value="6000">
+    <div class="online-row"><button class="act-btn primary" id="space-trade-create">Publicar oferta (escrow)</button></div>
+    ${(d.planned || []).length ? `<p class="online-note">Planejado (declarado, ainda não existe): ${d.planned.map((p) => esc(p)).join(' ')}</p>` : ''}
+    </div>`;
+
+  html += `<div class="online-card"><h3>📜 Histórico da cooperação</h3>
+    ${(d.history || []).slice(0, 12).map((entry) =>
+      `<p><b>${esc(entry.title)}</b><br><span class="online-note">${esc(entry.detail || '')}</span></p>`).join('')
+      || '<p>Sem registros ainda.</p>'}</div>`;
+
+  onlineTabBody(html);
+  const optIn = $('space-ranking-optin');
+  if (optIn) optIn.onchange = () => act(
+    onlineClient.api('/api/space/ranking-opt-in',
+      { method: 'PUT', body: { optIn: optIn.checked } }), 'Ranking atualizado.');
+  const projectCreate = $('space-project-create');
+  if (projectCreate) projectCreate.onclick = () => act(
+    onlineClient.api('/api/space/projects', { method: 'POST', body: {
+      kind: $('space-project-kind').value,
+      destination: $('space-project-dest').value,
+      title: $('space-project-title').value,
+      goalCoins: Number($('space-project-goal').value), durationDays: 30 } }),
+    'Projeto conjunto aberto! 🛰️');
+  document.querySelectorAll('[data-space-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(`/api/space/projects/${btn.dataset.spaceContribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`space-contrib-${btn.dataset.spaceContribute}`).value),
+          idempotencyKey: makeIdempotencyKey('space-contrib') } }),
+        'Contribuição registrada em escrow! 🚀');
+    };
+  });
+  document.querySelectorAll('[data-space-project-cancel]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/space/projects/${btn.dataset.spaceProjectCancel}/cancel`,
+        { method: 'POST', body: {} }), 'Projeto cancelado; escrow devolvido.');
+  });
+  const agreementCreate = $('space-agreement-create');
+  if (agreementCreate) agreementCreate.onclick = () => {
+    const playerId = $('space-agreement-player').value;
+    const civId = $('space-agreement-civ').value;
+    act(onlineClient.api('/api/space/agreements', { method: 'POST', body: {
+      kind: $('space-agreement-kind').value,
+      destination: $('space-agreement-dest').value,
+      counterpartyType: playerId ? 'player' : 'civ',
+      counterpartyId: playerId || civId, durationDays: 90 } }),
+      'Acordo espacial registrado! 🤝');
+  };
+  for (const action of ['accept', 'reject', 'end']) {
+    document.querySelectorAll(`[data-space-agreement-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(
+        onlineClient.api(
+          `/api/space/agreements/${btn.dataset[`spaceAgreement${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+          { method: 'POST', body: {} }), 'Acordo atualizado.');
+    });
+  }
+  const tradeCreate = $('space-trade-create');
+  if (tradeCreate) tradeCreate.onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/space/trades', { method: 'POST', body: {
+      resource: 'estrategicos', qty: Number($('space-trade-qty').value),
+      priceCoins: Number($('space-trade-price').value),
+      idempotencyKey: makeIdempotencyKey('space-trade') } }),
+      'Oferta publicada em escrow! 💱');
+  };
+  document.querySelectorAll('[data-space-trade-buy]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(`/api/space/trades/${btn.dataset.spaceTradeBuy}/buy`,
+        { method: 'POST', body: { idempotencyKey: makeIdempotencyKey('space-buy') } }),
+        'Compra espacial concluída! ☄️');
+    };
+  });
+  document.querySelectorAll('[data-space-trade-cancel]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/space/trades/${btn.dataset.spaceTradeCancel}/cancel`,
+        { method: 'POST', body: {} }), 'Oferta cancelada; escrow devolvido.');
+  });
+}

@@ -21,6 +21,7 @@ const js = [
   'src/core/sim.js',
   'src/core/intel.js',
   'src/core/world.js',
+  'src/core/space.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

@@ -191,6 +191,17 @@ export const ACHIEVEMENTS = [
   { id: 'a_gestores', title: '🧑‍💼 Time de gestores', desc: 'Recrute 5 gestores', metric: 'managersRecruited', target: 5, rewardCoins: 2500, rewardGems: 15 },
   { id: 'a_regioes', title: '🗺️ Quatro regiões', desc: 'Desbloqueie as 4 regiões', metric: 'regionsUnlocked', target: 4, rewardCoins: 5000, rewardGems: 30 },
   { id: 'a_crise', title: '🦸 Gestão de crise', desc: 'Resolva 3 crises', metric: 'crisesResolved', target: 3, rewardCoins: 1800, rewardGems: 12 },
+  // Fase 13: conquistas espaciais (mesmo sistema de métricas; recompensas
+  // equilibradas + prestígio espacial registrado no programa).
+  { id: 'a_esp_primeiro_satelite', title: '🛰️ Primeiro satélite', desc: 'Lance 1 satélite/ativo orbital', metric: 'spaceSatellites', target: 1, rewardCoins: 3000, rewardGems: 10 },
+  { id: 'a_esp_primeira_missao', title: '🚀 Primeira missão espacial', desc: 'Conclua 1 missão do programa espacial', metric: 'spaceMissions', target: 1, rewardCoins: 4000, rewardGems: 12 },
+  { id: 'a_esp_lua', title: '🌙 Pés na Lua', desc: 'Conclua uma missão à Lua', metric: 'spaceMoon', target: 1, rewardCoins: 8000, rewardGems: 20 },
+  { id: 'a_esp_primeira_colonia', title: '🏙️ Primeira colônia', desc: 'Funde 1 colônia extraterrestre', metric: 'spaceColonies', target: 1, rewardCoins: 15000, rewardGems: 30 },
+  { id: 'a_esp_primeira_rota', title: '🛣️ Primeira rota interplanetária', desc: 'Abra 1 rota interplanetária', metric: 'spaceRoutes', target: 1, rewardCoins: 6000, rewardGems: 15 },
+  { id: 'a_esp_estacao', title: '🌌 Estação orbital', desc: 'Tenha 1 estação orbital ativa', metric: 'spaceStation', target: 1, rewardCoins: 10000, rewardGems: 25 },
+  { id: 'a_esp_mineracao', title: '⛏️ Mineração extraterrestre', desc: 'Extraia 500 minerais fora da Terra', metric: 'spaceMined', target: 500, rewardCoins: 12000, rewardGems: 25 },
+  { id: 'a_esp_economia', title: '💰 Economia interplanetária', desc: 'Movimente 🪙 100 mil em comércio interplanetário', metric: 'spaceTrade', target: 100000, rewardCoins: 20000, rewardGems: 40 },
+  { id: 'a_esp_multiplanetaria', title: '✨ Civilização multiplanetária', desc: 'Tenha colônias em 3 destinos diferentes', metric: 'spaceMultiplanetary', target: 3, rewardCoins: 40000, rewardGems: 80 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

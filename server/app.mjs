@@ -20,8 +20,9 @@ import { createWorldService, WORLD_COMMODITIES, getSaveStock, adjustSaveStock,
   preparednessPointsFor, projectView } from './world.mjs';
 import { createSocietyService } from './society.mjs';
 import { createGeopoliticsService } from './geopolitics.mjs';
+import { createSpaceService } from './space.mjs';
 
-export const BETA_VERSION = '1.7.0-beta';
+export const BETA_VERSION = '1.8.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -99,6 +100,9 @@ export async function createApp(options = {}) {
   // Fase 12: geopolítica (territórios fictícios, diplomacia, conflitos
   // abstratos de gestão, assembleia, crises/ajuda).
   const geopolitics = createGeopoliticsService(db, { world, filterExtraTerms });
+  // Fase 13: cooperação espacial multiplayer (projetos conjuntos, acordos,
+  // comércio espacial com escrow, prestígio).
+  const space = createSpaceService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -813,7 +817,8 @@ export async function createApp(options = {}) {
           minClientVersion: MIN_CLIENT_VERSION,
           features: { googleLogin: false, emailRecovery: false, pushNotifications: false,
             purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true,
-            persistentWorld: true, globalSociety: true, geopolitics: true } });
+            persistentWorld: true, globalSociety: true, geopolitics: true,
+            spaceCooperation: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1020,6 +1025,9 @@ export async function createApp(options = {}) {
         // Fase 12: encerra conflitos/pactos/disputas e devolve fatias ao
         // pool livre, sem prender recursos; histórico permanece.
         await geopolitics.cleanupUser(user.id);
+        // Fase 13: cancela projetos próprios com devolução de escrow e
+        // encerra acordos/ofertas espaciais sem prender recursos.
+        await space.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2522,6 +2530,13 @@ export async function createApp(options = {}) {
       if (path.startsWith('/api/geopolitics/')
           || path.startsWith('/api/admin/geopolitics/')) {
         const handled = await geopolitics.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
+      // ----- Fase 13: cooperação espacial (módulo space.mjs) -----
+      if (path.startsWith('/api/space/')
+          || path.startsWith('/api/admin/space/')) {
+        const handled = await space.handle({ method, path, url, body, user });
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 

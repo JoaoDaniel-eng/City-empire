@@ -41,6 +41,9 @@ export const BACKUP_TABLES = [
   'geo_settings', 'geo_profiles', 'geo_territory_claims', 'geo_disputes',
   'geo_conflicts', 'geo_pacts', 'geo_resolutions', 'geo_resolution_votes',
   'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals',
+  // Fase 13 (cooperação espacial; projetos antes das contribuições)
+  'space_settings', 'space_profiles', 'space_projects',
+  'space_contributions', 'space_agreements', 'space_trades', 'space_history',
 ];
 
 function checksumOf(tables) {

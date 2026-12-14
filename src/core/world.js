@@ -821,6 +821,15 @@ export function refreshWorldDerived(state, now, knownMetrics) {
     const s = SPACE_STAGES.find((x) => x.id === id);
     if (s) addFx(s.fx);
   }
+  // Fase 13: benefícios orbitais/coloniais limitados (cache calculado em
+  // space.js; lido aqui sem import p/ não criar ciclo novo).
+  const spaceFx = state.space && state.space.derivedCache;
+  if (spaceFx && typeof spaceFx === 'object') {
+    addFx({ trade: clampW(numW(spaceFx.trade), 0, 0.07),
+      research: clampW(numW(spaceFx.research), 0, 0.08),
+      satisfaction: clampW(numW(spaceFx.satisfaction), 0, 3),
+      env: clampW(numW(spaceFx.env), 0, 3) });
+  }
   // Diplomacia: tratados/bloco/organização com efeitos pequenos e tetos.
   let tradeTreaties = 0, scienceTreaties = 0, envTreaties = 0, alliances = 0, exchanges = 0;
   for (const civ of NPC_CIVILIZATIONS) {

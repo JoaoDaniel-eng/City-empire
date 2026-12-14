@@ -294,3 +294,30 @@ coordenado de 15% por alvo, reduzida pela proteção); cessação reverte.
 | POST | `/api/admin/geopolitics/appeals/:id/decide` | (admin) Decidir apelação com efeito real |
 | POST | `/api/admin/geopolitics/conflicts/:id/cease` | (admin) Cessar conflito (moderação auditada) |
 | POST | `/api/admin/geopolitics/crises` / `settings` | (admin) Criar crise; ajustar tetos/limites |
+
+## Fase 13 — cooperação espacial multiplayer
+
+Projetos conjuntos/estações compartilhadas/colonização coletiva/
+competições científicas com escrow e prestígio por fatia; acordos de
+exploração/parceria/comércio/ciência; comércio espacial direto com
+escrow e taxa transparente. Nada é criado do nada (débito da cidade
+sincronizada validada), nada destrói progresso; civilizações simuladas
+são rotuladas (`simulated`). O programa espacial offline (agência,
+missões, colônias, rotas) é local e não usa API.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/space/map` | (público) Mapa estelar agregado: destinos, projetos por destino, acordos/ofertas ativos |
+| GET | `/api/space/overview` | Meu prestígio/cidade, destinos, projetos+contribuintes/fatias, acordos, ofertas, ranking opt-in, histórico, planejado declarado |
+| PUT | `/api/space/ranking-opt-in` | Opt-in do ranking público de prestígio espacial |
+| POST | `/api/space/projects` | Abrir projeto conjunto (kind/destination/title/goalCoins) |
+| POST | `/api/space/projects/:id/contribute` | Contribuir moedas (+recurso opcional) em escrow, idempotente; meta atingida distribui prestígio |
+| POST | `/api/space/projects/:id/cancel` | Cancelar (dono/admin) com devolução integral do escrow |
+| POST | `/api/space/agreements` | Propor acordo a jogador ou civilização simulada rotulada |
+| POST | `/api/space/agreements/:id/accept\|reject\|end` | Aceitar/recusar (contraparte) ou encerrar (partes), sem penalidade |
+| POST | `/api/space/trades` | Publicar oferta espacial com escrow de estoque, idempotente |
+| POST | `/api/space/trades/:id/buy` | Comprar oferta (taxa transparente, idempotente) |
+| POST | `/api/space/trades/:id/cancel` | Cancelar oferta com devolução do escrow |
+| GET | `/api/admin/space/overview` | (admin) Contagens e configurações |
+| PUT | `/api/admin/space/settings` | (admin) Ajustar limites (auditado) |
+
