@@ -193,3 +193,16 @@ desenvolvimento humano agregados e determinísticos, crenças
 fictícias opcionais sem privilégio, participação com consequências
 explicadas, sem destruição de progresso, sem monetização forçada.
 Registro de fase adicionado ao `docs/GDD.md`.
+
+## Publicação e evidências (registrado na Fase 18)
+
+- Commit da Fase 17 na `main`: `d8fdb79decac45a31eb68605aad3e32993fe3544`
+  ("City Empire 1.12.0-beta: Fase 17 sociedade avancada, cultura e
+  desenvolvimento humano", 14/12/2026).
+- Servidor/jogo em produção verificados em 1.12.0-beta após o deploy
+  (Render + Neon gratuitos).
+- Pendência: um cartão de aprovação expirou no push dividido de
+  `index.html`; `city-empire.html` e esta seção de evidências também não
+  subiram na ocasião. Os arquivos atualizados foram incluídos no push
+  normal da Fase 18 (1.13.0-beta), sem reexecutar a ação expirada
+  isoladamente.

@@ -76,14 +76,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('versão 1.12.0-beta, schema v13, feature e mapa público no contrato', async () => {
-  assert.equal(BETA_VERSION, '1.12.0-beta');
-  assert.equal(SCHEMA_VERSION, 13);
+test('versão 1.13.0-beta, schema v14, feature e mapa público no contrato', async () => {
+  assert.equal(BETA_VERSION, '1.13.0-beta');
+  assert.equal(SCHEMA_VERSION, 14);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.12.0-beta');
+  assert.equal(version.data.version, '1.13.0-beta');
   assert.equal(version.data.features.geopolitics, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 13);
+  assert.equal(health.data.schemaVersion, 14);
   // Mapa público, sem auth.
   const map = await api('/api/geopolitics/map');
   assert.equal(map.status, 200, JSON.stringify(map.data));
@@ -777,7 +777,7 @@ test('migração aditiva, backup/restore com tabelas geo e desempenho do overvie
   assert.ok(BACKUP_TABLES.indexOf('geo_crises')
     < BACKUP_TABLES.indexOf('geo_aid'), 'crises antes da ajuda');
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 13);
+  assert.equal(backup.schemaVersion, 14);
   assert.ok(backup.counts.geo_territory_claims >= 8);
   assert.ok(backup.counts.geo_history >= 1);
   assert.equal(verifyBackup(backup).ok, true);
@@ -788,7 +788,7 @@ test('migração aditiva, backup/restore com tabelas geo e desempenho do overvie
   assert.equal(claims.length, backup.counts.geo_territory_claims);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 13);
+  assert.equal(Number(migrations[0].v), 14);
   await fresh.close();
 
   const started = Date.now();

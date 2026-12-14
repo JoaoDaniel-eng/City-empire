@@ -25,8 +25,9 @@ import { createCosmosService } from './cosmos.mjs';
 import { createCivilizationsService } from './civilizations.mjs';
 import { createEcosystemsService } from './ecosystems.mjs';
 import { createHumanService } from './human.mjs';
+import { createFutureService } from './future.mjs';
 
-export const BETA_VERSION = '1.12.0-beta';
+export const BETA_VERSION = '1.13.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -119,6 +120,9 @@ export async function createApp(options = {}) {
   // Fase 17: sociedade avançada/cultura/desenvolvimento humano (motor
   // no tick do mundo vivo; interação do jogador com escrow/idempotência).
   const humanDevelopment = createHumanService(db, { world, filterExtraTerms });
+  // Fase 18: tecnologias do futuro/transformação das civilizações (motor
+  // no tick do mundo vivo; interação do jogador com escrow/idempotência).
+  const futureTechnologies = createFutureService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -836,7 +840,7 @@ export async function createApp(options = {}) {
             persistentWorld: true, globalSociety: true, geopolitics: true,
             spaceCooperation: true, cosmicCooperation: true,
             autonomousCivilizations: true, ecosystems: true,
-            humanDevelopment: true } });
+            humanDevelopment: true, futureTechnologies: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1058,6 +1062,8 @@ export async function createApp(options = {}) {
         await ecosystems.cleanupUser(user.id);
         // Fase 17: devolve escrows de projetos sociais/culturais.
         await humanDevelopment.cleanupUser(user.id);
+        // Fase 18: devolve escrows de projetos tecnológicos conjuntos.
+        await futureTechnologies.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2598,6 +2604,13 @@ export async function createApp(options = {}) {
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 
+      // ----- Fase 18: tecnologias do futuro (módulo future.mjs) -----
+      if (path.startsWith('/api/future-technologies')
+          || path.startsWith('/api/admin/future-technologies/')) {
+        const handled = await futureTechnologies.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -3133,7 +3146,7 @@ export async function createApp(options = {}) {
 
   const server = createServer((req, res) => { handle(req, res); });
   return { server, db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
-    humanDevelopment,
+    humanDevelopment, futureTechnologies,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
 }
 

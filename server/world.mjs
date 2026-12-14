@@ -57,6 +57,7 @@ import { ensureCivilizationState, tickCivilizations, civilizationView }
 import { ensureEcosystemState, tickEcosystems, ecosystemView }
   from './ecosystems.mjs';
 import { ensureHumanState, tickHuman, humanView } from './human.mjs';
+import { ensureFutureState, tickFuture, futureView } from './future.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -350,6 +351,9 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   // Fase 17: sociedade/cultura/desenvolvimento humano por civilização
   // simulada (aditivo, sem duplicar a sociedade da Fase 15).
   ensureHumanState(state);
+  // Fase 18: tecnologias do futuro/novas eras por civilização simulada
+  // (aditivo, sem duplicar tecnologia/sociedade existentes).
+  ensureFutureState(state);
   return state;
 }
 
@@ -797,6 +801,9 @@ function tickDay(state, history) {
   // Fase 17: sociedade avançada/cultura/desenvolvimento humano
   // (agregado, determinístico; crenças fictícias sem privilégio).
   tickHuman(state, history);
+  // Fase 18: tecnologias do futuro/transformação das civilizações
+  // (agregado, determinístico; IA supervisionada, sem controle retirado).
+  tickFuture(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -965,6 +972,37 @@ export function validateWorldState(state) {
       bad('humanDev.series acima do teto');
     }
   }
+  // Fase 18 (quando presente): tecnologias do futuro dentro das faixas;
+  // era alcançada entre 8 e 13, ramos 0..5, sem NaN (scanFinite acima).
+  if (state.futureTech && state.futureTech.civs) {
+    for (const [civId, rec] of Object.entries(state.futureTech.civs)) {
+      for (const f of ['techIndex', 'ai', 'robotics', 'biotech',
+        'computing', 'energyFuture', 'industryFuture', 'transportFuture',
+        'urbanFuture', 'automation', 'productivity', 'circularity',
+        'visualTransformation', 'laborDisplacement',
+        'requalificationNeed', 'forecastConfidence']) {
+        if (!(rec[f] >= 0 && rec[f] <= 100)) {
+          bad(`futureTech.${civId}.${f} fora de 0..100`);
+        }
+      }
+      if (!(rec.eraIndex >= 8 && rec.eraIndex <= 13)) {
+        bad(`futureTech.${civId}.eraIndex fora de 8..13`);
+      }
+      for (const [branch, level] of Object.entries(rec.branches || {})) {
+        if (!(level >= 0 && level <= 5)) {
+          bad(`futureTech.${civId}.branches.${branch} fora de 0..5`);
+        }
+      }
+      if (rec.energy && !(rec.energy.shortageFactor >= 0.35
+          && rec.energy.shortageFactor <= 1)) {
+        bad(`futureTech.${civId}.energy.shortageFactor fora da faixa`);
+      }
+    }
+    if (Array.isArray(state.futureTech.series)
+        && state.futureTech.series.length > 40) {
+      bad('futureTech.series acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1014,6 +1052,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     ecosystems: ecosystemView(state),
     // Fase 17: sociedade/cultura/desenvolvimento humano por civilização.
     humanDevelopment: humanView(state),
+    // Fase 18: tecnologias do futuro/novas eras por civilização.
+    futureTechnologies: futureView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1048,6 +1088,7 @@ export function createWorldService(db, options = {}) {
     ensureCivilizationState(state); // migração aditiva Fase 15
     ensureEcosystemState(state); // migração aditiva Fase 16
     ensureHumanState(state); // migração aditiva Fase 17
+    ensureFutureState(state); // migração aditiva Fase 18
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

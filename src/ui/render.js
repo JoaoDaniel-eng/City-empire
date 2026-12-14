@@ -2,6 +2,7 @@
 import { BUILDINGS, REGIONS, CITY_THEMES } from '../data/buildings.js';
 import { isReady, regionAt, isRegionUnlocked } from '../core/sim.js';
 import { ERA_PALETTES } from '../core/world.js';
+import { futureVisual } from '../core/future.js';
 
 export const TILE_W = 72;
 export const TILE_H = 36;
@@ -294,7 +295,11 @@ export function drawScene(ctx, view, state, camera, opts) {
   // mantém a paleta da Era Moderna, o visual original do jogo).
   const eraIndex = state.world && state.world.visualTheme !== 'classico'
     ? Math.max(0, Math.min(ERA_PALETTES.length - 1, state.world.eraIndex || 0)) : 1;
-  const palette = ERA_PALETTES[eraIndex];
+  // Fase 18: transformação visual gradual das novas eras (clássico opcional
+  // devolve null e mantém a paleta original das eras existentes).
+  const futVisual = state.world && state.world.visualTheme !== 'classico'
+    ? futureVisual(state) : null;
+  const palette = futVisual ? futVisual.palette : ERA_PALETTES[eraIndex];
   activeWindowColor = palette.window;
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   grad.addColorStop(0, palette.skyTop);
@@ -326,6 +331,26 @@ export function drawScene(ctx, view, state, camera, opts) {
     ctx.fill();
   }
 
+  if (futVisual && fx.quality !== 'baixa') {
+    // Fase 18: anéis/distritos luminosos e veículos automatizados no céu.
+    ctx.strokeStyle = futVisual.accent;
+    ctx.globalAlpha = 0.25 + futVisual.intensity * 0.35;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(width / 2, 92 + i * 26, width * (0.32 + i * 0.1),
+        18 + i * 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
+    const vehicles = 1 + Math.min(3, futVisual.automatedTransport);
+    for (let i = 0; i < vehicles; i++) {
+      const vx = ((animTime / 45 + i * 190) % (width + 140)) - 70;
+      ctx.fillText(i % 2 ? '🛸' : '🚀', vx, 58 + i * 24
+        + Math.sin(animTime / 700 + i) * 5);
+    }
+  }
   ctx.save();
   ctx.translate(camera.x, camera.y);
   ctx.scale(camera.zoom, camera.zoom);

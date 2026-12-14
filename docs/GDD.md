@@ -868,3 +868,34 @@ API externa; sem destruição de progresso; ~zero jogadores reais
 declarado. Offline essencial no teto de 8h; saves preservados (campo
 aditivo). Detalhes, evidências e limitações honestas em
 `docs/FASE17.md`.
+
+---
+
+## REGISTRO DE FASE — Fase 18 (1.13.0-beta, 14/12/2026)
+
+Tecnologias do futuro e transformação das civilizações, dentro das
+decisões deste GDD (sem alterá-las): progressão tecnológica gradual por
+pesquisa/investimento/recursos/desenvolvimento científico integrada às
+eras/classificação existentes; IA avançada determinística (assistentes
+administrativos, planejamento urbano automatizado, gestão econômica
+inteligente, automação industrial, administração de colônias,
+tendências, previsões econômicas e otimização logística) com
+recomendações compreensíveis e motivos, limites/prioridades do jogador,
+intervenção humana sempre, histórico e desligar — nunca gastando gemas/
+dinheiro real nem retirando controle estratégico; robótica em indústria,
+construção, agricultura, transporte, mineração, serviços públicos,
+pesquisa e manutenção com produtividade/custos/energia e impacto no
+trabalho conectado ao desemprego tecnológico/requalificação da Fase 17;
+biotecnologia fictícia e abstrata (agricultura, recuperação ambiental,
+medicina, alimentos, habitats e materiais biológicos) sem instruções
+reais perigosas; computação avançada com custo energético; energia
+futura (fusão, armazenamento avançado, redes inteligentes, orbital e
+distribuição automatizada) integrada à economia energética da Fase 14;
+transformação industrial com cadeias complexas e conservação de
+recursos; transporte avançado respeitando progressão até o interestelar
+fictício; transformação visual gradual das cidades com opção clássica;
+5 novas eras civilizacionais com identidade própria sem apagar as
+anteriores. Determinístico por regras, agregado, sem API externa; sem
+destruição de progresso; ~zero jogadores reais declarado. Offline
+essencial no teto de 8h; saves preservados (campo aditivo). Detalhes,
+evidências e limitações honestas em `docs/FASE18.md`.

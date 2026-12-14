@@ -1,5 +1,36 @@
 # City Empire — Histórico de alterações
 
+## 1.13.0-beta — Fase 18, tecnologias do futuro e transformação das civilizações (14/12/2026)
+- **Progressão tecnológica gradual**: 8 ramos de pesquisa (IA, robótica,
+  biotecnologia fictícia, computação, energia futura, indústria,
+  transporte, urbanismo) × 5 patamares, gated por era e ciência
+  existente, com custo/manutenção/pausa sem perda de progresso e 39
+  sistemas implantáveis por nível.
+- **IA avançada sob seu comando**: assistentes administrativos,
+  planejamento urbano, gestão econômica, automação industrial,
+  administração de colônias, tendências, previsões e logística —
+  recomendações com motivos/custo/risco para aceitar ou dispensar,
+  limites/prioridades/domínios do jogador, histórico e desligar
+  imediato. Automação sozinha só roda rotinas operacionais
+  pré-aprovadas; nunca decide estratégia, gasta gemas ou dinheiro real.
+- **Robótica e trabalho**: 8 setores com produtividade/custo/energia e
+  deslocamento ligado às profissões da Fase 17; requalificação
+  financiável compensa a transição.
+- **Biotecnologia fictícia/abstrata**, **computação com custo
+  energético**, **energia futura** (fusão/orbital/redes inteligentes)
+  integrada à Fase 14 com falta proporcional, **indústria circular**
+  com conservação de recursos e **transporte por progressão** até
+  corredores interestelares fictícios (com colônias).
+- **Cidades transformadas**: visual futurista gradual por era
+  (arquitetura, distritos tecnológicos, transporte automatizado) com
+  opção clássica; **5 novas eras civilizacionais** com identidade,
+  construções, tecnologias, recursos, necessidades, desafios e
+  oportunidades próprios, sem apagar as anteriores.
+- **Servidor**: civilizações simuladas pesquisam e avançam de era no
+  tick; projetos tecnológicos conjuntos com escrow/idempotência,
+  prestígio não comprável e ranking opt-in (schema v14 aditivo).
+  ~Zero jogadores reais, declarado.
+
 ## 1.12.0-beta — Fase 17, sociedade avançada, cultura e desenvolvimento humano (14/12/2026)
 - **Sociedade que evolui**: classes com mobilidade social, os 9 grupos
   populacionais, comunidades, educação, saúde, segurança, lazer,

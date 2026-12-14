@@ -517,14 +517,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F17 servidor: versão 1.12.0-beta, schema v13, endpoints públicos', async () => {
-  assert.equal(BETA_VERSION, '1.12.0-beta');
-  assert.equal(SCHEMA_VERSION, 13);
+test('F17 servidor: versão 1.13.0-beta, schema v14, endpoints públicos', async () => {
+  assert.equal(BETA_VERSION, '1.13.0-beta');
+  assert.equal(SCHEMA_VERSION, 14);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.12.0-beta');
+  assert.equal(version.data.version, '1.13.0-beta');
   assert.equal(version.data.features.humanDevelopment, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 13);
+  assert.equal(health.data.schemaVersion, 14);
   const report = await api('/api/human-development/report');
   assert.equal(report.status, 200, JSON.stringify(report.data).slice(0, 300));
   assert.equal(report.data.humanDevelopment.civilizations.length, 6);
@@ -591,14 +591,14 @@ test('F17 servidor: admin, backup v13 com tabelas novas e exclusão de conta', a
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 13);
+  assert.equal(backup.schemaVersion, 14);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 13);
+  assert.equal(Number(migrations[0].v), 14);
   await fresh.close();
   const D = await register('diego17@exemplo.com');
   const created = await api('/api/human-development/projects', {

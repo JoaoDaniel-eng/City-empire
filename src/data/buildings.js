@@ -225,6 +225,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_hum_desenvolvimento', title: '📈 Desenvolvimento humano', desc: 'Alcance desenvolvimento humano 70', metric: 'hum17Development', target: 70, rewardCoins: 30000, rewardGems: 45 },
   { id: 'a_hum_participacao', title: '🗳️ Voz da comunidade', desc: 'Decida 3 consultas ou demandas comunitárias', metric: 'hum17Consultations', target: 3, rewardCoins: 18000, rewardGems: 30 },
   { id: 'a_hum_turismo', title: '🧳 Destino desejado', desc: 'Alcance turismo 60 (cultural, histórico, natural e espacial)', metric: 'hum17Tourism', target: 60, rewardCoins: 24000, rewardGems: 40 },
+  // Fase 18: tecnologias do futuro e transformação das civilizações
+  { id: 'a_fut_primeira_pesquisa', title: '💠 Primeira pesquisa do futuro', desc: 'Conclua 1 patamar de tecnologia do futuro', metric: 'fut18Research', target: 1, rewardCoins: 20000, rewardGems: 35 },
+  { id: 'a_fut_sistemas', title: '🌆 Cidade transformada', desc: 'Implante 10 níveis de sistemas do futuro', metric: 'fut18Systems', target: 10, rewardCoins: 40000, rewardGems: 55 },
+  { id: 'a_fut_indice', title: '📈 Índice tecnológico', desc: 'Alcance índice tecnológico 60', metric: 'fut18Tech', target: 60, rewardCoins: 60000, rewardGems: 70 },
+  { id: 'a_fut_nova_era', title: '♾️ Nova era civilizacional', desc: 'Alcance uma era além da Futurista Avançada', metric: 'fut18Era', target: 1, rewardCoins: 100000, rewardGems: 100 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

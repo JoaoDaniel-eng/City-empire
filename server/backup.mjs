@@ -58,6 +58,9 @@ export const BACKUP_TABLES = [
   // Fase 17 (desenvolvimento humano; projetos antes das contribuições)
   'hum_settings', 'hum_profiles', 'hum_projects', 'hum_contributions',
   'hum_history',
+  // Fase 18 (tecnologias do futuro; projetos antes das contribuições)
+  'fut_settings', 'fut_profiles', 'fut_projects', 'fut_contributions',
+  'fut_history',
 ];
 
 function checksumOf(tables) {

@@ -118,6 +118,7 @@ function onlineTabsHtml() {
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
     ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
+    ['futuro', '🚀 Futuro'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -174,6 +175,7 @@ async function onlineRender() {
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
     ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
+    futuro: onlineRenderFuture18,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3127,6 +3129,135 @@ async function onlineRenderHuman17() {
   document.querySelectorAll('[data-hum17-cancel]').forEach((btn) => {
     btn.onclick = () => act(onlineClient.api(
       `/api/human-development/projects/${btn.dataset.hum17Cancel}/cancel`,
+      { method: 'POST', body: {} }), 'Escrow devolvido.');
+  });
+}
+
+
+// Fase 18: tecnologias do futuro no servidor.
+async function onlineRenderFuture18() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/future-technologies/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🚀 Este servidor ainda não tem tecnologias do futuro (Fase 18). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para investir em tecnologias do futuro.'
+        : '🚀 Servidor indisponível agora. O espelho offline continua no Painel Global 🌍 (aba 🚀 Futuro).';
+    onlineTabBody(`<div class="online-card"><h3>🚀 Tecnologias do futuro</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="fut18-retry">Tentar de novo</button>
+      <button class="act-btn" id="fut18-account">👤 Ir para a conta</button></div></div>`);
+    $('fut18-retry').onclick = () => onlineRender();
+    $('fut18-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const fut = d.futureTechnologies || {};
+  const idx = fut.indices || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🚀 Tecnologias do futuro (servidor)</h3>
+    <p>As 6 civilizações <b>simuladas</b> pesquisam IA supervisionada,
+    robótica, biotecnologia fictícia/abstrata, computação, energia futura,
+    indústria, transporte e cidades do futuro — por regras determinísticas,
+    sem retirar controle estratégico de ninguém e sem gastar gemas.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>📈 Índice tecnológico <b>${Math.round(idx.techIndex || 0)}</b>
+    · 🤖 IA <b>${Math.round(idx.ai || 0)}</b>
+    · 🦾 robótica <b>${Math.round(idx.robotics || 0)}</b>
+    · 🧬 biotecnologia <b>${Math.round(idx.biotech || 0)}</b>
+    · 💻 computação <b>${Math.round(idx.computing || 0)}</b>
+    · ⚡ energia <b>${Math.round(idx.energyFuture || 0)}</b>
+    · deslocamento <b>${Math.round(idx.laborDisplacement || 0)}%</b><br>
+    <span class="online-note">${esc(fut.techFormula || '')}</span><br>
+    <span class="online-note">${(fut.causes || []).map(esc).join(' ')}</span></p>
+    <p>🏅 Meu prestígio tecnológico: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) p/ investir'}</p>
+    <label class="online-check"><input type="checkbox" id="fut18-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio tecnológico</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking tecnológico (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>♾️ Novas eras e civilizações (simuladas)</h3>
+    ${(fut.eras || []).map((era) => `<p>${era.emoji} <b>${esc(era.name)}</b>
+      — ${esc(era.desc)}<br><span class="online-note">${esc(era.identity)}</span></p>`).join('')}
+    ${(fut.civilizations || []).map((c) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(c.civName)} <small>(simulada)</small> · índice <b>${Math.round(c.indices.techIndex)}</b></div>
+      <div class="desc">Capital ${esc(c.capital)} · ${esc(c.eraName)}<br>
+      🤖 IA ${Math.round(c.indices.ai)} · 🦾 robótica ${Math.round(c.indices.robotics)}
+      · 🧬 biotecnologia ${Math.round(c.indices.biotech)}
+      · 💻 computação ${Math.round(c.indices.computing)}
+      · ⚡ energia ${Math.round(c.indices.energyFuture)}
+      · 🏭 indústria ${Math.round(c.indices.industryFuture)}
+      · 🚄 transporte ${Math.round(c.indices.transportFuture)}
+      · 🌆 urbanismo ${Math.round(c.indices.urbanFuture)}<br>
+      Sistemas implantados: ${c.systemsDeployed} · energia
+      ${Math.round(c.energy.supply)}/${Math.round(c.energy.demand)}
+      (${Math.round(c.energy.shortageFactor * 100)}%)<br>
+      Ramos: ${c.branches.map((b) => `${esc(b.name)} ${b.level}/5`).join(' · ')}<br>
+      <span class="online-note">${(c.causes || []).map(esc).join(' · ')}</span></div>
+      </div></div></div>`).join('')}
+    </div>`;
+  html += `<div class="online-card"><h3>🚀 Projetos tecnológicos conjuntos (escrow)</h3>
+    ${(d.projects || []).map((project) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+      <div class="desc">Status <b>${esc(project.status)}</b> · meta 🪙 ${fmt(project.goalCoins)}
+      · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)<br>
+      <span class="online-note">${esc(project.note)}</span></div></div></div>
+      ${project.status === 'open' ? `<div class="actions">
+        <input class="online-input" type="number" min="1" value="20000" id="fut18-contrib-${project.id}" style="max-width:130px">
+        <button data-fut18-contribute="${project.id}">Contribuir (escrow)</button>
+        <button data-fut18-cancel="${project.id}">Cancelar e devolver escrow</button></div>` : ''}
+      </div>`).join('') || '<p class="online-note">Nenhum projeto tecnológico ainda.</p>'}
+    <div class="section-title">Novo projeto</div>
+    <label class="field-label">Civilização (simulada)</label>
+    <select class="online-input" id="fut18-project-civ">${(fut.civilizations || [])
+      .map((c) => `<option value="${c.civId}">${esc(c.civName)} (simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="fut18-project-kind">${Object.entries(fut.projectKinds || {})
+      .map(([id, def]) => `<option value="${id}">${esc(def.name)} — ${esc(def.desc)}</option>`).join('')}</select>
+    <input class="online-input" id="fut18-project-title" maxlength="80" placeholder="Ex.: Robótica com transição justa">
+    <label class="field-label">Meta (moedas)</label>
+    <input class="online-input" id="fut18-project-goal" type="number" min="1000" value="100000">
+    <div class="online-row"><button class="act-btn primary" id="fut18-project-create">Abrir projeto</button></div>
+    </div>`;
+  onlineTabBody(html);
+  $('fut18-ranking-optin').onchange = (event) => act(
+    onlineClient.api('/api/future-technologies/ranking', { method: 'POST',
+      body: { optIn: event.target.checked } }), 'Preferência salva.');
+  $('fut18-project-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/future-technologies/projects', { method: 'POST', body: {
+      civId: $('fut18-project-civ').value, kind: $('fut18-project-kind').value,
+      title: $('fut18-project-title').value,
+      goalCoins: Number($('fut18-project-goal').value) || 0,
+      idempotencyKey: makeIdempotencyKey('fut18-project') } }),
+    'Projeto tecnológico aberto! 🚀');
+  };
+  document.querySelectorAll('[data-fut18-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/future-technologies/projects/${btn.dataset.fut18Contribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`fut18-contrib-${btn.dataset.fut18Contribute}`).value) || 0,
+          idempotencyKey: makeIdempotencyKey('fut18-contrib') } }),
+      'Contribuição registrada em escrow.');
+    };
+  });
+  document.querySelectorAll('[data-fut18-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/future-technologies/projects/${btn.dataset.fut18Cancel}/cancel`,
       { method: 'POST', body: {} }), 'Escrow devolvido.');
   });
 }

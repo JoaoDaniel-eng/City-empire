@@ -515,14 +515,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F13 servidor: versão 1.12.0-beta, schema v13, feature e mapa público', async () => {
-  assert.equal(BETA_VERSION, '1.12.0-beta');
-  assert.equal(SCHEMA_VERSION, 13);
+test('F13 servidor: versão 1.13.0-beta, schema v14, feature e mapa público', async () => {
+  assert.equal(BETA_VERSION, '1.13.0-beta');
+  assert.equal(SCHEMA_VERSION, 14);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.12.0-beta');
+  assert.equal(version.data.version, '1.13.0-beta');
   assert.equal(version.data.features.spaceCooperation, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 13);
+  assert.equal(health.data.schemaVersion, 14);
   const map = await api('/api/space/map');
   assert.equal(map.status, 200, JSON.stringify(map.data));
   assert.equal(map.data.destinations.length, SPACE_DESTINATIONS_SERVER.length);
@@ -694,7 +694,7 @@ test('F13 servidor: ranking opt-in, admin, backup v9 e desempenho', async () => 
   assert.ok(BACKUP_TABLES.indexOf('space_projects')
     < BACKUP_TABLES.indexOf('space_contributions'), 'pai antes do filho');
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 13);
+  assert.equal(backup.schemaVersion, 14);
   assert.ok(backup.counts.space_projects >= 1);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
@@ -703,7 +703,7 @@ test('F13 servidor: ranking opt-in, admin, backup v9 e desempenho', async () => 
   const projects = await fresh.all('SELECT id FROM space_projects');
   assert.equal(projects.length, backup.counts.space_projects);
   const migrations = await fresh.all('SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 13);
+  assert.equal(Number(migrations[0].v), 14);
   await fresh.close();
   const started = Date.now();
   await overview(A.token);

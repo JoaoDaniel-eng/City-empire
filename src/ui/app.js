@@ -72,6 +72,12 @@ import {
   setBeliefStance, celebrateFestival, addTourismRoute, removeTourismRoute,
   callConsultation, decideConsultation, respondDemand,
 } from '../core/human.js';
+import {
+  futurePanel, startFutureResearch, cancelFutureResearch,
+  deployFutureSystem, investFutureWorkforce, setFutureVisualMode,
+  setFutureAiControls, acceptFutureRecommendation,
+  dismissFutureRecommendation, runFutureAutomation, advanceFutureEra,
+} from '../core/future.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1823,7 +1829,7 @@ let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direct
 const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
   ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
-  ['sociedade17', '👥 Sociedade & cultura'],
+  ['sociedade17', '👥 Sociedade & cultura'], ['futuro18', '🚀 Futuro'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -2373,6 +2379,262 @@ function renderHuman17(body, now) {
   });
 }
 
+
+// ---------- Fase 18: tecnologias do futuro (offline) ----------
+let fut18Civ = 'nova_tecnica';
+function renderFuture18(body, now) {
+  const panel = futurePanel(state, now);
+  const i = panel.indices;
+  const civ = panel.civs.find((c) => c.id === fut18Civ) || panel.civs[0];
+  let html = `<p class="stat-rows">🚀 <b>Tecnologias do futuro e transformação das civilizações</b>
+    — dia ${fmt(panel.day)} · ano ${panel.year} do espelho offline.<br>
+    <span class="online-note">${escHtml(panel.honestyNote)}</span></p>
+    <div class="section-title">📈 Índice tecnológico composto</div>
+    ${needBar('📈 Índice tecnológico', i.techIndex)}
+    ${needBar('🤖 IA avançada supervisionada', i.ai)}
+    ${needBar('🦾 Robótica', i.robotics)}
+    ${needBar('🧬 Biotecnologia fictícia/abstrata', i.biotech)}
+    ${needBar('💻 Computação avançada', i.computing)}
+    ${needBar('⚡ Energia futura', i.energyFuture)}
+    ${needBar('🏭 Indústria transformada', i.industryFuture)}
+    ${needBar('🚄 Transporte avançado', i.transportFuture)}
+    ${needBar('🌆 Cidades do futuro', i.urbanFuture)}
+    <p class="stat-rows">Fórmula: ${escHtml(panel.techFormula)}<br>
+    Automação <b>${Math.round(i.automation)}</b> · produtividade futura
+    <b>${Math.round(i.productivity)}</b> · circularidade <b>${Math.round(i.circularity)}</b>
+    · transformação visual <b>${Math.round(i.visualTransformation)}</b><br>
+    <b>Causas:</b> ${panel.causes.map(escHtml).join(' ')}</p>
+    ${civSparkline(panel.series, 'techIndex', 'Índice tecnológico (histórico)')}`;
+  html += `<div class="section-title">♾️ Novas eras civilizacionais</div>
+    <p class="stat-rows">Era atual: <b>${escHtml(panel.era.emoji || '')} ${escHtml(panel.era.name)}</b>
+    · classificação: <b>${escHtml(panel.classification.label)}</b> (${panel.classification.score} pts)<br>
+    <span class="online-note">${escHtml(panel.classification.note)}</span></p>
+    ${panel.nextEra ? `<p class="stat-rows">Próxima: <b>${panel.nextEra.emoji} ${escHtml(panel.nextEra.name)}</b>
+      — ${escHtml(panel.nextEra.desc)}<br>Identidade: ${escHtml(panel.nextEra.identity)}<br>
+      Construções: ${panel.nextEra.constructions.map(escHtml).join(' · ')}<br>
+      Tecnologias: ${panel.nextEra.technologies.map(escHtml).join(' · ')}<br>
+      Recursos: ${panel.nextEra.resources.map(escHtml).join(' · ')}<br>
+      Necessidades: ${panel.nextEra.needs.map(escHtml).join(' · ')}<br>
+      Desafios: ${panel.nextEra.challenges.map(escHtml).join(' · ')}<br>
+      Oportunidades: ${panel.nextEra.opportunities.map(escHtml).join(' · ')}</p>
+      ${panel.eraConditions.map((c) => needBar(`${c.ok ? '✅' : '⏳'} ${c.label} (${fmt(c.current)}/${fmt(c.target)})`,
+        Math.min(100, (c.current / Math.max(1, c.target)) * 100))).join('')}
+      <div class="panel-actions"><button class="act-btn primary" id="fut18-era"
+        ${panel.eraReady ? '' : 'disabled'}>🎉 Celebrar transição para a ${escHtml(panel.nextEra.name)}</button></div>`
+      : '<p class="stat-rows">♾️ Era mais avançada alcançada — legado civilizacional completo.</p>'}
+    ${panel.eras.map((era) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${era.emoji} ${escHtml(era.name)} ${panel.highestEra >= era.index ? '✅' : ''}</div>
+      <div class="desc">${escHtml(era.desc)}<br>${escHtml(era.identity)}</div>
+      </div></div></div>`).join('')}
+    <div class="section-title">🎨 Transformação visual das cidades</div>
+    <p class="stat-rows">Arquitetura futurista, edifícios inteligentes, transporte
+    automatizado, infraestrutura avançada, ambiente integrado e distritos
+    tecnológicos aparecem gradualmente. O visual clássico continua disponível.</p>
+    <div class="panel-actions">
+      <button class="act-btn ${panel.visualMode === 'automatico' ? 'primary' : ''}" data-fut18-visual="automatico">🌅 Automático por era</button>
+      <button class="act-btn ${panel.visualMode === 'futurista' ? 'primary' : ''}" data-fut18-visual="futurista">🌌 Futurista</button>
+      <button class="act-btn ${panel.visualMode === 'classico' ? 'primary' : ''}" data-fut18-visual="classico">🎨 Clássico</button>
+    </div>`;
+  html += `<div class="section-title">🔬 Ramos de pesquisa do futuro (gradual)</div>
+    <p class="stat-rows">Pontos de pesquisa existentes: <b>${fmt(panel.sciencePoints)}</b>.
+    Máximo de 3 pesquisas simultâneas; cada patamar exige era, ciência e moedas.</p>
+    ${panel.branches.map((branch) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(branch.name)} · patamar ${branch.level}/5</div>
+      <div class="desc">${escHtml(branch.desc)}<br>
+      ${branch.level > 0 ? `Atual: <b>${escHtml(branch.tiers[branch.level - 1])}</b><br>` : ''}
+      ${branch.active ? `⏳ Pesquisando <b>${escHtml(branch.nextTier)}</b>: faltam ${Math.ceil(branch.active.daysLeft)} dias${branch.active.paused ? ' · pausada (manutenção)' : ''}`
+        : branch.nextTier ? `Próximo: <b>${escHtml(branch.nextTier)}</b> · 🪙 ${fmt(branch.cost.coins)} + ${branch.cost.science} pts · ~${branch.cost.days} dias · manutenção 🪙 ${branch.cost.upkeepDay}/dia`
+          : 'Patamar máximo alcançado.'}</div></div></div>
+      <div class="actions">${branch.active
+        ? `<button data-fut18-research-cancel="${branch.id}">Cancelar pesquisa</button>`
+        : branch.nextTier
+          ? `<button class="primary" data-fut18-research="${branch.id}">Pesquisar patamar ${branch.level + 1}</button>` : ''}</div>
+    </div>`).join('')}`;
+  html += `<div class="section-title">🤖 IA avançada — você no comando</div>
+    <p class="stat-rows">Assistentes administrativos, planejamento urbano,
+    gestão econômica, automação industrial, administração de colônias,
+    tendências, previsões e logística — por regras determinísticas, com
+    motivos, histórico e desligar imediato. <b>Estratégia nunca é decidida
+    sozinha.</b></p>
+    ${panel.ai.permissions.map((p) => `<p class="stat-rows">• ${escHtml(p)}</p>`).join('')}
+    <label class="online-check"><input type="checkbox" id="fut18-ai-enabled"
+      ${panel.ai.enabled ? 'checked' : ''}> Ligar automação operacional pré-aprovada</label>
+    <label class="field-label">Prioridade</label>
+    <select class="online-input" id="fut18-ai-priority">${Object.entries(panel.ai.priorities)
+      .map(([id, name]) => `<option value="${id}" ${panel.ai.priority === id ? 'selected' : ''}>${escHtml(name)}</option>`).join('')}</select>
+    <label class="field-label">Teto operacional diário (moedas)</label>
+    <input class="online-input" id="fut18-ai-cap" type="number" min="0" value="${panel.ai.dailyCap}">
+    <label class="field-label">Reserva mínima (moedas)</label>
+    <input class="online-input" id="fut18-ai-reserve" type="number" min="0" value="${panel.ai.reserve}">
+    <label class="field-label">Custo máximo por rotina (moedas)</label>
+    <input class="online-input" id="fut18-ai-maxcost" type="number" min="0" value="${panel.ai.maxOperationalCost}">
+    ${Object.entries(panel.ai.domainCatalog).map(([id, def]) => `
+      <label class="online-check"><input type="checkbox" data-fut18-ai-domain="${id}"
+        ${panel.ai.domains[id] ? 'checked' : ''}> ${escHtml(def.name)} — ${escHtml(def.desc)}</label>`).join('')}
+    <div class="panel-actions">
+      <button class="act-btn primary" id="fut18-ai-save">Salvar limites da IA</button>
+      <button class="act-btn" id="fut18-ai-run">▶️ Rodar rotinas operacionais agora</button>
+    </div>
+    <div class="section-title">💡 Recomendações com motivos (aceitar é decisão sua)</div>
+    ${panel.recommendations.length ? panel.recommendations.map((rec) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${escHtml(rec.title)} <small>· risco ${escHtml(rec.risk)}</small></div>
+        <div class="desc"><b>Motivo:</b> ${escHtml(rec.reason)}<br>
+        <b>Efeito esperado:</b> ${escHtml(rec.effect)}
+        ${rec.costCoins ? `<br>Custo: 🪙 ${fmt(rec.costCoins)}${rec.costScience ? ` + ${rec.costScience} pts de pesquisa` : ''}` : ''}</div>
+      </div></div><div class="actions">
+        <button class="primary" data-fut18-rec-accept="${rec.id}">Aceitar e executar</button>
+        <button data-fut18-rec-dismiss="${rec.id}">Dispensar</button>
+      </div></div>`).join('')
+      : '<p class="stat-rows">Nenhuma recomendação agora.</p>'}
+    <div class="section-title">🌦️ Previsões e tendências</div>
+    <p class="stat-rows">Confiança do modelo: <b>${panel.forecasts.confidence}%</b> ·
+    ${escHtml(panel.forecasts.note)}<br>
+    ${panel.forecasts.drivers.map(escHtml).join('<br>')}</p>
+    ${panel.forecasts.horizons.map((h) => `<p class="stat-rows">
+      Em ${h.days} dias: índice tecnológico <b>${h.techIndex}</b> ·
+      energia líquida <b>${h.energyNet}</b> · deslocamento <b>${h.laborDisplacement}%</b><br>
+      <span class="online-note">${escHtml(h.cashFlowNote)}</span></p>`).join('')}
+    <div class="section-title">📜 Histórico da IA</div>
+    <p class="stat-rows">${panel.ai.history.length
+      ? [...panel.ai.history].reverse().slice(0, 16).map((h) =>
+        `Dia ${fmt(h.day)} · <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.detail)}</span>`).join('<br>')
+      : 'Sem ações ainda: recomendações aceitas/dispensadas e rotinas operacionais aparecem aqui.'}</p>`;
+  html += `<div class="section-title">⚡ Energia futura e computação</div>
+    <p class="stat-rows">Oferta <b>${Math.round(panel.energy.supply)}</b> ·
+    demanda <b>${Math.round(panel.energy.demand)}</b> · perdas
+    <b>${Math.round(panel.energy.losses)}</b> · líquido <b>${Math.round(panel.energy.net)}</b><br>
+    Armazenamento <b>${fmt(Math.round(panel.energy.storage))}/${fmt(panel.energy.storageCap)}</b>
+    · fator de atendimento <b>${Math.round(panel.energy.shortageFactor * 100)}%</b>
+    (falta proporcional, sem colapso; integrada à Fase 14).</p>
+    <div class="section-title">💼 Robótica, trabalho e transição justa</div>
+    <p class="stat-rows">Deslocamento tecnológico <b>${Math.round(i.laborDisplacement)}%</b>
+    · requalificação <b>${Math.round(panel.labor.requalifiedShare)}</b>
+    · necessidade <b>${Math.round(i.requalificationNeed)}</b>
+    · programa nível <b>${panel.labor.trainingLevel}/10</b><br>
+    Ligado às profissões da Fase 17: automação substitui atividades expostas
+    e cria demanda qualificada.</p>
+    <div class="panel-actions"><button class="act-btn primary" id="fut18-workforce">
+      💼 Financiar requalificação (nível ${panel.labor.trainingLevel + 1})</button></div>`;
+  const groups = [
+    ['robotica', '🦾 Robótica por setor'],
+    ['biotecnologia', '🧬 Biotecnologia fictícia/abstrata'],
+    ['computacao', '💻 Computação avançada'],
+    ['energia', '⚡ Energia futura'],
+    ['industria', '🏭 Indústria transformada'],
+    ['transporte', '🚄 Transporte avançado'],
+    ['urbanismo', '🌆 Distritos e cidades do futuro'],
+  ];
+  for (const [branchId, title] of groups) {
+    html += `<div class="section-title">${title}</div>`
+      + panel.systems.filter((s) => s.branch === branchId)
+        .map((system) => `<div class="manager-card"><div class="head"><div>
+          <div class="name">${escHtml(system.name)} · nível ${system.level}/5</div>
+          <div class="desc">${escHtml(system.desc)}<br>
+          Ramo ${escHtml(system.branchName)} patamar ${system.branchLevel}/${system.minLevel}
+          · energia/dia ${system.energy || 0}
+          ${system.supply ? ` · oferta +${system.supply}` : ''}
+          ${system.displaced ? ` · exposição do trabalho ${Math.round(system.displaced * 100)}%` : ''}
+          ${system.cost ? `<br>Próximo nível: 🪙 ${fmt(system.cost.coins)}`
+            + `${Object.keys(system.cost.materials).length
+              ? ` + materiais ${Object.entries(system.cost.materials)
+                .map(([k, v]) => `${k} ×${v}`).join(', ')}` : ''}`
+            + ` · manutenção 🪙 ${system.cost.upkeepDay}/dia` : ' · nível máximo'}
+          ${system.locked ? '<br>🔒 Pesquise o ramo antes de implantar.' : ''}</div>
+        </div></div>
+        ${system.cost ? `<div class="actions"><button class="primary"
+          data-fut18-system="${system.id}" ${system.locked ? 'disabled' : ''}>
+          Implantar nível ${system.level + 1}</button></div>` : ''}
+      </div>`).join('');
+  }
+  html += `<div class="section-title">🌍 Tecnologias das civilizações (simuladas)</div>
+    ${panel.civs.map((c) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(c.name)} <small>(simulada)</small> · índice <b>${Math.round(c.techIndex)}</b></div>
+      <div class="desc">${escHtml(c.eraName)} · 🤖 IA ${Math.round(c.ai)}
+      · 🦾 robótica ${Math.round(c.robotics)} · 🧬 biotecnologia ${Math.round(c.biotech)}
+      · ⚡ energia ${Math.round(c.energyFuture)} · deslocamento ${Math.round(c.laborDisplacement)}%</div>
+      </div></div><div class="actions">
+      <button data-fut18-civ="${c.id}" class="${c.id === civ.id ? 'primary' : ''}">🔎 Detalhes</button>
+      </div></div>`).join('')}
+    <p class="stat-rows"><b>${escHtml(civ.name)}</b> (${escHtml(civ.capital)}):
+    ${escHtml(civ.eraName)} · índice tecnológico ${Math.round(civ.techIndex)} ·
+    automação ${Math.round(civ.automation)} · circularidade ${Math.round(civ.circularity)} ·
+    transformação visual ${Math.round(civ.visualTransformation)}.</p>
+    <div class="section-title">📜 Histórico tecnológico</div>
+    <p class="stat-rows">${panel.history.length
+      ? panel.history.slice(0, 20).map((h) =>
+        `Dia ${fmt(h.day)} · <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.detail)}</span>`).join('<br>')
+      : 'Sem eventos ainda: pesquisas, sistemas, eras e recomendações aparecem aqui.'}</p>
+    <p class="online-note">Pesquisas concluídas: ${panel.counters.researchCompleted}
+    · sistemas implantados: ${panel.counters.systemsDeployed}
+    · recomendações aceitas: ${panel.counters.recommendationsAccepted}
+    · rotinas operacionais: ${panel.counters.automationActions}
+    · eras novas: ${panel.counters.erasAdvanced}</p>`;
+  body.innerHTML = html;
+  const eraBtn = $('fut18-era');
+  if (eraBtn) eraBtn.onclick = () => {
+    const result = advanceFutureEra(state, Date.now());
+    worldAct(result, result.ok ? `🎉 Nova era: ${result.era.name}!` : null);
+  };
+  body.querySelectorAll('[data-fut18-visual]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      setFutureVisualMode(state, btn.dataset.fut18Visual, Date.now()),
+      'Visual das cidades atualizado.');
+  });
+  body.querySelectorAll('[data-fut18-research]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      startFutureResearch(state, btn.dataset.fut18Research, Date.now()),
+      'Pesquisa do futuro iniciada! 🔬');
+  });
+  body.querySelectorAll('[data-fut18-research-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      cancelFutureResearch(state, btn.dataset.fut18ResearchCancel, Date.now()),
+      'Pesquisa cancelada; patamares concluídos ficam.');
+  });
+  body.querySelectorAll('[data-fut18-system]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      deployFutureSystem(state, btn.dataset.fut18System, Date.now()),
+      'Sistema do futuro implantado! 🚀');
+  });
+  $('fut18-workforce').onclick = () => worldAct(
+    investFutureWorkforce(state, Date.now()),
+    'Requalificação financiada — transição justa! 💼');
+  $('fut18-ai-save').onclick = () => {
+    const domains = {};
+    body.querySelectorAll('[data-fut18-ai-domain]').forEach((input) => {
+      domains[input.dataset.fut18AiDomain] = input.checked;
+    });
+    worldAct(setFutureAiControls(state, {
+      enabled: $('fut18-ai-enabled').checked,
+      priority: $('fut18-ai-priority').value,
+      dailyCap: Number($('fut18-ai-cap').value) || 0,
+      reserve: Number($('fut18-ai-reserve').value) || 0,
+      maxOperationalCost: Number($('fut18-ai-maxcost').value) || 0,
+      domains,
+    }, Date.now()), 'Limites da IA salvos — você no comando. 🤖');
+  };
+  $('fut18-ai-run').onclick = () => {
+    const result = runFutureAutomation(state, Date.now());
+    worldAct(result, result.skipped
+      ? 'Automação desligada: ligue e salve os limites primeiro.'
+      : `Rotinas operacionais executadas: ${result.actions.length}.`);
+  };
+  body.querySelectorAll('[data-fut18-rec-accept]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      acceptFutureRecommendation(state, btn.dataset.fut18RecAccept, Date.now()),
+      'Recomendação aceita e executada por você. ✅');
+  });
+  body.querySelectorAll('[data-fut18-rec-dismiss]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      dismissFutureRecommendation(state, btn.dataset.fut18RecDismiss, Date.now()),
+      'Recomendação dispensada. 🙈');
+  });
+  body.querySelectorAll('[data-fut18-civ]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); fut18Civ = btn.dataset.fut18Civ; renderWorld(); };
+  });
+}
+
+
 // ---------- Fase 10: aba 🌍 Mundo vivo (servidor, com espelho offline) ----------
 // O estado global vive no servidor; aqui só mostramos o retrato recebido
 // (ou o espelho local rotulado com a idade) e pedimos ações com
@@ -2843,6 +3105,7 @@ function renderWorld() {
   if (worldTab === 'autonomas') { renderCivilizations(body, now); return; }
   if (worldTab === 'ecossistemas') { renderEcosystems(body, now); return; }
   if (worldTab === 'sociedade17') { renderHuman17(body, now); return; }
+  if (worldTab === 'futuro18') { renderFuture18(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

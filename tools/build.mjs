@@ -26,6 +26,7 @@ const js = [
   'src/core/civilizations.js',
   'src/core/ecosystems.js',
   'src/core/human.js',
+  'src/core/future.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

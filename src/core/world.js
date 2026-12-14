@@ -845,6 +845,19 @@ export function refreshWorldDerived(state, now, knownMetrics) {
       idh: clampW(numW(humanFx.idh), -2, 4),
       trade: clampW(numW(humanFx.demand), -0.02, 0.04) });
   }
+  // Fase 18: tecnologias do futuro limitadas (cache de future.js; lido
+  // aqui sem import p/ não criar ciclo novo — padrão das Fases 13/16/17).
+  const futureFx = state.future && state.future.derivedCache;
+  if (futureFx && typeof futureFx === 'object') {
+    addFx({ satisfaction: clampW(numW(futureFx.satisfaction), -2.5, 3),
+      productivity: clampW(numW(futureFx.productivity), -0.02, 0.05),
+      research: clampW(numW(futureFx.research), 0, 0.05),
+      maintenance: clampW(numW(futureFx.maintenance), -0.03, 0.02),
+      trade: clampW(numW(futureFx.trade), -0.01, 0.04),
+      env: clampW(numW(futureFx.env), -2, 4),
+      idh: clampW(numW(futureFx.idh), -2, 4),
+      tourism: clampW(numW(futureFx.tourism), -0.01, 0.03) });
+  }
   const spaceFx = state.space && state.space.derivedCache;
   if (spaceFx && typeof spaceFx === 'object') {
     addFx({ trade: clampW(numW(spaceFx.trade), 0, 0.07),

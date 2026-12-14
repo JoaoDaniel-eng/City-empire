@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 const MIGRATIONS = [
   `
@@ -1361,6 +1361,54 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_hum_contributions_project ON hum_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_hum_history_created ON hum_history(id);
   `,
+  // Fase 18: tecnologias do futuro/transformação das civilizações
+  // (projetos tecnológicos conjuntos com escrow, prestígio tecnológico).
+  // Migração apenas ADITIVA: tabelas fut_* novas; o estado tecnológico
+  // vive no world_state (campos aditivos).
+  `
+  CREATE TABLE IF NOT EXISTS fut_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS fut_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS fut_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    civ_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS fut_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES fut_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS fut_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_fut_projects_owner ON fut_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_fut_contributions_project ON fut_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_fut_history_created ON fut_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1393,7 +1441,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'eco_projects', 'eco_contributions', 'eco_protected_areas',
   'eco_history',
   // Fase 17 (desenvolvimento humano): tabelas com id gerado pelo banco
-  'hum_projects', 'hum_contributions', 'hum_history']);
+  'hum_projects', 'hum_contributions', 'hum_history',
+  // Fase 18 (tecnologias do futuro): tabelas com id gerado pelo banco
+  'fut_projects', 'fut_contributions', 'fut_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

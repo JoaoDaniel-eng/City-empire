@@ -424,3 +424,28 @@ sincronizada e efeito real na civilização ao concluir. Feature flag:
 | POST | `/api/human-development/projects/:id/cancel` | Cancelar (dono) devolvendo o escrow |
 | POST | `/api/human-development/ranking` | Opt-in do ranking público de prestígio social |
 | GET | `/api/admin/human-development/summary` | (admin) Resumo de desenvolvimento humano e contagens |
+
+## Fase 18 — tecnologias do futuro e transformação das civilizações
+
+As 6 civilizações simuladas pesquisam 8 ramos do futuro gradualmente no
+tick do servidor (IA supervisionada, robótica, biotecnologia
+fictícia/abstrata, computação, energia futura, indústria, transporte e
+urbanismo), implantam sistemas agregados e avançam pelas 5 novas eras;
+`/api/world` expõe a visão em `futureTechnologies`. Interação do jogador
+é autoritativa com idempotência: projetos tecnológicos conjuntos com
+escrow da cidade sincronizada e efeito real na civilização ao concluir.
+A IA recomenda e organiza sem retirar controle estratégico de ninguém e
+nunca gasta gemas/dinheiro real. Feature flag: `futureTechnologies`.
+~Zero jogadores reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/future-technologies` | (público) Relatório: índices, fórmula, causas, civilizações, eras, série |
+| GET | `/api/future-technologies/report` | (público) Mesmo relatório |
+| GET | `/api/future-technologies/civilizations/:id` | (público) Tecnologias/era de uma civilização simulada |
+| GET | `/api/future-technologies/overview` | Meu prestígio/cidade, tecnologias, meus projetos, ranking opt-in |
+| POST | `/api/future-technologies/projects` | Abrir projeto tecnológico conjunto (civilização/tipo/título/meta), idempotente |
+| POST | `/api/future-technologies/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui, aplica efeito e dá prestígio |
+| POST | `/api/future-technologies/projects/:id/cancel` | Cancelar (dono) devolvendo o escrow |
+| POST | `/api/future-technologies/ranking` | Opt-in do ranking público de prestígio tecnológico |
+| GET | `/api/admin/future-technologies/summary` | (admin) Resumo de tecnologias do futuro e contagens |
