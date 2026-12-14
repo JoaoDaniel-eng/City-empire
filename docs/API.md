@@ -349,3 +349,28 @@ distantes) é local e não usa API. Feature flag: `cosmicCooperation`.
 | GET | `/api/admin/cosmos/overview` | (admin) Contagens, escrow aberto e configurações |
 | POST | `/api/admin/cosmos/projects/:id/cancel` | (admin) Cancelar projeto devolvendo escrow (auditado) |
 | PUT | `/api/admin/cosmos/settings` | (admin) Ajustar limites (auditado) |
+
+
+## Fase 15 — civilizações autônomas
+
+As 6 civilizações simuladas do mundo vivo evoluem no tick do servidor
+(personalidade, tesouro/estoques/dívida, sociedade, diplomacia,
+lideranças, objetivos, colônias); `/api/world` já expõe a visão completa
+de cada civilização. Interação do jogador é autoritativa com
+idempotência; ajuda transfere moedas entre a cidade sincronizada e o
+tesouro da civilização; projeto conjunto tem escrow dos dois lados.
+Civilizações são simuladas e rotuladas (`simulated`). Feature flag:
+`autonomousCivilizations`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/civilizations` | (público) 6 civilizações completas, relações, personalidades, regras-base |
+| GET | `/api/civilizations/:id` | (público) Detalhe + relações + cronologia da civilização |
+| GET | `/api/civilizations/history?category=&civId=&limit=` | (público) Cronologia só de eventos reais, com filtros |
+| GET | `/api/civilizations/overview` | Meu prestígio/cidade, civilizações, minhas relações, propostas, projetos conjuntos, ranking opt-in |
+| POST | `/api/civilizations/:id/propose` | Proposta (alianca/tratado_comercial/cooperacao_cientifica/acordo_ambiental/solicitar_ajuda/oferecer_ajuda/organizacao/romper_tratado), avaliada por regras, idempotente |
+| POST | `/api/civilizations/joint-projects` | Abrir projeto conjunto (civ entra com até metade do tesouro em escrow) |
+| POST | `/api/civilizations/joint-projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui e dá prestígio |
+| POST | `/api/civilizations/joint-projects/:id/cancel` | Cancelar (dono) devolvendo escrow aos dois lados |
+| POST | `/api/civilizations/ranking` | Opt-in do ranking público de prestígio diplomático |
+| GET | `/api/admin/civilizations/summary` | (admin) Resumo das civilizações e contagens |

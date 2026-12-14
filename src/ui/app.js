@@ -59,6 +59,10 @@ import {
   startCosmosDiscovery, proposeCosmosAgreement, endCosmosAgreement, resolveCosmosEvent,
 } from '../core/cosmos.js';
 import { formatWorldMirrorAge, worldMirrorAge, makeIdempotencyKey } from '../core/online.js';
+import {
+  civilizationsPanel, proposeToCivilization, createJointProjectLocal,
+  contributeJointLocal, cancelJointLocal,
+} from '../core/civilizations.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1809,6 +1813,7 @@ let worldHistoryFilter = 'todas';
 let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direction: 'export' };
 const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
+  ['autonomas', '🏳️ Civilizações autônomas'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -1854,6 +1859,145 @@ function worldMapSvg(panel) {
   <p class="online-note">Mapa estilizado: anel verde = relação boa, vermelho = guerra comercial abstrata. `
   + `As civilizações marcadas <b>(simulada)</b> são simuladas offline — <b>não são jogadores reais</b>.</p>`;
 }
+// ---------- Fase 15: civilizações autônomas (espelho offline) ----------
+let civ15Selected = 'porto_claro';
+let civ15ChronologyFilter = '';
+function civSparkline(series, field, label) {
+  const points = (series || []).map((s) => Number(s[field])).filter(Number.isFinite);
+  if (points.length < 2) {
+    return `<p class="online-note">${label}: série ainda curta (amostra a cada 30 dias simulados).</p>`;
+  }
+  const min = Math.min(...points); const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((p, i) => `${(i / (points.length - 1)) * 118 + 1},${30 - ((p - min) / span) * 26}`).join(' ');
+  return `<svg viewBox="0 0 120 34" preserveAspectRatio="none" style="width:100%;height:44px" role="img" aria-label="Gráfico de ${label}">
+    <polyline points="${coords}" fill="none" stroke="#1971c2" stroke-width="2"/></svg>
+    <span class="online-note">${label}: mín ${fmt(min)} · máx ${fmt(max)} · atual ${fmt(points[points.length - 1])}</span>`;
+}
+function renderCivilizations(body, now) {
+  const panel = civilizationsPanel(state, now);
+  const civ = panel.civs.find((c) => c.id === civ15Selected) || panel.civs[0];
+  const chronology = panel.chronology
+    .filter((e) => !civ15ChronologyFilter || e.category === civ15ChronologyFilter)
+    .slice(0, 30);
+  let html = `<p class="stat-rows">🏳️ <b>Civilizações autônomas</b> — dia ${fmt(panel.day)} · ano ${panel.year} do espelho offline.<br>
+    <span class="online-note">${escHtml(panel.honestyNote)}</span><br>
+    Suas propostas aceitas: <b>${panel.counters.proposalsAccepted}</b> · tratados: <b>${panel.counters.treaties}</b>
+    · projetos conjuntos concluídos: <b>${panel.counters.jointCompleted}</b></p>
+    <div class="section-title">🌍 As 6 civilizações (simuladas)</div>
+    ${panel.civs.map((c) => `<div class="manager-card"><div class="head">
+      <div>${c.flagSvg}</div>
+      <div><div class="name">${c.emoji} ${escHtml(c.name)} <small>(simulada)</small></div>
+      <div class="desc">${c.personalityEmoji} <b>${escHtml(c.personalityName)}</b> · capital ${escHtml(c.capital)}
+      · 👥 ${fmt(c.population)} · relação com você <b>${c.relationWithYou}</b><br>
+      ${c.goal.emoji} Objetivo: <b>${escHtml(c.goal.name)}</b> (${Math.round(c.goal.progressPct)}%)
+      · 🏦 tesouro 🪙 ${fmt(c.treasury)}${c.debt ? ` · dívida 🪙 ${fmt(c.debt)}` : ''}
+      · 🪐 ${c.colonies.length} colônia(s)${c.crisis ? ` · ⚠️ crise ${escHtml(c.crisis.kind)}` : ''}</div></div></div>
+      <div class="actions"><button data-civ15-select="${c.id}" class="${c.id === civ.id ? 'primary' : ''}">🔎 Detalhes</button></div>
+    </div>`).join('')}`;
+  html += `<div class="section-title">${civ.emoji} ${escHtml(civ.name)} em detalhe (simulada)</div>
+    <p class="stat-rows">${civ.flagSvg}<br><i>${escHtml(civ.history)}</i><br>
+    🏛️ Governo: <b>${escHtml(civ.political)}</b> · líder: <b>${escHtml(civ.leaders[0].name)}</b>
+    · 🗺️ território ${fmt(civ.territoryKm2)} km² · cidades: ${civ.cities.map(escHtml).join(', ')}<br>
+    🎭 Cultura: ${civ.traits.map(escHtml).join(', ')} · idioma ${escHtml(civ.language)}
+    · moeda ${escHtml(civ.currency.name)} ${civ.currency.symbol}<br>
+    💰 Economia ${Math.round(civ.economy)} · 🏗️ infraestrutura ${Math.round(civ.infrastructure)}
+    · 🔬 tecnologia ${Math.round(civ.technology)} · 🎭 cultura ${Math.round(civ.culture)}
+    · ⚓ comércio ${Math.round(civ.trade)} · 😊 aprovação ${Math.round(civ.approval)}%<br>
+    🏦 Tesouro 🪙 ${fmt(civ.treasury)} · dívida 🪙 ${fmt(civ.debt)} · imposto ${Math.round(civ.taxRate * 100)}%
+    · reputação ${Math.round(civ.reputation)}<br>
+    📦 Estoques: ${Object.entries(civ.stocks).map(([k, v]) => `${escHtml(k)} ${fmt(v)}`).join(' · ')}<br>
+    👥 Sociedade: emprego ${Math.round(civ.society.employment)}% · desemprego ${Math.round(civ.society.unemployment)}%
+    · educação ${Math.round(civ.society.education)} · saúde ${Math.round(civ.society.health)}
+    · desigualdade ${Math.round(civ.society.inequality)} · qualidade de vida ${Math.round(civ.society.qol)}
+    · migração líquida/dia ${fmt(civ.society.migrationNet)}<br>
+    ${civ.goal.emoji} <b>Objetivo estratégico:</b> ${escHtml(civ.goal.name)} — ${Math.round(civ.goal.progressPct)}%
+    (concluídos: ${civ.goal.completedCount || 0})${civ.goal.adapted ? ' · adaptado por crise/dívida' : ''}<br>
+    🪐 Colônias planetárias: ${civ.colonies.length
+      ? civ.colonies.map((col) => `${escHtml(col.name)} (${fmt(col.population)} hab.)`).join(', ')
+      : 'nenhuma ainda (exige tecnologia e tesouro reais)'}<br>
+    <span class="online-note">Relações: ${civ.relations.map((r) => `${escHtml(r.name)} ${r.score}${r.treaties.length ? ` [${r.treaties.join(', ')}]` : ''}`).join(' · ')}</span></p>
+    ${needBar(`🎯 ${escHtml(civ.goal.name)}`, civ.goal.progressPct)}
+    ${civSparkline(civ.series, 'economy', 'Economia')}
+    ${civSparkline(civ.series, 'qol', 'Qualidade de vida')}
+    <div class="section-title">👑 Lideranças</div>
+    <p class="stat-rows">${civ.leaders.map((l) => `${escHtml(l.title)}: <b>${escHtml(l.name)}</b>`).join('<br>')}</p>
+    <div class="section-title">🧭 Decisões recentes</div>
+    <p class="stat-rows">${civ.decisions.length
+      ? civ.decisions.map((d) => `Dia ${fmt(d.day)} · ${escHtml(d.detail)}`).join('<br>')
+      : 'Sem decisões registradas ainda — elas acontecem em ciclos semanais.'}</p>`;
+  html += `<div class="section-title">🤝 Enviar proposta para ${escHtml(civ.name)}</div>
+    <label class="field-label">Tipo de proposta</label>
+    <select class="online-input" id="civ15-proposal-kind">${Object.entries(panel.proposalKinds)
+      .map(([id, label]) => `<option value="${id}">${escHtml(label)}</option>`).join('')}</select>
+    <label class="field-label">Valor (só p/ ajuda, em moedas)</label>
+    <input class="online-input" id="civ15-proposal-amount" type="number" min="0" value="10000">
+    <div class="panel-actions"><button class="act-btn primary" id="civ15-propose">Enviar proposta</button></div>
+    <p class="online-note">A resposta segue regras: personalidade, relação, reputação e interesses reais
+    (tesouro/estoques). Ajuda transfere moedas de verdade.</p>
+    ${panel.proposals.length ? `<p class="stat-rows">${panel.proposals.slice(0, 5)
+      .map((p) => `${p.status === 'accepted' ? '✅' : '❌'} ${escHtml(panel.proposalKinds[p.kind] || p.kind)} — ${escHtml(p.response)}`).join('<br>')}</p>` : ''}
+    <div class="section-title">🏗️ Projeto conjunto com ${escHtml(civ.name)}</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="civ15-joint-kind">${Object.entries(panel.jointKinds)
+      .map(([id, label]) => `<option value="${id}">${escHtml(label)}</option>`).join('')}</select>
+    <label class="field-label">Título</label>
+    <input class="online-input" id="civ15-joint-title" maxlength="80" placeholder="Ex.: Corredor comercial conjunto">
+    <label class="field-label">Meta (moedas; a civilização entra com até metade do tesouro dela)</label>
+    <input class="online-input" id="civ15-joint-goal" type="number" min="1000" value="200000">
+    <div class="panel-actions"><button class="act-btn primary" id="civ15-joint-create">Propor projeto conjunto</button></div>
+    ${panel.jointProjects.map((project) => {
+      const funded = project.fundedPlayer + project.fundedCiv;
+      return `<div class="manager-card"><div class="head"><div>
+        <div class="name">${escHtml(project.title)} · ${escHtml(panel.jointKinds[project.kind] || project.kind)}</div>
+        <div class="desc">Status <b>${escHtml(project.status)}</b> · meta 🪙 ${fmt(project.goalCoins)}
+        · financiado 🪙 ${fmt(funded)} (você 🪙 ${fmt(project.fundedPlayer)} · civilização 🪙 ${fmt(project.fundedCiv)})</div></div></div>
+        ${project.status === 'open' ? `<div class="actions">
+          <button data-civ15-joint-contribute="${project.id}">Contribuir 🪙 50 mil (escrow)</button>
+          <button data-civ15-joint-cancel="${project.id}">Cancelar e devolver escrow</button></div>` : ''}
+      </div>`;
+    }).join('')}
+    <div class="section-title">📜 Cronologia do universo (só eventos reais)</div>
+    <label class="field-label">Filtrar por categoria</label>
+    <select class="online-input" id="civ15-chronology-filter">
+      <option value="">Todas</option>
+      ${['diplomacia', 'lideranca', 'objetivo', 'colonizacao', 'sociedade', 'projeto']
+        .map((cat) => `<option value="${cat}" ${civ15ChronologyFilter === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+    </select>
+    <p class="stat-rows">${chronology.length
+      ? chronology.map((e) => `Ano ${e.year} · dia ${fmt(e.day)} · <b>${escHtml(e.title)}</b><br><span class="online-note">${escHtml(e.body)}</span>`).join('<br>')
+      : 'Nenhum evento nesta categoria ainda.'}</p>`;
+  body.innerHTML = html;
+  body.querySelectorAll('[data-civ15-select]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); civ15Selected = btn.dataset.civ15Select; renderWorld(); };
+  });
+  $('civ15-propose').onclick = () => {
+    const result = proposeToCivilization(state, civ.id,
+      $('civ15-proposal-kind').value,
+      Number($('civ15-proposal-amount').value) || 0, Date.now());
+    worldAct(result, result.ok ? result.response : null);
+  };
+  $('civ15-joint-create').onclick = () => {
+    const result = createJointProjectLocal(state, civ.id,
+      $('civ15-joint-kind').value, $('civ15-joint-title').value,
+      Number($('civ15-joint-goal').value) || 0, Date.now());
+    worldAct(result, result.ok ? 'Projeto conjunto aberto com escrow dos dois lados! 🤝' : null);
+  };
+  body.querySelectorAll('[data-civ15-joint-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      contributeJointLocal(state, btn.dataset.civ15JointContribute, 50000, Date.now()),
+      'Contribuição registrada em escrow.');
+  });
+  body.querySelectorAll('[data-civ15-joint-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      cancelJointLocal(state, btn.dataset.civ15JointCancel, Date.now()),
+      'Projeto cancelado; escrow devolvido aos dois lados.');
+  });
+  $('civ15-chronology-filter').onchange = (event) => {
+    civ15ChronologyFilter = event.target.value; renderWorld();
+  };
+}
+
 // ---------- Fase 10: aba 🌍 Mundo vivo (servidor, com espelho offline) ----------
 // O estado global vive no servidor; aqui só mostramos o retrato recebido
 // (ou o espelho local rotulado com a idade) e pedimos ações com
@@ -2321,6 +2465,7 @@ function renderWorld() {
   if (worldTab === 'vivo') { renderLiveWorld(body); return; }
   if (worldTab === 'espaco') { renderSpace(body, now); return; }
   if (worldTab === 'cosmico') { renderCosmos(body, now); return; }
+  if (worldTab === 'autonomas') { renderCivilizations(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

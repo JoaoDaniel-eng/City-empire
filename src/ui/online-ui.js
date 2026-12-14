@@ -116,7 +116,7 @@ function onlineTabsHtml() {
   const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
     ['sociedade', '🌐 Sociedade'],
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
-    ['cosmos', '🌌 Coop. cósmica'],
+    ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -171,7 +171,7 @@ async function onlineRender() {
     conta: onlineRenderAccount, recompensas: onlineRenderRewards,
     sociedade: onlineRenderSociety,
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
-    cosmos: onlineRenderCosmosCoop,
+    cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -2697,5 +2697,164 @@ async function onlineRenderCosmosCoop() {
     btn.onclick = () => act(
       onlineClient.api(`/api/cosmos/resolutions/${btn.dataset.cosmosResolutionClose}/close`,
         { method: 'POST', body: {} }), 'Resolução apurada. 🏛️');
+  });
+}
+
+
+// Fase 15: civilizações autônomas no servidor (mundo vivo autoritativo).
+function civFlagSvgOnline(civ, width = 72, height = 48) {
+  const flag = civ.flag || { colors: ['#1971c2', '#fff', '#ffd43b'], pattern: 'faixas_horizontais', symbol: '⭐' };
+  const [a, b, c] = flag.colors;
+  let shapes = '';
+  if (flag.pattern === 'faixas_verticais') {
+    shapes = `<rect width="${width / 3}" height="${height}" fill="${a}"/><rect x="${width / 3}" width="${width / 3}" height="${height}" fill="${b}"/><rect x="${width * 2 / 3}" width="${width / 3}" height="${height}" fill="${c}"/>`;
+  } else if (flag.pattern === 'circulo_central') {
+    shapes = `<rect width="${width}" height="${height}" fill="${a}"/><circle cx="${width / 2}" cy="${height / 2}" r="${height * 0.34}" fill="${b}"/>`;
+  } else if (flag.pattern === 'diagonal') {
+    shapes = `<rect width="${width}" height="${height}" fill="${a}"/><polygon points="0,${height} ${width},0 ${width},${height * 0.45} 0,${height}" fill="${b}"/><polygon points="0,${height} ${width},${height * 0.45} ${width},${height}" fill="${c}"/>`;
+  } else if (flag.pattern === 'triangulo') {
+    shapes = `<rect width="${width}" height="${height}" fill="${b}"/><polygon points="0,0 ${width * 0.55},${height / 2} 0,${height}" fill="${a}"/><rect y="${height * 0.78}" width="${width}" height="${height * 0.22}" fill="${c}"/>`;
+  } else {
+    shapes = `<rect width="${width}" height="${height / 3}" fill="${a}"/><rect y="${height / 3}" width="${width}" height="${height / 3}" fill="${b}"/><rect y="${height * 2 / 3}" width="${width}" height="${height / 3}" fill="${c}"/>`;
+  }
+  return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="border-radius:6px;border:1px solid rgba(0,0,0,.25)" role="img" aria-label="Bandeira gerada por código">${shapes}<text x="${width / 2}" y="${height / 2 + 7}" font-size="18" text-anchor="middle">${onlineEsc(flag.symbol)}</text></svg>`;
+}
+async function onlineRenderCivilizations() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/civilizations/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🏳️ Este servidor ainda não tem as civilizações autônomas (Fase 15). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para interagir com as civilizações.'
+        : '🏳️ Servidor indisponível agora. O espelho offline das civilizações continua no Painel Global 🌍.';
+    onlineTabBody(`<div class="online-card"><h3>🏳️ Civilizações autônomas</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="civ-retry">Tentar de novo</button>
+      <button class="act-btn" id="civ-account">👤 Ir para a conta</button></div></div>`);
+    $('civ-retry').onclick = () => onlineRender();
+    $('civ-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) {
+      toast((result.data && result.data.response) || successMsg, 5000);
+      onlineRender();
+    } else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🏳️ Civilizações autônomas (servidor)</h3>
+    <p>As 6 civilizações <b>simuladas</b> do mundo vivo evoluem sozinhas no servidor:
+    personalidade, economia com tesouro/estoques/dívida, sociedade, diplomacia,
+    lideranças e objetivos próprios — por regras determinísticas, sem fingir comunidade.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏅 Meu prestígio diplomático: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) p/ propostas com moedas'}</p>
+    <label class="online-check"><input type="checkbox" id="civ-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio diplomático</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking diplomático (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>🌍 Civilizações (simuladas)</h3>
+    ${(d.civilizations || []).map((civ) => {
+      const rel = (d.relations || {})[civ.id] || { score: 0, treaties: [] };
+      return `<div class="manager-card"><div class="head"><div>${civFlagSvgOnline(civ)}</div>
+      <div><div class="name">${esc(civ.emoji)} ${esc(civ.name)} <small>(simulada)</small></div>
+      <div class="desc">${esc(civ.personalityEmoji)} <b>${esc(civ.personalityName)}</b> · capital ${esc(civ.capital)}
+      · 👥 ${fmt(civ.population)} · relação com você <b>${Math.round(rel.score)}</b>${rel.treaties.length ? ` [${rel.treaties.join(', ')}]` : ''}<br>
+      <i>${esc(civ.historyText)}</i><br>
+      🏛️ ${esc(civ.government)} · líder <b>${esc(civ.leaders[0].name)}</b> · 🗺️ ${fmt(civ.territory.areaKm2)} km²
+      · cidades: ${civ.cities.map(esc).join(', ')}<br>
+      💰 Economia ${Math.round(civ.economy)} · 🔬 tecnologia ${Math.round(civ.technology)}
+      · 🏦 tesouro 🪙 ${fmt(civ.treasury)}${civ.debt ? ` · dívida 🪙 ${fmt(civ.debt)}` : ''}
+      · imposto ${Math.round(civ.taxRate * 100)}%<br>
+      👥 Emprego ${Math.round(civ.society.employment)}% · educação ${Math.round(civ.society.education)}
+      · saúde ${Math.round(civ.society.health)} · qualidade de vida ${Math.round(civ.society.qol)}<br>
+      ${esc(civ.goal.emoji)} Objetivo: <b>${esc(civ.goal.name)}</b> (${Math.round(civ.goal.progressPct)}%)
+      · 🪐 ${civ.colonies.length} colônia(s)${civ.crisis ? ` · ⚠️ crise ${esc(civ.crisis.kind)}` : ''}<br>
+      <span class="online-note">Decisões: ${civ.decisions.slice(-2).map((x) => esc(x.detail)).join(' · ') || '—'}</span>
+      </div></div></div>`;
+    }).join('')}
+    <div class="section-title">🤝 Enviar proposta</div>
+    <label class="field-label">Civilização</label>
+    <select class="online-input" id="civ-propose-civ">${(d.civilizations || [])
+      .map((c) => `<option value="${c.id}">${esc(c.emoji)} ${esc(c.name)} (simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="civ-propose-kind">${Object.entries(d.proposalKinds || {})
+      .map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Valor (só p/ ajuda)</label>
+    <input class="online-input" id="civ-propose-amount" type="number" min="0" value="10000">
+    <div class="online-row"><button class="act-btn primary" id="civ-propose">Enviar proposta</button></div>
+    ${(d.proposals || []).length ? `<p class="online-note">${d.proposals.slice(0, 5)
+      .map((p) => `${p.status === 'accepted' ? '✅' : '❌'} ${esc(p.kindLabel)} — ${esc(p.response || '')}`).join('<br>')}</p>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>🏗️ Projetos conjuntos</h3>
+    ${(d.jointProjects || []).map((project) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+        <div class="desc">Status <b>${esc(project.status)}</b> · meta 🪙 ${fmt(project.goalCoins)}
+        · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)
+        · civilização 🪙 ${fmt(project.fundedCiv)} · você 🪙 ${fmt(project.fundedPlayer)}<br>
+        <span class="online-note">${esc(project.note)}</span></div></div></div>
+        ${project.status === 'open' ? `<div class="actions">
+          <input class="online-input" type="number" min="1" value="50000" id="civ-joint-contrib-${project.id}" style="max-width:130px">
+          <button data-civ-joint-contribute="${project.id}">Contribuir (escrow)</button>
+          <button data-civ-joint-cancel="${project.id}">Cancelar e devolver escrow</button></div>` : ''}
+      </div>`).join('') || '<p class="online-note">Nenhum projeto conjunto ainda.</p>'}
+    <div class="section-title">Novo projeto conjunto</div>
+    <label class="field-label">Civilização</label>
+    <select class="online-input" id="civ-joint-civ">${(d.civilizations || [])
+      .map((c) => `<option value="${c.id}">${esc(c.emoji)} ${esc(c.name)} (simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="civ-joint-kind">${Object.entries(d.jointKinds || {})
+      .map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <input class="online-input" id="civ-joint-title" maxlength="80" placeholder="Ex.: Corredor comercial conjunto">
+    <label class="field-label">Meta (moedas; a civilização entra com até metade)</label>
+    <input class="online-input" id="civ-joint-goal" type="number" min="1000" value="200000">
+    <div class="online-row"><button class="act-btn primary" id="civ-joint-create">Propor projeto conjunto</button></div>
+    </div>`;
+  onlineTabBody(html);
+  $('civ-ranking-optin').onchange = (event) => act(
+    onlineClient.api('/api/civilizations/ranking', { method: 'POST',
+      body: { optIn: event.target.checked } }), 'Preferência salva.');
+  $('civ-propose').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api(`/api/civilizations/${$('civ-propose-civ').value}/propose`, {
+      method: 'POST', body: { kind: $('civ-propose-kind').value,
+        amount: Number($('civ-propose-amount').value) || 0,
+        idempotencyKey: makeIdempotencyKey('civ-propose') } }),
+    'Proposta enviada! 🏳️');
+  };
+  $('civ-joint-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/civilizations/joint-projects', { method: 'POST',
+      body: { civId: $('civ-joint-civ').value, kind: $('civ-joint-kind').value,
+        title: $('civ-joint-title').value,
+        goalCoins: Number($('civ-joint-goal').value) || 0,
+        idempotencyKey: makeIdempotencyKey('civ-joint') } }),
+    'Projeto conjunto aberto! 🤝');
+  };
+  document.querySelectorAll('[data-civ-joint-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/civilizations/joint-projects/${btn.dataset.civJointContribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`civ-joint-contrib-${btn.dataset.civJointContribute}`).value) || 0,
+          idempotencyKey: makeIdempotencyKey('civ-joint-contrib') } }),
+      'Contribuição registrada em escrow.');
+    };
+  });
+  document.querySelectorAll('[data-civ-joint-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/civilizations/joint-projects/${btn.dataset.civJointCancel}/cancel`,
+      { method: 'POST', body: {} }), 'Escrow devolvido aos dois lados.');
   });
 }

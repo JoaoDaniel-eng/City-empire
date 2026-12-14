@@ -1,5 +1,37 @@
 # City Empire — Histórico de alterações
 
+## 1.10.0-beta — Fase 15, civilizações autônomas e IA avançada (14/12/2026)
+- As **6 civilizações simuladas** existentes evoluem sozinhas (sem
+  duplicar): **bandeira/símbolo gerados por código**, história, cultura,
+  governo com **lideranças nomeadas** (7 papéis), população, cidades
+  (fundam novas com custo real), territórios, **colônias planetárias**
+  com custo de tesouro + recursos, economia, infraestrutura, estoques,
+  tecnologias, relações e **objetivos estratégicos adaptáveis** — no
+  servidor (mundo vivo) e em espelho offline no cliente.
+- **9 personalidades** (comercial, industrial, científica, expansionista,
+  diplomática, ambientalista, tecnológica, isolacionista, equilibrada)
+  mudando decisões de verdade: investimento, imposto, abertura
+  diplomática e resposta a propostas.
+- **Economia com limites e sem vantagem injusta**: tesouro, estoques com
+  produção/consumo/perda, impostos, dívida com juros e teto, contratos
+  de importação e ajuda com **transferência real** (conservação), reserva
+  intocável; sem tesouro, nada é fingido.
+- **Sociedade autônoma agregada**: migração conservada entre civs,
+  emprego/desemprego, educação, saúde, desigualdade, satisfação e
+  qualidade de vida; cidades expõem necessidades e reagem a crises.
+- **Diplomacia por reputação/interesses/histórico**: alianças, tratados,
+  cooperação científica/ambiental, organização internacional, ajuda em
+  crise e rompimentos — entre civilizações e com você (propostas com
+  motivo explícito da aceite/recusa).
+- **Cronologia do universo** só de eventos reais da simulação, com
+  filtros; nova aba **🏳️ Civilizações autônomas** no Painel Global
+  (detalhe, gráficos, propostas, projeto conjunto) e aba **🏳️
+  Civilizações** no Online (servidor autoritativo, escrow dos dois
+  lados, prestígio diplomático, ranking opt-in, admin auditado).
+- 4 conquistas de diplomacia traduzidas EN/ES; schema v11 aditivo,
+  backup incluído; **292/292 testes**; save v3 preservado (campo
+  aditivo), offline no teto de 8h.
+
 ## 1.9.0-beta — Fase 14, megaconstruções cósmicas e civilização interestelar (14/12/2026)
 - Nova aba **🌌 Cósmico** no Painel Global (offline): **mapa cósmico**
   vertical com 5 sistemas fictícios rotulados, rotas, colônias distantes e

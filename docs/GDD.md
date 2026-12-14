@@ -792,3 +792,27 @@ servidor (projetos coletivos, acordos, organização supraplanetária com
 voto anti-manipulação, escrow/idempotência, prestígio sem pay-to-win).
 Offline essencial no teto de 8h; saves preservados (campo aditivo).
 Detalhes, evidências e limitações honestas em `docs/FASE14.md`.
+
+
+---
+
+## REGISTRO DE FASE — Fase 15 (1.10.0-beta, 14/12/2026)
+
+Civilizações autônomas e IA avançada, dentro das decisões deste GDD
+(sem alterá-las): as 6 civilizações simuladas existentes evoluem de
+forma independente no servidor (mundo vivo) e em espelho offline, com
+identidade visual por código, 9 personalidades influenciando decisões,
+economia com tesouro/estoques/impostos/dívida/contratos e mesmas
+regras-base (sem vantagem injusta nem recursos ilimitados), sociedade
+agregada com migração conservada, diplomacia por
+reputação/interesses/histórico entre civilizações e com o jogador,
+lideranças nomeadas e reformas registradas, objetivos estratégicos
+adaptáveis com progresso real, cronologia persistente só de eventos
+reais com filtros, colônias planetárias com custo real e interação do
+jogador (detalhe, propostas, projetos conjuntos com escrow dos dois
+lados, gráficos). IA determinística por regras, sem API externa;
+simulação agregada por ciclos/prioridade; conflitos abstratos, sem
+destruição de progresso; civilizações simuladas rotuladas (~zero
+jogadores reais). Offline essencial no teto de 8h; saves preservados
+(campo aditivo). Detalhes, evidências e limitações honestas em
+`docs/FASE15.md`.

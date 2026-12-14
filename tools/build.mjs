@@ -23,6 +23,7 @@ const js = [
   'src/core/world.js',
   'src/core/space.js',
   'src/core/cosmos.js',
+  'src/core/civilizations.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

@@ -210,6 +210,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_cos_alianca', title: '🤝 Primeira aliança entre sistemas', desc: 'Firme 1 aliança interestelar', metric: 'cosmosAlliance', target: 1, rewardCoins: 50000, rewardGems: 50 },
   { id: 'a_cos_economia', title: '🌠 Economia interestelar', desc: 'Movimente 🪙 5 milhões em economia cósmica', metric: 'cosmosEconomy', target: 5000000, rewardCoins: 120000, rewardGems: 120 },
   { id: 'a_cos_civilizacao', title: '♾️ Civilização de escala cósmica', desc: 'Alcance a classificação cósmica', metric: 'cosmosClass', target: 5, rewardCoins: 250000, rewardGems: 250 },
+  // Fase 15: conquistas de diplomacia com civilizações autônomas simuladas.
+  { id: 'a_civ_primeiro_tratado', title: '🏳️ Primeiro tratado', desc: 'Firme 1 tratado com uma civilização autônoma', metric: 'civ15Treaties', target: 1, rewardCoins: 8000, rewardGems: 20 },
+  { id: 'a_civ_projeto_conjunto', title: '🤝 Projeto conjunto', desc: 'Conclua 1 projeto conjunto com uma civilização', metric: 'civ15Joint', target: 1, rewardCoins: 20000, rewardGems: 35 },
+  { id: 'a_civ_ajuda', title: '🛟 Mão amiga', desc: 'Ofereça 🪙 50 mil em ajuda a civilizações', metric: 'civ15Aid', target: 50000, rewardCoins: 15000, rewardGems: 25 },
+  { id: 'a_civ_diplomata', title: '🕊️ Diplomata', desc: 'Tenha 5 propostas aceitas por civilizações', metric: 'civ15Proposals', target: 5, rewardCoins: 25000, rewardGems: 40 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

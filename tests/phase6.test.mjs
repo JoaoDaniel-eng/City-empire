@@ -88,15 +88,15 @@ async function befriend(a, b) {
   assert.equal(accept.status, 200, JSON.stringify(accept.data));
 }
 
-test('F6 health aprofundado: banco, schema v10 e ambiente', async () => {
+test('F6 health aprofundado: banco, schema v11 e ambiente', async () => {
   const health = await api('/health');
   assert.equal(health.status, 200);
   assert.equal(health.data.ok, true);
-  assert.equal(health.data.schemaVersion, 10);
+  assert.equal(health.data.schemaVersion, 11);
   assert.equal(health.data.environment, 'test');
   assert.equal(health.data.database, 'sqlite');
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.9.0-beta');
+  assert.equal(version.data.version, '1.10.0-beta');
 });
 
 test('F6 filtro de mensagens: link, golpe e linguagem barrados; normal passa', async () => {

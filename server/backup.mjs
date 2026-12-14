@@ -49,6 +49,9 @@ export const BACKUP_TABLES = [
   'cosmos_settings', 'cosmos_profiles', 'cosmos_projects',
   'cosmos_contributions', 'cosmos_agreements', 'cosmos_resolutions',
   'cosmos_votes', 'cosmos_history',
+  // Fase 15 (civilizações autônomas; projetos antes das contribuições)
+  'civ_settings', 'civ_profiles', 'civ_player_relations', 'civ_proposals',
+  'civ_joint_projects', 'civ_joint_contributions', 'civ_history',
 ];
 
 function checksumOf(tables) {

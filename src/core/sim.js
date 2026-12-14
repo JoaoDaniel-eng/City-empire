@@ -33,6 +33,10 @@ import {
 import {
   ensureCosmos, cosmosEmpireTick, cosmosOffline, cosmosMetric,
 } from './cosmos.js';
+// Fase 15: civilizações autônomas offline (mesmo padrão de import circular).
+import {
+  ensureCivilizations, civEmpireTick, civOffline, civMetric,
+} from './civilizations.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -751,6 +755,7 @@ export function accrue(state, now, rng) {
     worldEmpireTick(state, dtMin, now); // Fase 9: mundo a cada ≥60 min sim.
     spaceEmpireTick(state, dtMin, now); // Fase 13: espaço a cada ≥60 min sim.
     cosmosEmpireTick(state, dtMin, now); // Fase 14: cósmico a cada ≥60 min sim.
+    civEmpireTick(state, dtMin, now); // Fase 15: civilizações autônomas (dia = 24h sim.)
   }
   return dtMin;
 }
@@ -902,8 +907,8 @@ export function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...spaceOffline(state, result, now)];
   // Fase 14: megaprojetos/energia/interestelar dentro do mesmo teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...cosmosOffline(state, result, now)];
-  // Fase 14: megaprojetos/energia/interestelar dentro do mesmo teto de 8h.
-  result.worldSummary = [...(result.worldSummary || []), ...cosmosOffline(state, result, now)];
+  // Fase 15: civilizações autônomas dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...civOffline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -917,6 +922,7 @@ export function getMetric(state, metric, now) {
   if (metric.startsWith('built_')) return (s.builtByType || {})[metric.slice(6)] || 0;
   if (metric.startsWith('space')) return spaceMetric(state, metric); // Fase 13
   if (metric.startsWith('cosmos')) return cosmosMetric(state, metric); // Fase 14
+  if (metric.startsWith('civ15')) return civMetric(state, metric); // Fase 15
   return s[metric] || 0;
 }
 export function missionProgress(state, mission, now) {
@@ -1240,6 +1246,7 @@ export function ensureEmpire(state, now) {
   ensureWorld(state, now); // Fase 9: civilizações/eras/história (aditivo)
   ensureSpace(state, now); // Fase 13: agência/colônias (aditivo no save v3)
   ensureCosmos(state, now); // Fase 14: megaconstruções/interestelar (aditivo)
+  ensureCivilizations(state, now); // Fase 15: civilizações autônomas (aditivo)
   nextCityUid = Math.max(nextCityUid,
     ...e.cities.map((c) => (parseInt(String(c.id).split('-')[1], 10) || 0) + 1), 2);
   nextRouteUid = Math.max(nextRouteUid,
@@ -1745,6 +1752,7 @@ export function migrateState(parsed, now) {
   if (parsed.world && typeof parsed.world === 'object') delete parsed.world._v9; // Fase 9: renormalizar
   if (parsed.space && typeof parsed.space === 'object') delete parsed.space._v13; // Fase 13: renormalizar
   if (parsed.cosmos && typeof parsed.cosmos === 'object') delete parsed.cosmos._v14; // Fase 14: renormalizar
+  if (parsed.civilizations && typeof parsed.civilizations === 'object') delete parsed.civilizations._v15; // Fase 15: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);

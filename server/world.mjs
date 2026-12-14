@@ -52,13 +52,16 @@
 //   tecnologicos     -> save.world.stocks.tech
 //   estrategicos     -> save.world.stocks.espacial
 
+import { ensureCivilizationState, tickCivilizations, civilizationView }
+  from './civilizations.mjs';
+
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
 export const MAX_CATCHUP_DAYS = 720;
 export const WORLD_YEAR_DAYS = 360;
 export const HISTORY_CATEGORIES = ['economia', 'comercio', 'diplomacia',
   'ambiente', 'tecnologia', 'politica', 'sociedade', 'desastre', 'projeto',
-  'cultura'];
+  'cultura', 'fundacao', 'lideranca', 'objetivo', 'colonizacao'];
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -335,6 +338,9 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
     seasonal: seasonalOf(0),
     lastCatastropheDay: -10000, lastGlobalEventDay: -10000, lastEnvAlertDay: -10000,
   };
+  // Fase 15: identidade/personalidade/economia/sociedade/lideranças/
+  // objetivos das mesmas 6 civilizações (aditivo, sem duplicar).
+  ensureCivilizationState(state);
   return state;
 }
 
@@ -773,6 +779,9 @@ function tickDay(state, history) {
     market.history.push(market.price);
     if (market.history.length > 60) market.history.splice(0, market.history.length - 60);
   }
+  // Fase 15: civilizações autônomas (economia/sociedade/decisões semanais
+  // escalonadas/diplomacia e governança mensais) — agregado e determinístico.
+  tickCivilizations(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -811,6 +820,25 @@ export function validateWorldState(state) {
         if (!(civ[f] >= 0 && civ[f] <= 100)) bad(`${civ.id}.${f} fora de 0..100`);
       }
       if (!(civ.population > 0)) bad(`${civ.id}.population inválida`);
+      // Fase 15 (quando presentes): limites econômicos/sociais reais.
+      if (civ.treasury !== undefined && !(civ.treasury >= 0)) bad(`${civ.id}.treasury inválido`);
+      if (civ.debt !== undefined && !(civ.debt >= 0)) bad(`${civ.id}.debt inválida`);
+      if (civ.stocks) for (const [k, v] of Object.entries(civ.stocks)) {
+        if (!(v >= 0)) bad(`${civ.id}.stocks.${k} negativo`);
+      }
+      if (civ.society) for (const f of ['employment', 'unemployment',
+        'education', 'health', 'inequality', 'satisfaction', 'qol', 'socialDev']) {
+        if (civ.society[f] !== undefined
+            && !(civ.society[f] >= 0 && civ.society[f] <= 100)) {
+          bad(`${civ.id}.society.${f} fora de 0..100`);
+        }
+      }
+      if (civ.goal && !(civ.goal.progressPct >= 0 && civ.goal.progressPct <= 100)) {
+        bad(`${civ.id}.goal.progressPct fora de 0..100`);
+      }
+      if (Array.isArray(civ.series) && civ.series.length > 40) {
+        bad(`${civ.id}.series acima do teto`);
+      }
     }
   }
   const cityIds = new Set();
@@ -877,20 +905,17 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     revision: meta.revision,
     serverNow: meta.serverNow,
     calendar: calendarOf(state, meta),
-    civilizations: state.civilizations.map((c) => ({
-      id: c.id, name: c.name, emoji: c.emoji, capital: c.capital,
-      continent: c.continent, region: c.region, biome: c.biome,
-      population: Math.round(c.population), economy: round2(c.economy),
-      government: c.government, culture: round2(c.culture),
-      infrastructure: round2(c.infrastructure), technology: round2(c.technology),
-      resources: round2(c.resources), trade: round2(c.trade), era: c.era,
-      objective: c.objective, approval: round2(c.approval), simulated: true,
-    })),
+    // Fase 15: visão completa da civilização autônoma (bandeira,
+    // personalidade, tesouro/estoques, sociedade, lideranças, objetivo,
+    // colônias, decisões e série p/ gráficos) — campos antigos preservados.
+    civilizations: (ensureCivilizationState(state), state.civilizations)
+      .map((c) => civilizationView(c, state)),
     cities: state.cities.map((c) => ({
       id: c.id, civId: c.civId, name: c.name,
       population: Math.round(c.population), development: round2(c.development),
       infrastructure: round2(c.infrastructure), problems: [...c.problems],
       crisis: c.crisis, recovery: round2(c.recovery), level: c.level,
+      needs: c.needs || [], qol: c.qol ?? null,
     })),
     markets: Object.values(state.markets).map((m) => ({
       id: m.id, name: m.name, emoji: m.emoji, price: m.price,
@@ -937,6 +962,7 @@ export function createWorldService(db, options = {}) {
     let state;
     try { state = JSON.parse(row.state_json); }
     catch { throw corruptError('state_json não é JSON válido'); }
+    ensureCivilizationState(state); // migração aditiva Fase 15
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;
@@ -989,7 +1015,7 @@ export function createWorldService(db, options = {}) {
         ...state.civilizations.map((civ) => ({ day: 0, category: 'fundacao',
           region: civ.region, civId: civ.id,
           title: `${civ.emoji} ${civ.name} entra para a história`,
-          body: `Capital ${civ.capital} (civilização simulada). ${civ.history || ''}`.trim() }))];
+          body: `Capital ${civ.capital} (civilização simulada). ${civ.historyText || ''}`.trim() }))];
         await insertHistory(founding, 1, nowMs);
       }
       row = await db.get('SELECT * FROM world_state WHERE id = 1');

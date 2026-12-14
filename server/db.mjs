@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 const MIGRATIONS = [
   `
@@ -1180,6 +1180,79 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_cosmos_votes_resolution ON cosmos_votes(resolution_id);
   CREATE INDEX IF NOT EXISTS idx_cosmos_history_created ON cosmos_history(id);
   `,
+  // Fase 15: civilizações autônomas (interação do jogador com as 6
+  // civilizações simuladas do mundo vivo: relações, propostas avaliadas
+  // por regras, projetos conjuntos com escrow dos dois lados, prestígio
+  // diplomático). Migração apenas ADITIVA: tabelas civ_* novas; o estado
+  // das civilizações continua no world_state (campos aditivos no JSON).
+  // Referências históricas/econômicas a usuários são INTEGER simples
+  // (sem FK); perfil usa ON DELETE CASCADE.
+  `
+  CREATE TABLE IF NOT EXISTS civ_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS civ_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS civ_player_relations (
+    user_id INTEGER NOT NULL,
+    civ_id TEXT NOT NULL,
+    score REAL NOT NULL DEFAULT 0,
+    treaties_json TEXT NOT NULL DEFAULT '[]',
+    reputation REAL NOT NULL DEFAULT 50,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, civ_id)
+  );
+  CREATE TABLE IF NOT EXISTS civ_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    civ_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    amount INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    response TEXT,
+    created_at INTEGER NOT NULL,
+    decided_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS civ_joint_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    civ_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    funded_civ INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS civ_joint_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES civ_joint_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS civ_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_civ_proposals_user ON civ_proposals(user_id, id);
+  CREATE INDEX IF NOT EXISTS idx_civ_joint_owner ON civ_joint_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_civ_joint_contrib_project ON civ_joint_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_civ_history_created ON civ_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1204,7 +1277,10 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'space_trades', 'space_history',
   // Fase 14 (cooperação cósmica): tabelas com id gerado pelo banco
   'cosmos_projects', 'cosmos_contributions', 'cosmos_agreements',
-  'cosmos_resolutions', 'cosmos_history']);
+  'cosmos_resolutions', 'cosmos_history',
+  // Fase 15 (civilizações autônomas): tabelas com id gerado pelo banco
+  'civ_proposals', 'civ_joint_projects', 'civ_joint_contributions',
+  'civ_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

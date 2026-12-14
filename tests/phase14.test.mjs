@@ -427,14 +427,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F14 servidor: versão 1.9.0-beta, schema v10, feature e mapa público', async () => {
-  assert.equal(BETA_VERSION, '1.9.0-beta');
-  assert.equal(SCHEMA_VERSION, 10);
+test('F14 servidor: versão 1.10.0-beta, schema v11, feature e mapa público', async () => {
+  assert.equal(BETA_VERSION, '1.10.0-beta');
+  assert.equal(SCHEMA_VERSION, 11);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.9.0-beta');
+  assert.equal(version.data.version, '1.10.0-beta');
   assert.equal(version.data.features.cosmicCooperation, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 10);
+  assert.equal(health.data.schemaVersion, 11);
   const map = await api('/api/cosmos/map');
   assert.equal(map.status, 200, JSON.stringify(map.data));
   assert.equal(map.data.systems.length, COSMOS_SYSTEMS_SERVER.length);
@@ -522,7 +522,7 @@ test('F14 multiplayer: acordos, organização supraplanetária e voto', async ()
     'resolução nunca transfere recursos');
 });
 
-test('F14 servidor: cancelamento devolve escrow, admin, backup v10, exclusão', async () => {
+test('F14 servidor: cancelamento devolve escrow, admin, backup v11, exclusão', async () => {
   const created = await api('/api/cosmos/projects', { method: 'POST', token: A.token,
     body: { kind: 'terraformacao_conjunta', system: 'auriga',
       title: 'Terraformação conjunta', goalCoins: 100000, durationDays: 60 } });
@@ -547,13 +547,13 @@ test('F14 servidor: cancelamento devolve escrow, admin, backup v10, exclusão', 
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 10);
+  assert.equal(backup.schemaVersion, 11);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all('SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 10);
+  assert.equal(Number(migrations[0].v), 11);
   await fresh.close();
   // Exclusão de conta devolve escrow aos contribuintes.
   const D = await register('diego@exemplo.com');
