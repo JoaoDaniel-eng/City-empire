@@ -78,6 +78,11 @@ import {
   setFutureAiControls, acceptFutureRecommendation,
   dismissFutureRecommendation, runFutureAutomation, advanceFutureEra,
 } from '../core/future.js';
+import {
+  universePanel, universeTimeline, setUniverseSettings,
+  fundUniverseRecovery, joinUniverseOrg, leaveUniverseOrg,
+  contributeUniverseProgram, voteUniverseResolution,
+} from '../core/universe.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1830,6 +1835,7 @@ const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
   ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
   ['sociedade17', '👥 Sociedade & cultura'], ['futuro18', '🚀 Futuro'],
+  ['universo19', '🌌 Universo'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -3088,6 +3094,165 @@ function renderLiveWorld(body) {
   };
 }
 
+// ---------- Fase 19: universo vivo e história dinâmica (offline) ----------
+let uni19TimelineFilter = 'todas';
+let uni19TimelineQuery = '';
+function renderUniverse19(body, now) {
+  const p = universePanel(state, now);
+  const bar = (label, value) => needBar(label, Math.round(value));
+  let html = `<p class="stat-rows">🌌 <b>Universo vivo, história dinâmica e simulação civilizacional</b>
+    · ano ${p.year} (dia ${fmt(p.day)}) · vitalidade média <b>${Math.round(p.global.vitality)}</b>
+    · população das civilizações simuladas <b>${fmt(p.global.population)}</b>
+    · ${p.historyCount} acontecimentos registrados</p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    <div class="section-title">👑 Civilizações: vitalidade, fase histórica e dimensões</div>`;
+  for (const civ of p.civs) {
+    html += `<div class="manager-card"><div class="head"><div>
+      <div class="name">${civ.emoji} ${escHtml(civ.name)} ${civ.active ? '' : '(congelada no espelho local)'}</div>
+      <div class="desc">Capital ${escHtml(civ.capital)} · 👥 ${fmt(civ.population)} · 🏙️ ${civ.cities} cidades
+      · 🛰️ ${civ.colonies} colônias (${civ.autonomousColonies} autônomas) · 🏆 ${civ.achievements} registros históricos</div>
+      <div class="desc"><b>${escHtml(civ.phaseName)}</b> · vitalidade <b>${Math.round(civ.vitality)}</b>
+      (tendência ${civ.trend >= 0 ? '+' : ''}${civ.trend}/30d · pico ${Math.round(civ.peakVitality)} · vale ${Math.round(civ.troughVitality)})
+      · mais forte ${escHtml(civ.strongest.name)} ${Math.round(civ.strongest.value)}
+      · mais fraca ${escHtml(civ.weakest.name)} ${Math.round(civ.weakest.value)}
+      ${civ.migrationNet ? `· migração líquida ${civ.migrationNet > 0 ? '+' : ''}${fmt(civ.migrationNet)}` : ''}</div>
+      ${civ.recovery.active ? `<div class="desc">🛠️ Recuperação/reconstrução em andamento: ${Math.round(civ.recovery.progress)}% (sem destruição permanente)</div>` : ''}
+      </div></div>
+      ${Object.entries(p.dimensionsCatalog).map(([key, def]) => bar(def.name, civ.dimensions[key])).join('')}
+      <div class="actions"><button class="act-btn" data-uni19-recovery="${civ.id}">🕊️ Ajudar recuperação (🪙 10.000)</button></div>
+    </div>`;
+  }
+  const intel = p.intelligence;
+  html += `<div class="section-title">🧠 Inteligência estratégica global</div>
+    <p class="stat-rows">⚖️ Desigualdade de vitalidade: <b>${intel.inequality}</b> pontos
+    · 🌡️ desequilíbrio ambiental: <b>${intel.envSpread}</b>
+    · 🔬 líder tecnológico: <b>${escHtml(intel.techTrend.leader)}</b> (${Math.round(intel.techTrend.leaderTech)}, média ${Math.round(intel.techTrend.averageTech)})<br>
+    ${intel.crises.length ? `⚠️ Crises/declínios regionais: ${intel.crises.map((c) => `${escHtml(c.name)} (${escHtml(c.phase)}, ponto fraco ${escHtml(c.weakest)})`).join('; ')}<br>` : '✅ Nenhuma civilização em crise/declínio agora.<br>'}
+    ${intel.disputes.length ? `⚔️ Disputas diplomáticas: ${intel.disputes.map((d) => `${escHtml(d.aName)} × ${escHtml(d.bName)} (${d.score})`).join('; ')}<br>` : ''}
+    ⛏️ Concentração de recursos: ${intel.concentration.map((c) => `${escHtml(c.name)} ${c.sharePct}%`).join(' · ')}<br>
+    ${intel.systemicRisks.map((r) => escHtml(r)).join('<br>')}</p>
+    <p class="online-note">${escHtml(intel.note)}</p>`;
+  if (intel.opportunities.length) {
+    html += `<div class="section-title">💡 Oportunidades explicadas</div>`
+      + intel.opportunities.map((o) => worldCard(escHtml(o.title), escHtml(o.reason))).join('');
+  }
+  html += `<div class="section-title">🌐 Organizações globais (programas e votação anti-manipulação)</div>`;
+  for (const org of p.organizations) {
+    const res = org.resolution;
+    html += `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(org.name)} ${org.playerMember ? '✅ membro' : ''}</div>
+      <div class="desc">${escHtml(org.desc)}</div>
+      <div class="desc">Indicador ${escHtml(org.dimensionName)}: <b>${Math.round(org.indicator)}</b>
+      · programa "${escHtml(org.programTitle)}" rodada ${org.program.round}: ${org.programProgressPct}% de 🪙 ${fmt(org.program.goal)}
+      (${org.program.completedRounds} rodadas concluídas)</div>
+      ${res ? `<div class="desc">🗳️ Resolução: "${escHtml(res.title)}" — ${res.result ? `resultado: <b>${escHtml(res.result)}</b>` : `votação até o dia ${fmt(res.endsDay)}${res.playerVote === null ? '' : ` · seu voto: ${res.playerVote ? 'sim' : 'não'}`}`}</div>` : ''}
+      <div class="desc">${escHtml(org.antiManipulation)}</div>
+      </div></div>
+      ${bar('Programa coletivo', org.programProgressPct)}
+      <div class="actions">
+      ${org.playerMember
+        ? `<button class="act-btn" data-uni19-contribute="${org.id}">💰 Contribuir 🪙 5.000</button>
+           ${res && !res.result && res.playerVote === null ? `<button class="act-btn primary" data-uni19-vote-yes="${org.id}">🗳️ Votar sim</button>
+           <button class="act-btn" data-uni19-vote-no="${org.id}">Votar não</button>` : ''}
+           <button class="act-btn" data-uni19-leave="${org.id}">Sair</button>`
+        : `<button class="act-btn primary" data-uni19-join="${org.id}">Aderir</button>`}
+      </div></div>`;
+  }
+  html += `<div class="section-title">🏆 Centro de informações: rankings</div>
+    <p class="stat-rows">${Object.entries({
+      vitalidade: '📈 Vitalidade', historico: '🏛️ Pico histórico',
+      populacao: '👥 População', economia: '💰 Economia',
+      tecnologia: '🔬 Tecnologia', ambiente: '🌿 Ambiente',
+      diplomacia: '🤝 Diplomacia', conquistas: '🏆 Registros históricos',
+    }).map(([key, label]) => `${label}: ${p.rankings[key].slice(0, 3)
+      .map((r) => `${r.position}º ${escHtml(r.name)} (${fmt(r.value)})`).join(' · ')}`).join('<br>')}</p>`;
+  if (p.comparison.ok) {
+    const c = p.comparison;
+    html += `<p class="stat-rows">📊 Comparação de períodos (ano ${c.fromYear} → ${c.toYear}):
+      vitalidade ${c.vitality.from} → ${c.vitality.to} (${c.vitality.delta >= 0 ? '+' : ''}${c.vitality.delta})
+      · população ${fmt(c.population.from)} → ${fmt(c.population.to)}
+      · economia ${c.economia.from} → ${c.economia.to}
+      · tecnologia ${c.tecnologia.from} → ${c.tecnologia.to}
+      · ambiente ${c.ambiente.from} → ${c.ambiente.to}
+      · desigualdade ${c.inequality.from} → ${c.inequality.to}</p>`;
+  }
+  if (p.series.length) {
+    html += `<div class="section-title">📈 Vitalidade média do universo (série)</div>`
+      + p.series.slice(-12).map((s) => bar(`Ano ${Math.floor(s.day / 360) + 1} · dia ${fmt(s.day)}`, s.vitality)).join('');
+  }
+  const timeline = universeTimeline(state, {
+    category: uni19TimelineFilter === 'todas' ? null : uni19TimelineFilter,
+    query: uni19TimelineQuery,
+  }, now).slice(0, 40);
+  html += `<div class="section-title">📜 Linha do tempo do universo (filtros e busca)</div>
+    <div class="online-row">
+      <select id="uni19-timeline-category" class="online-input">
+        <option value="todas">Todas as categorias</option>
+        ${Object.entries(p.historyCategories).map(([id, label]) =>
+          `<option value="${id}" ${uni19TimelineFilter === id ? 'selected' : ''}>${escHtml(label)}</option>`).join('')}
+      </select>
+      <input id="uni19-timeline-query" class="online-input" placeholder="Buscar na história…" value="${escHtml(uni19TimelineQuery)}">
+    </div>`
+    + (timeline.length ? timeline.map((h) => worldCard(
+      `${escHtml(p.historyCategories[h.category] || h.category)} · ano ${h.year} — ${escHtml(h.title)}`,
+      `${escHtml(h.body)}${h.cause ? `<br><i>Causa: ${escHtml(h.cause)}</i>` : ''}`)).join('')
+      : '<p class="online-note">Nenhum acontecimento com esse filtro/busca.</p>');
+  html += `<div class="section-title">🎚️ Personalização do universo local</div>
+    <p class="online-note">${escHtml(p.integrityNote)}</p>`
+    + Object.entries(p.settingsCatalog).map(([key, def]) => `
+      <label class="field-label" for="uni19-setting-${key}">${escHtml(def.name)}</label>
+      <select id="uni19-setting-${key}" class="online-input" data-uni19-setting="${key}">
+        ${def.options.map((opt) => `<option value="${opt}" ${String(p.settings[key]) === String(opt) ? 'selected' : ''}>${opt}</option>`).join('')}
+      </select><p class="online-note">${escHtml(def.desc)}</p>`).join('');
+  html += `<div class="section-title">🧩 Auditoria de integração dos sistemas</div>
+    <p class="stat-rows">${p.integration.map((i) =>
+      `${i.ok ? '✅' : '⚠️'} ${escHtml(i.name)} — ${escHtml(i.note)}`).join('<br>')}</p>`;
+  body.innerHTML = html;
+  body.querySelectorAll('[data-uni19-recovery]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      fundUniverseRecovery(state, btn.dataset.uni19Recovery, 10000, Date.now()),
+      'Ajuda de recuperação enviada! 🕊️');
+  });
+  body.querySelectorAll('[data-uni19-join]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      joinUniverseOrg(state, btn.dataset.uni19Join, Date.now()),
+      'Adesão registrada! 🌐');
+  });
+  body.querySelectorAll('[data-uni19-leave]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      leaveUniverseOrg(state, btn.dataset.uni19Leave, Date.now()),
+      'Você saiu da organização.');
+  });
+  body.querySelectorAll('[data-uni19-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      contributeUniverseProgram(state, btn.dataset.uni19Contribute, 5000, Date.now()),
+      'Contribuição registrada! 💰');
+  });
+  body.querySelectorAll('[data-uni19-vote-yes]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      voteUniverseResolution(state, btn.dataset.uni19VoteYes, true, Date.now()),
+      'Voto registrado! 🗳️');
+  });
+  body.querySelectorAll('[data-uni19-vote-no]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      voteUniverseResolution(state, btn.dataset.uni19VoteNo, false, Date.now()),
+      'Voto registrado! 🗳️');
+  });
+  body.querySelectorAll('[data-uni19-setting]').forEach((sel) => {
+    sel.onchange = () => {
+      const key = sel.dataset.uni19Setting;
+      const numeric = ['simSpeed', 'civCount', 'eventIntensity'].includes(key);
+      worldAct(setUniverseSettings(state,
+        { [key]: numeric ? Number(sel.value) : sel.value }, Date.now()),
+      'Personalização local aplicada (sem vantagem competitiva).');
+    };
+  });
+  const catSel = $('uni19-timeline-category');
+  if (catSel) catSel.onchange = () => { uni19TimelineFilter = catSel.value; renderWorld(); };
+  const queryInput = $('uni19-timeline-query');
+  if (queryInput) queryInput.onchange = () => { uni19TimelineQuery = queryInput.value; renderWorld(); };
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -3106,6 +3271,7 @@ function renderWorld() {
   if (worldTab === 'ecossistemas') { renderEcosystems(body, now); return; }
   if (worldTab === 'sociedade17') { renderHuman17(body, now); return; }
   if (worldTab === 'futuro18') { renderFuture18(body, now); return; }
+  if (worldTab === 'universo19') { renderUniverse19(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

@@ -58,6 +58,7 @@ import { ensureEcosystemState, tickEcosystems, ecosystemView }
   from './ecosystems.mjs';
 import { ensureHumanState, tickHuman, humanView } from './human.mjs';
 import { ensureFutureState, tickFuture, futureView } from './future.mjs';
+import { ensureUniverseState, tickUniverse, universeView } from './universe.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -354,6 +355,9 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   // Fase 18: tecnologias do futuro/novas eras por civilização simulada
   // (aditivo, sem duplicar tecnologia/sociedade existentes).
   ensureFutureState(state);
+  // Fase 19: universo vivo/história/organizações sobre os sistemas
+  // existentes (aditivo, sem duplicar).
+  ensureUniverseState(state);
   return state;
 }
 
@@ -804,6 +808,10 @@ function tickDay(state, history) {
   // Fase 18: tecnologias do futuro/transformação das civilizações
   // (agregado, determinístico; IA supervisionada, sem controle retirado).
   tickFuture(state, history);
+  // Fase 19: universo vivo (dimensões/vitalidade/fases históricas,
+  // acontecimentos emergentes com causa, organizações e história) —
+  // agregado e determinístico, evolui na ausência dentro dos limites.
+  tickUniverse(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1003,6 +1011,35 @@ export function validateWorldState(state) {
       bad('futureTech.series acima do teto');
     }
   }
+  // Fase 19 (quando presente): universo vivo dentro das faixas; história
+  // e séries com teto, dimensões/vitalidade 0..100, sem NaN (scanFinite).
+  if (state.universe19 && state.universe19.civs) {
+    for (const [civId, rec] of Object.entries(state.universe19.civs)) {
+      if (!(rec.vitality >= 0 && rec.vitality <= 100)) {
+        bad(`universe19.${civId}.vitality fora de 0..100`);
+      }
+      for (const [dim, v] of Object.entries(rec.dimensions || {})) {
+        if (!(v >= 0 && v <= 100)) {
+          bad(`universe19.${civId}.dimensions.${dim} fora de 0..100`);
+        }
+      }
+      if (!['ascensao', 'estabilidade', 'declinio', 'crise',
+        'recuperacao'].includes(rec.phase)) {
+        bad(`universe19.${civId}.phase inválida`);
+      }
+      if (Array.isArray(rec.series) && rec.series.length > 40) {
+        bad(`universe19.${civId}.series acima do teto`);
+      }
+    }
+    if (Array.isArray(state.universe19.history)
+        && state.universe19.history.length > 400) {
+      bad('universe19.history acima do teto');
+    }
+    if (Array.isArray(state.universe19.series)
+        && state.universe19.series.length > 60) {
+      bad('universe19.series acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1054,6 +1091,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     humanDevelopment: humanView(state),
     // Fase 18: tecnologias do futuro/novas eras por civilização.
     futureTechnologies: futureView(state),
+    // Fase 19: universo vivo/história/organizações/inteligência global.
+    universe: universeView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1089,6 +1128,7 @@ export function createWorldService(db, options = {}) {
     ensureEcosystemState(state); // migração aditiva Fase 16
     ensureHumanState(state); // migração aditiva Fase 17
     ensureFutureState(state); // migração aditiva Fase 18
+    ensureUniverseState(state); // migração aditiva Fase 19
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

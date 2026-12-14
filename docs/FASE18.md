@@ -232,6 +232,24 @@ expirada isoladamente. Resultado registrado na seção de publicação abaixo.
 
 ## Publicação e verificação de produção
 
-_A preencher após o push/deploy com commit(s), deploy e evidências reais
-de produção (/health 1.13.0-beta schema v14, jogo, /sobre, endpoints
-novos)._
+- Push principal (41 arquivos: código, servidor, testes, docs — incluindo
+  `docs/FASE17.md` com as evidências da Fase 17): commit
+  `35ec4e5e54bd422f9dfed11953d7d0f4a0131a02` na `main`, aprovado e
+  confirmado; registro de sincronização atualizado.
+- Deploy Render automático a partir da `main` verificado em produção em
+  14/12/2026: `/health` ok com `version: 1.13.0-beta`,
+  `schemaVersion: 14`, Postgres; `/api/version` com feature
+  `futureTechnologies: true`; `/api/future-technologies/report` e
+  `/api/future-technologies/civilizations/nova_tecnica` respondendo com
+  índices reais e nota de honestidade (~zero jogadores reais);
+  `/api/world` expondo `futureTechnologies`; `/sobre` 200.
+- Jogo servido em produção já é o build 1.13.0-beta da Fase 18 (HTML
+  servido idêntico, byte a byte, ao `index.html` local gerado pelo
+  build — o servidor gera o bundle a partir do código publicado).
+- **Pendência restante**: o cartão de aprovação do push dividido de
+  `index.html` expirou novamente (sem loop, conforme instruído), então
+  `index.html` e `city-empire.html` **no repositório** continuam na
+  versão anterior, embora produção já sirva o build novo. Falta um push
+  aprovado desses dois arquivos (e desta seção de evidências) para o
+  repositório refletir o build single-file atual. Nenhuma conta de teste
+  foi criada em produção nesta verificação; sem resíduos.

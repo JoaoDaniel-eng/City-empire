@@ -61,6 +61,9 @@ export const BACKUP_TABLES = [
   // Fase 18 (tecnologias do futuro; projetos antes das contribuições)
   'fut_settings', 'fut_profiles', 'fut_projects', 'fut_contributions',
   'fut_history',
+  // Fase 19 (universo vivo; programas antes das contribuições)
+  'uni_settings', 'uni_profiles', 'uni_memberships', 'uni_programs',
+  'uni_contributions', 'uni_votes', 'uni_history',
 ];
 
 function checksumOf(tables) {

@@ -118,7 +118,7 @@ function onlineTabsHtml() {
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
     ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
-    ['futuro', '🚀 Futuro'],
+    ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -175,7 +175,7 @@ async function onlineRender() {
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
     ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
-    futuro: onlineRenderFuture18,
+    futuro: onlineRenderFuture18, universo: onlineRenderUniverse19,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3260,4 +3260,145 @@ async function onlineRenderFuture18() {
       `/api/future-technologies/projects/${btn.dataset.fut18Cancel}/cancel`,
       { method: 'POST', body: {} }), 'Escrow devolvido.');
   });
+}
+
+// Fase 19: universo vivo no servidor (organizações, programas coletivos
+// com escrow, votação anti-manipulação e personalização sem vantagem).
+async function onlineRenderUniverse19() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/universe/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌌 Este servidor ainda não tem o universo vivo (Fase 19). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar do universo vivo.'
+        : '🌌 Servidor indisponível agora. O espelho offline continua no Painel Global 🌍 (aba 🌌 Universo).';
+    onlineTabBody(`<div class="online-card"><h3>🌌 Universo vivo</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="uni19-retry">Tentar de novo</button>
+      <button class="act-btn" id="uni19-account">👤 Ir para a conta</button></div></div>`);
+    $('uni19-retry').onclick = () => onlineRender();
+    $('uni19-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const uni = d.universe || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌌 Universo vivo (servidor)</h3>
+    <p>As civilizações <b>simuladas</b> evoluem na ausência, com história
+    dinâmica, acontecimentos emergentes com causa, organizações globais e
+    inteligência estratégica — por regras determinísticas, sem destruição
+    permanente.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>📈 Vitalidade média <b>${Math.round((uni.global || {}).vitality || 0)}</b>
+    · 👥 população simulada <b>${fmt((uni.global || {}).population || 0)}</b>
+    · 📜 ${uni.historyCount || 0} acontecimentos
+    · 🏆 seu prestígio do universo: <b>${d.me.prestige}</b></p>
+    ${(uni.civilizations || []).map((c) => `<p>${c.emoji} <b>${esc(c.name)}</b>
+      — ${esc(c.phaseName)} · vitalidade ${Math.round(c.vitality)}
+      (pico ${Math.round(c.peakVitality)}) · forte ${esc(c.strongest.name)}
+      · fraca ${esc(c.weakest.name)}${c.recovery && c.recovery.active
+        ? ` · 🛠️ recuperação ${Math.round(c.recovery.progress)}%` : ''}</p>`).join('')}
+    ${uni.intelligence ? `<p class="online-note">🧠 Desigualdade ${uni.intelligence.inequality}
+      · desequilíbrio ambiental ${uni.intelligence.envSpread}
+      · líder tecnológico ${esc(uni.intelligence.techTrend.leader)}<br>
+      ${uni.intelligence.systemicRisks.map((x) => esc(x)).join('<br>')}</p>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>🌐 Organizações globais</h3>`
+    + (uni.organizations || []).map((org) => {
+      const member = (d.me.memberships || []).includes(org.id);
+      const res = org.resolution;
+      return `<p><b>${esc(org.name)}</b> ${member ? '✅ membro' : ''}
+        · indicador ${Math.round(org.indicator)}
+        · programa ${org.programProgressPct}% de 🪙 ${fmt(org.program.goal)}
+        ${res ? `<br>🗳️ "${esc(res.title)}" — ${res.result ? `resultado: ${esc(res.result)}` : `votação aberta (sim ${res.playerYes} · não ${res.playerNo} de jogadores)`}` : ''}
+        <br><span class="online-note">${esc(org.antiManipulation)}</span></p>
+        <div class="online-row">
+        ${member
+          ? `${res && !res.result ? `<button class="act-btn primary" data-uni19-vote-yes="${org.id}">🗳️ Votar sim</button>
+             <button class="act-btn" data-uni19-vote-no="${org.id}">Votar não</button>` : ''}
+             <button class="act-btn" data-uni19-new-program="${org.id}">➕ Programa coletivo (meta 🪙 20.000)</button>
+             <button class="act-btn" data-uni19-leave="${org.id}">Sair</button>`
+          : `<button class="act-btn primary" data-uni19-join="${org.id}">Aderir</button>`}
+        </div>`;
+    }).join('') + `</div>`;
+  if ((d.programs || []).length) {
+    html += `<div class="online-card"><h3>🤝 Programas coletivos (escrow)</h3>`
+      + d.programs.map((prog) => `<p><b>${esc(prog.title)}</b>
+        (${esc(prog.orgName)}) — ${prog.progressPct}% de 🪙 ${fmt(prog.goalCoins)}
+        · ${prog.contributors} contribuinte(s) · ${esc(prog.status)}
+        <br><span class="online-note">${esc(prog.note)}</span></p>
+        ${prog.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-uni19-contribute="${prog.id}">💰 Contribuir 🪙 5.000</button>
+          ${prog.mine ? `<button class="act-btn" data-uni19-cancel="${prog.id}">Cancelar (reembolso)</button>` : ''}
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Linha do tempo recente</h3>`
+    + (uni.timeline || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}${h.cause ? ` Causa: ${esc(h.cause)}` : ''}</span></p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking do universo (opt-in)</h3>
+    <p>${d.me.rankingOptIn ? 'Você aparece no ranking.' : 'Você está fora do ranking (privacidade padrão).'}</p>
+    ${(d.ranking || []).map((row, i) => `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>'}
+    <div class="online-row"><button class="act-btn" id="uni19-ranking-toggle">
+      ${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking'}</button></div>
+    <p class="online-note">${esc(d.me.integrityNote || '')}</p></div>`;
+  onlineTabBody(html);
+  document.querySelectorAll('[data-uni19-join]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/organizations/${btn.dataset.uni19Join}/join`,
+      { method: 'POST', body: {} }), 'Adesão registrada! 🌐');
+  });
+  document.querySelectorAll('[data-uni19-leave]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/organizations/${btn.dataset.uni19Leave}/leave`,
+      { method: 'POST', body: {} }), 'Você saiu da organização.');
+  });
+  document.querySelectorAll('[data-uni19-vote-yes]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/resolutions/${btn.dataset.uni19VoteYes}/vote`,
+      { method: 'POST', body: { approve: true } }), 'Voto registrado! 🗳️');
+  });
+  document.querySelectorAll('[data-uni19-vote-no]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/resolutions/${btn.dataset.uni19VoteNo}/vote`,
+      { method: 'POST', body: { approve: false } }), 'Voto registrado! 🗳️');
+  });
+  document.querySelectorAll('[data-uni19-new-program]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api('/api/universe/programs', {
+      method: 'POST',
+      body: { orgId: btn.dataset.uni19NewProgram,
+        title: 'Programa coletivo do universo', goalCoins: 20000,
+        idempotencyKey: makeIdempotencyKey() },
+    }), 'Programa coletivo aberto! 🤝');
+  });
+  document.querySelectorAll('[data-uni19-contribute]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/programs/${btn.dataset.uni19Contribute}/contribute`,
+      { method: 'POST', body: { coins: 5000,
+        idempotencyKey: makeIdempotencyKey() } }),
+    'Contribuição em escrow registrada! 💰');
+  });
+  document.querySelectorAll('[data-uni19-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/universe/programs/${btn.dataset.uni19Cancel}/cancel`,
+      { method: 'POST', body: {} }), 'Programa cancelado e escrow devolvido.');
+  });
+  const toggle = $('uni19-ranking-toggle');
+  if (toggle) {
+    toggle.onclick = () => act(onlineClient.api('/api/universe/ranking', {
+      method: 'POST', body: { optIn: !d.me.rankingOptIn },
+    }), 'Preferência de ranking salva.');
+  }
 }

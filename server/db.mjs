@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 const MIGRATIONS = [
   `
@@ -1409,6 +1409,73 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_fut_contributions_project ON fut_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_fut_history_created ON fut_history(id);
   `,
+  // Fase 19: universo vivo/história/organizações globais (programas
+  // coletivos com escrow, adesões, votação anti-manipulação com voto
+  // único por resolução, prestígio e personalização local sem efeito no
+  // mundo compartilhado). Migração apenas ADITIVA: tabelas uni_* novas; o
+  // estado civilizacional vive no world_state (campo aditivo).
+  `
+  CREATE TABLE IF NOT EXISTS uni_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    settings_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni_memberships (
+    user_id INTEGER NOT NULL,
+    org_id TEXT NOT NULL,
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, org_id)
+  );
+  CREATE TABLE IF NOT EXISTS uni_programs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    org_id TEXT NOT NULL,
+    civ_id TEXT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS uni_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    program_id INTEGER NOT NULL REFERENCES uni_programs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni_votes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    org_id TEXT NOT NULL,
+    resolution_id TEXT NOT NULL,
+    approve INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    UNIQUE (user_id, resolution_id)
+  );
+  CREATE TABLE IF NOT EXISTS uni_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_uni_programs_owner ON uni_programs(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_uni_contributions_program ON uni_contributions(program_id);
+  CREATE INDEX IF NOT EXISTS idx_uni_votes_resolution ON uni_votes(resolution_id);
+  CREATE INDEX IF NOT EXISTS idx_uni_history_created ON uni_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1443,7 +1510,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 17 (desenvolvimento humano): tabelas com id gerado pelo banco
   'hum_projects', 'hum_contributions', 'hum_history',
   // Fase 18 (tecnologias do futuro): tabelas com id gerado pelo banco
-  'fut_projects', 'fut_contributions', 'fut_history']);
+  'fut_projects', 'fut_contributions', 'fut_history',
+  // Fase 19 (universo vivo): tabelas com id gerado pelo banco
+  'uni_programs', 'uni_contributions', 'uni_votes', 'uni_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

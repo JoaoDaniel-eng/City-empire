@@ -388,9 +388,9 @@ async function coinsOf(token) {
 }
 
 test('F18 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.13.0-beta');
-  assert.equal(BETA_VERSION, '1.13.0-beta');
-  assert.equal(SCHEMA_VERSION, 14);
+  assert.equal(CLIENT_VERSION, '1.14.0-beta');
+  assert.equal(BETA_VERSION, '1.14.0-beta');
+  assert.equal(SCHEMA_VERSION, 15);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
   server = app.server;
@@ -400,8 +400,8 @@ test('F18 versão/schema/endpoints públicos e admin', async () => {
     { method: 'POST', body: ADMIN })).data.token;
   userA = await register('ana18@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.13.0-beta');
-  assert.equal(health.data.schemaVersion, 14);
+  assert.equal(health.data.version, '1.14.0-beta');
+  assert.equal(health.data.schemaVersion, 15);
   const version = await api('/api/version');
   assert.equal(version.data.features.futureTechnologies, true);
   const report = await api('/api/future-technologies/report');
@@ -470,19 +470,19 @@ test('F18 escrow/idempotência/conclusão com efeito real e cleanup', async () =
   assert.equal(project.status, 'cancelled');
 });
 
-test('F18 backup v14 inclui tabelas fut_* e restaura', async () => {
+test('F18 backup v15 inclui tabelas fut_* e restaura', async () => {
   for (const table of ['fut_settings', 'fut_profiles', 'fut_projects',
     'fut_contributions', 'fut_history']) {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 14);
+  assert.equal(backup.schemaVersion, 15);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 14);
+  assert.equal(Number(migrations[0].v), 15);
   await fresh.close();
   server.close();
   await app.db.close();

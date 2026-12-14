@@ -8,9 +8,10 @@ Documento mestre (GDD): [`docs/GDD.md`](docs/GDD.md) ·
 Viabilidade (Fase 0): [`docs/FASE0-VIABILIDADE.md`](docs/FASE0-VIABILIDADE.md) ·
 Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
+Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-PACOTE-15-19.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 18 — 1.13.0-beta, NO AR)
+## Como jogar agora (Fase 19 — 1.14.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -19,7 +20,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~1.225 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~1.400 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -67,9 +68,22 @@ biodiversidade com espécies próprias por região, impacto mensurável da
 sua cidade, clima gradual por estações com extremos, projetos de
 sustentabilidade e áreas protegidas com limite econômico declarado,
 planetas fictícios rotulados (vida nunca presumida) e relatório
-ambiental com causas e histórico — offline e no servidor. Sem servidor,
-essas áreas mostram indisponibilidade clara e o jogo offline continua
-completo — nada é simulado. Deploy (Render gratuito + Neon Postgres):
+ambiental com causas e histórico — offline e no servidor. A aba
+**👥 Sociedade & cultura** (Fase 17) traz classes/mobilidade, profissões
+com automação e requalificação, educação, saúde, cultura/identidade,
+crenças fictícias opcionais sem privilégio, turismo e participação
+popular. A aba **🚀 Futuro** (Fase 18) traz 8 ramos de pesquisa do
+futuro, IA supervisionada que recomenda sem decidir por você, robótica
+por setor, energia futura, indústria circular, transporte por progressão
+e 5 novas eras civilizacionais. A aba **🌌 Universo** (Fase 19) consolida
+tudo: vitalidade e fases históricas das civilizações, história dinâmica
+com filtros/busca, acontecimentos emergentes com causa, inteligência
+estratégica global, organizações globais com votação anti-manipulação,
+rankings históricos e personalização local sem vantagem competitiva —
+offline e no servidor (aba **🌌 Universo** no Online, com programas
+coletivos em escrow). Sem servidor, essas áreas mostram
+indisponibilidade clara e o jogo offline continua completo — nada é
+simulado. Deploy (Render gratuito + Neon Postgres):
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 **No computador / para desenvolver:**
@@ -80,7 +94,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 313 testes: simulação + backend + Postgres + Fases 4–16
+npm test           # 377 testes: simulação + backend + Postgres + Fases 4–19
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

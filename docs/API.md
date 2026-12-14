@@ -449,3 +449,36 @@ nunca gasta gemas/dinheiro real. Feature flag: `futureTechnologies`.
 | POST | `/api/future-technologies/projects/:id/cancel` | Cancelar (dono) devolvendo o escrow |
 | POST | `/api/future-technologies/ranking` | Opt-in do ranking público de prestígio tecnológico |
 | GET | `/api/admin/future-technologies/summary` | (admin) Resumo de tecnologias do futuro e contagens |
+
+## Fase 19 — universo vivo, história dinâmica e organizações globais
+
+O universo civilizacional consolidado evolui no tick do servidor (8
+dimensões por civilização derivadas das Fases 15–18, vitalidade, fases
+históricas, acontecimentos emergentes com causa, história consultável,
+inteligência estratégica global e 5 organizações globais com programas e
+resoluções); `/api/world` expõe a visão em `universe`. Interação do
+jogador é autoritativa com idempotência: adesões, votação
+anti-manipulação (1 voto por membro, peso igual com teto, unicidade no
+banco) e programas coletivos com escrow da cidade sincronizada e efeito
+real ao concluir. Personalização é guardada por usuário mas nunca
+aplicada ao mundo compartilhado (`appliedToSharedWorld: false`) — sem
+vantagem competitiva. Feature flag: `livingUniverse`. ~Zero jogadores
+reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/universe` | (público) Universo: civilizações, dimensões, organizações, rankings, série |
+| GET | `/api/universe/report` | (público) Mesmo relatório + inteligência estratégica global |
+| GET | `/api/universe/timeline` | (público) Linha do tempo com filtros `category`/`civId` e busca `q` |
+| GET | `/api/universe/civilizations/:id` | (público) Dimensões/fase/história de uma civilização simulada |
+| GET | `/api/universe/organizations` | (público) Organizações, programas, resoluções e minhas adesões |
+| GET | `/api/universe/overview` | Meu prestígio/adesões/personalização, universo, programas, ranking opt-in |
+| POST | `/api/universe/organizations/:id/join` | Aderir a uma organização global |
+| POST | `/api/universe/organizations/:id/leave` | Sair de uma organização global |
+| POST | `/api/universe/resolutions/:orgId/vote` | Votar (membro, voto único anti-manipulação) |
+| POST | `/api/universe/programs` | Abrir programa coletivo (organização/civilização/título/meta), idempotente |
+| POST | `/api/universe/programs/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui e dá prestígio |
+| POST | `/api/universe/programs/:id/cancel` | Cancelar (dono) devolvendo o escrow |
+| POST | `/api/universe/ranking` | Opt-in do ranking público de prestígio do universo |
+| POST | `/api/universe/settings` | Personalização local validada (nunca aplicada ao mundo compartilhado) |
+| GET | `/api/admin/universe/summary` | (admin) Resumo do universo e contagens |

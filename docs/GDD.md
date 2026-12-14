@@ -899,3 +899,34 @@ anteriores. Determinístico por regras, agregado, sem API externa; sem
 destruição de progresso; ~zero jogadores reais declarado. Offline
 essencial no teto de 8h; saves preservados (campo aditivo). Detalhes,
 evidências e limitações honestas em `docs/FASE18.md`.
+
+---
+
+## REGISTRO DE FASE — Fase 19 (1.14.0-beta, 14/12/2026)
+
+Universo vivo, história dinâmica e simulação civilizacional avançada,
+dentro das decisões deste GDD (sem alterá-las) e consolidando as Fases
+15–18 sem duplicar sistemas: universo persistente evoluindo na ausência
+dentro dos limites offline/infraestrutura; simulação histórica com
+registro completo consultável (fundação, ascensão/declínio, revoluções
+tecnológicas, cultura, crises, descobertas, expansões, tratados,
+megaprojetos) e linha do tempo com filtros/busca; acontecimentos
+emergentes da interação entre sistemas com causas identificáveis;
+crescimento/estabilidade/declínio por economia, governo, população,
+ambiente, tecnologia, diplomacia, recursos e administração, com
+recuperação/reconstrução e sem destruição permanente; inteligência
+estratégica global com relatórios e oportunidades explicadas;
+organizações globais expandidas (assembleias, tratados, projetos
+científicos, programas ambientais, acordos comerciais, ajuda
+humanitária fictícia, regulamentações, indicadores e votação
+anti-manipulação); multiplayer persistente integrado às civilizações
+autônomas com segurança, integridade e moderação; centro de informações
+do universo com rankings históricos e comparação entre períodos;
+personalização (velocidade, quantidade de civilizações, dificuldade,
+intensidade/frequência de eventos, complexidade econômica e autonomia
+da IA) com limites e integridade competitiva — configurações locais não
+alteram o mundo compartilhado nem dão vantagem. Determinístico por
+regras, agregado, sem API externa; ~zero jogadores reais declarado.
+Offline essencial no teto de 8h; saves preservados (campo aditivo).
+Detalhes, evidências e limitações honestas em `docs/FASE19.md` e
+auditoria integrada do pacote 15–19 em `docs/AUDITORIA-PACOTE-15-19.md`.

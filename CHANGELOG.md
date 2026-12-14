@@ -1,5 +1,36 @@
 # City Empire — Histórico de alterações
 
+## 1.14.0-beta — Fase 19, universo vivo e história dinâmica (14/12/2026)
+- **Universo persistente consolidado**: as civilizações simuladas ganham
+  8 dimensões (economia, governo, população, ambiente, tecnologia,
+  diplomacia, recursos e administração) derivadas dos sistemas das
+  Fases 15–18, vitalidade e fases históricas (ascensão, estabilidade,
+  declínio, crise e recuperação) com causas identificáveis, evoluindo
+  na ausência dentro dos limites offline/infraestrutura.
+- **História dinâmica consultável**: fundação, ascensão/declínio,
+  revoluções tecnológicas, cultura, crises, descobertas, expansões,
+  tratados, megaprojetos e recuperação — linha do tempo com filtros e
+  busca, só de eventos reais da simulação, cada um com a causa.
+- **Acontecimentos emergentes**: líder comercial, descoberta
+  transformando a economia, crise ambiental com migração conservada,
+  aliança virando infraestrutura, colônia autônoma, centro científico e
+  tecnologia mudando a sociedade — sempre com a causa registrada.
+- **Sem destruição permanente**: declínio/crise têm recuperação e
+  reconstrução financiável; inteligência estratégica global aponta
+  desigualdades, crises, concentração de recursos, disputas e
+  oportunidades explicadas.
+- **Organizações globais**: assembleia, conselho científico, programa
+  ambiental, câmara de comércio e fundo humanitário fictício, com
+  programas coletivos (escrow no servidor) e votação anti-manipulação
+  (1 voto por membro, peso igual com teto).
+- **Centro de informações e personalização**: rankings históricos,
+  estatísticas por civilização, comparação entre períodos e séries;
+  velocidade, nº de civilizações, dificuldade, eventos, complexidade e
+  autonomia da IA configuráveis **só localmente**, sem vantagem
+  competitiva no multiplayer (schema v15 aditivo). ~Zero jogadores
+  reais, declarado. Auditoria do pacote 15–19 em
+  `docs/AUDITORIA-PACOTE-15-19.md`.
+
 ## 1.13.0-beta — Fase 18, tecnologias do futuro e transformação das civilizações (14/12/2026)
 - **Progressão tecnológica gradual**: 8 ramos de pesquisa (IA, robótica,
   biotecnologia fictícia, computação, energia futura, indústria,
