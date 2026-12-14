@@ -1,5 +1,42 @@
 # City Empire — Histórico de alterações
 
+## 1.18.0-beta — Fase 23, fenômenos cósmicos e ciência avançada (14/12/2026)
+- **10 fenômenos cósmicos fictícios/inspirados exploráveis** (nebulosa,
+  sistema binário, pulsar, remanescente de supernova, estrela de
+  nêutrons, fonte de ondas gravitacionais, núcleo de alta energia,
+  buraco negro, magnetar, quasar distante) com características,
+  distância, gating por estágio/classificação/ciência/energia/
+  equipamento e tetos; missões de observação/análise/coleta com
+  participantes opcionais e shares, conhecimento por fenômeno,
+  ciência no pool existente, reserva de extração finita e risco
+  abstrato limitado (atraso/custo com teto) — sem combate nem
+  destruição.
+- **6 centros científicos avançados** (observatório, laboratório de
+  alta energia, centro de pesquisa cósmica, plataforma de análise
+  orbital, instalação espacial científica, rede distribuída) com
+  especialização, capacidade, equipes agregadas limitadas pela
+  população, custo/manutenção/energia e receita de serviços.
+- **Pesquisa longa em 8 áreas** (astronomia, física fictícia,
+  materiais, energia, computação, biologia, engenharia, estudos
+  planetários): 16 projetos em etapas usando o pool de ciência
+  existente, com benefícios concretos nas fórmulas do jogo.
+- **8 descobertas raras não repetitivas** com condições reais da
+  simulação (conhecimento, missões, pesquisa, centro, investimento,
+  cooperação) e efeitos únicos limitados.
+- **5 materiais fictícios de alta tecnologia** com origem/raridade/
+  aplicações, venda com spread e teto diário e processamento para
+  recursos cósmicos existentes com conservação testada.
+- **Ciência colaborativa** offline (colônias/cidades/simuladas
+  rotuladas) e no servidor autoritativo (jogadores reais):
+  escrow/idempotência/mutex, divisão transparente de custos,
+  resultados (prestígio + ciência + excedente) e propriedade
+  intelectual fictícia proporcional, suspender/retomar/cancelar com
+  reembolso de 90% declarado e cleanup devolvendo escrow.
+- **Eventos científicos contextuais** espaçados e **centro de
+  conhecimento** consultável com busca/filtros; civilizações
+  simuladas sob os mesmos tetos sem vantagem; schema v19 aditivo;
+  ~zero jogadores reais declarado.
+
 ## 1.17.0-beta — Fase 22, megaconstruções cósmicas e escala astronômica (14/12/2026)
 - **8 estruturas de escala astronômica fictícias** (enxame de coletores
   solares, rede de estações, plataforma de pesquisa cósmica, complexo

@@ -11,7 +11,7 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
 // Fase 12 (geopolítica): cliente sobe para 1.7.0-beta.
 // Fase 20 (expansão cósmica integrada): cliente 1.17.0-beta.
-export const CLIENT_VERSION = '1.17.0-beta';
+export const CLIENT_VERSION = '1.18.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e

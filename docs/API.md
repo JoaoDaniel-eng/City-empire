@@ -573,3 +573,37 @@ declarados são lidos do save sincronizado. Feature flag:
 | POST | `/api/megastructures/projects/:id/resume` | Retomar (dono), sem custo |
 | POST | `/api/megastructures/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow proporcional |
 | GET | `/api/admin/megastructures/summary` | (admin) Resumo das megaconstruções e contagens |
+
+## Fase 23 — fenômenos cósmicos e ciência avançada
+
+As 6 civilizações simuladas rotuladas progridem em centros
+científicos, pesquisas, fenômenos conhecidos, descobertas raras e
+prestígio sob os mesmos tetos/gating do jogador, sem vantagem;
+`/api/world` expõe a visão em `phenomena`. Ciência colaborativa
+entre jogadores reais (4 tipos: atlas de fenômenos, rede de
+pulsares, banco de materiais exóticos, interferômetro galáctico)
+usa escrow da cidade sincronizada, idempotência com fingerprint e
+mutex; shares e `ipSharePct` (propriedade intelectual fictícia)
+transparentes e proporcionais às contribuições; conclusão divide
+prestígio não comprável, pontos de ciência creditados no pool
+existente do save (tetos declarados) e o excedente acima da meta;
+suspender pausa prazo/contribuições, retomar é grátis e
+cancelar/expirar devolve 90% do escrow — regras exibidas nas
+respostas (`cancelRule`, `ipRule`). Ranking só com opt-in;
+estágio/centros/descobertas/pesquisas declarados são lidos do save
+sincronizado. Schema v19 aditivo (`phen23_*`). Feature flag:
+`cosmicPhenomena`. ~Zero jogadores reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/phenomena` | (público) Catálogo de projetos, civilizações simuladas, histórico e regras |
+| GET | `/api/phenomena/report` | (público) Mesmo relatório de fenômenos/ciência do servidor |
+| GET | `/api/phenomena/civilizations/:id` | (público) Detalhe de uma civilização simulada (centros/pesquisas/descobertas/prestígio) |
+| GET | `/api/phenomena/overview` | Meu prestígio/opt-ins/estágio, centros/descobertas/pesquisas do save, projetos com shares/IP, ranking opt-in |
+| POST | `/api/phenomena/privacy` | Opt-in de ranking e compartilhamento |
+| POST | `/api/phenomena/projects` | Criar projeto de ciência colaborativa (tipo/título/moedas/meta em escrow), idempotente |
+| POST | `/api/phenomena/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui dividindo prestígio/ciência/excedente nas shares |
+| POST | `/api/phenomena/projects/:id/suspend` | Suspender (dono): pausa prazo e contribuições |
+| POST | `/api/phenomena/projects/:id/resume` | Retomar (dono), sem custo |
+| POST | `/api/phenomena/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow proporcional |
+| GET | `/api/admin/phenomena/summary` | (admin) Resumo de fenômenos/ciência e contagens |

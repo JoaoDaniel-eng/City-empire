@@ -73,6 +73,9 @@ export const BACKUP_TABLES = [
   // Fase 22 (megaconstruções; projetos antes das contribuições)
   'mega22_settings', 'mega22_profiles', 'mega22_projects',
   'mega22_contributions', 'mega22_history',
+  // Fase 23 (fenômenos/ciência; projetos antes das contribuições)
+  'phen23_settings', 'phen23_profiles', 'phen23_projects',
+  'phen23_contributions', 'phen23_history',
 ];
 
 function checksumOf(tables) {

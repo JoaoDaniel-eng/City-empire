@@ -342,6 +342,11 @@ export const MISSION_I18N = {
   a_mega22_habitat: ['🏝️ Giant habitat', 'Reach 20,000 inhabitants in giant habitats', '🏝️ Hábitat gigantesco', 'Alcanza 20.000 habitantes en hábitats gigantescos'],
   a_mega22_rede: ['🕸️ Cosmic network', 'Create 3 cosmic networks between structures/territories', '🕸️ Red cósmica', 'Crea 3 redes cósmicas entre estructuras/territorios'],
   a_mega22_legado: ['🏛️ Monumental legacy', 'Register 2 monuments in the megastructure legacy', '🏛️ Legado monumental', 'Registra 2 monumentos en el legado de megaconstrucciones'],
+  a_phen23_centro: ['🔭 Advanced science', 'Build 2 advanced scientific centers', '🔭 Ciencia avanzada', 'Construye 2 centros científicos avanzados'],
+  a_phen23_missoes: ['🌌 Phenomenon explorer', 'Complete 5 missions to cosmic phenomena', '🌌 Explorador de fenómenos', 'Completa 5 misiones a fenómenos cósmicos'],
+  a_phen23_pesquisa: ['🧪 Knowledge frontier', 'Complete 4 long Phase 23 research projects', '🧪 Frontera del conocimiento', 'Completa 4 investigaciones largas de la Fase 23'],
+  a_phen23_descoberta: ['✨ Rare discovery', 'Register 2 non-repeatable rare discoveries', '✨ Descubrimiento raro', 'Registra 2 descubrimientos raros no repetibles'],
+  a_phen23_colaborativa: ['🤝 Science without borders', 'Complete 1 collaborative science project', '🤝 Ciencia sin fronteras', 'Completa 1 proyecto de ciencia colaborativa'],
 };
 
 let currentLanguage = 'pt-BR';

@@ -121,6 +121,7 @@ function onlineTabsHtml() {
     ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'], ['expansao', '🗺️ Expansão'],
     ['posplanetaria', '🌌 Pós-planetária'],
     ['megaconstrucoes', '🏗️ Megaconstruções'],
+    ['fenomenos', '🔭 Fenômenos'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -180,6 +181,7 @@ async function onlineRender() {
     futuro: onlineRenderFuture18, universo: onlineRenderUniverse19,
     expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
     megaconstrucoes: onlineRenderMega22,
+    fenomenos: onlineRenderPhen23,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3667,6 +3669,136 @@ async function onlineRenderMega22() {
     document.querySelectorAll(`[data-mega22-${action}]`).forEach((btn) => {
       btn.onclick = () => act(onlineClient.api(
         `/api/megastructures/projects/${btn.dataset[`mega22${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
+}
+
+// Fase 23: ciência colaborativa de fenômenos no servidor (escrow,
+// divisão de custos/resultados/IP proporcional, suspender/retomar/
+// cancelar com regra declarada, ranking opt-in, NPCs simulados).
+async function onlineRenderPhen23() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/phenomena/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🔭 Este servidor ainda não tem os fenômenos cósmicos (Fase 23). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar da ciência colaborativa.'
+        : '🔭 Servidor indisponível agora. Fenômenos/ciência offline continuam no Painel Global 🌍 (aba 🔭 Fenômenos & ciência).';
+    onlineTabBody(`<div class="online-card"><h3>🔭 Fenômenos & ciência</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="phen23-retry">Tentar de novo</button>
+      <button class="act-btn" id="phen23-account">👤 Ir para a conta</button></div></div>`);
+    $('phen23-retry').onclick = () => onlineRender();
+    $('phen23-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const ph = d.phenomena || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🔭 Fenômenos cósmicos & ciência colaborativa (servidor)</h3>
+    <p>Projetos conjuntos entre jogadores reais com <b>escrow</b>,
+    divisão transparente de <b>custos, resultados (prestígio +
+    ciência + excedente) e propriedade intelectual fictícia</b>
+    proporcional às contribuições; civilizações concorrentes são
+    <b>simuladas</b> rotuladas, no mesmo catálogo/tetos que você.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio: <b>${d.me.prestige}</b>
+    · estágio do save: <b>${esc(d.me.declaredStageName)}</b>
+    · centros (save): <b>${d.me.declaredCenters || 0}</b>
+    · descobertas raras (save): <b>${d.me.declaredDiscoveries || 0}</b>
+    · pesquisas (save): <b>${d.me.declaredResearch || 0}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="phen23-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">⚠️ ${esc(d.cancelRule || ph.cancelRule || '')}</p>
+    <p class="online-note">📜 ${esc(d.ipRule || ph.ipRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Civilizações simuladas</h3>`
+    + (ph.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — tecnologia ${civ.technology} · centros ${civ.centers} · pesquisas ${civ.research}
+      · descobertas ${civ.discoveries} · fenômenos conhecidos ${civ.phenomenaKnown}
+      ${civ.project ? `· projeto conjunto: ${esc(civ.project.name)} etapa ${civ.project.stage}` : ''}
+      · prestígio ${civ.prestige}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🤝 Criar projeto de ciência colaborativa (escrow inicial 🪙 500.000)</h3>
+    <div class="online-row">${Object.entries(ph.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-phen23-create="${kind}">${esc(def.name)} · meta 🪙 ${fmt(def.goalCoins)} · +${fmt(def.science)} ciência</button>`).join('')}</div>
+    <p class="online-note">Concluir divide prestígio, ciência e excedente nas shares (IP fictícia proporcional); cancelar/expirar devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos colaborativos (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}
+        · resultados: prestígio ${project.prestigeReward} + ciência ${fmt(project.scienceReward)} divididos<br>
+        <span class="online-note">Shares/IP: ${(project.shares || []).map((sh) =>
+          `${esc(sh.name)} ${sh.sharePct}%`).join(' · ') || '—'}<br>${esc(project.note)}</span></p>
+        <div class="online-row">
+          ${project.status === 'open' ? `<button class="act-btn primary" data-phen23-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>` : ''}
+          ${project.mine && project.status === 'open' ? `<button class="act-btn" data-phen23-suspend="${project.id}">Suspender</button>` : ''}
+          ${project.mine && project.status === 'suspended' ? `<button class="act-btn primary" data-phen23-resume="${project.id}">Retomar</button>` : ''}
+          ${project.mine && (project.status === 'open' || project.status === 'suspended')
+            ? `<button class="act-btn" data-phen23-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Histórico científico simulado</h3>`
+    + ((ph.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking de prestígio científico (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · ${esc(row.stage)}${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('phen23-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/phenomena/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-phen23-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (ph.kinds || {})[btn.dataset.phen23Create] || {};
+      act(onlineClient.api('/api/phenomena/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.phen23Create, coins: 500000,
+          goalCoins: def.goalCoins || 1000000,
+          idempotencyKey: makeIdempotencyKey('phen23-project') },
+      }), 'Projeto de ciência colaborativa criado em escrow. 🔭');
+    };
+  });
+  document.querySelectorAll('[data-phen23-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/phenomena/projects/${btn.dataset.phen23Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('phen23-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-phen23-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/phenomena/projects/${btn.dataset[`phen23${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
         { method: 'POST', body: {} }),
       action === 'cancel'
         ? 'Projeto cancelado e escrow devolvido (90%).'

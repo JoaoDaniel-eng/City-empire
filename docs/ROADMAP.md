@@ -2,7 +2,7 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.17.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.18.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
@@ -24,7 +24,12 @@ avançados e projetos conjuntos no servidor — `docs/FASE21.md`) e,
 na Fase 22, megaconstruções cósmicas e escala astronômica (8
 estruturas em etapas com construção colaborativa, engenharia
 estelar, habitats gigantescos, redes cósmicas, economia por
-estrutura e legado monumental — `docs/FASE22.md`);
+estrutura e legado monumental — `docs/FASE22.md`) e, na Fase 23,
+fenômenos cósmicos e ciência avançada (10 fenômenos exploráveis,
+centros científicos especializados, pesquisa longa em etapas,
+descobertas raras, materiais de alta tecnologia com conservação,
+ciência colaborativa com divisão de resultados/IP e centro de
+conhecimento — `docs/FASE23.md`);
 ainda sem AAB, conta Play ou jogadores
 reais. Pacote sequencial 15–19 **concluído**; auditoria integrada em
 `docs/AUDITORIA-PACOTE-15-19.md`.

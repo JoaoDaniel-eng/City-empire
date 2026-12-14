@@ -1052,3 +1052,37 @@ rotulada; conflitos apenas abstratos; nada destrói progresso;
 ~zero jogadores reais declarado; saves preservados (campo e schema
 aditivos). Detalhes, evidências e limitações honestas em
 `docs/FASE22.md`.
+
+### Registro Fase 23 (1.18.0-beta, 14/12/2026)
+
+Fenômenos cósmicos e ciência avançada integrados sem duplicar
+sistemas: 10 fenômenos fictícios/inspirados como locais exploráveis
+(buraco negro, estrela de nêutrons, supernova, nebulosa, sistema
+binário, pulsar, ondas gravitacionais, alta energia, magnetar,
+quasar) com características, distância, requisitos e gating por
+estágio/ciência/energia/equipamento, oportunidades científicas/
+econômicas/de exploração e riscos abstratos limitados; 6 centros
+científicos avançados com especialização/capacidade/custo/
+manutenção/energia/equipes agregadas; pesquisa longa em 8 áreas
+(astronomia, física fictícia, materiais, energia, computação,
+biologia, engenharia, estudos planetários) em etapas com
+benefícios concretos, integrada ao pool de ciência existente;
+8 descobertas raras não repetitivas com condições reais da
+simulação e efeitos únicos limitados; 5 materiais fictícios de
+alta tecnologia (origem/raridade/aplicações/valor/disponibilidade/
+extração/processamento) integrados a estoque/mercado/indústria/
+megaconstruções com conservação; ciência colaborativa com
+civilizações simuladas rotuladas e jogadores reais (divisão de
+custos/resultados/propriedade intelectual fictícia/benefícios
+transparentes, servidor com escrow/idempotência/mutex, prestígio
+não comprável, expiração/cancelamento com reembolso declarado,
+cleanup devolvendo escrow); eventos científicos contextuais
+espaçados com escolhas/consequências proporcionais; centro de
+conhecimento consultável com busca/filtros; integração total com
+economia/energia/logística/população/diplomacia/colônias/mercado/
+missões/eventos/conquistas/save/offline no teto de 8h/multiplayer;
+UI vertical; agregados e desempenho medido. Ficção rotulada;
+conflitos apenas abstratos; nada destrói progresso; ~zero
+jogadores reais declarado; saves preservados (campo e schema
+aditivos). Detalhes, evidências e limitações honestas em
+`docs/FASE23.md`.

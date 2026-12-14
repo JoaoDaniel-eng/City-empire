@@ -142,7 +142,7 @@ test('compra: endpoint rejeita inválido, não credita e não duplica', async ()
     assert.equal(dup.data.credited, false);
     // versão honesta
     const version = await api('/api/version');
-    assert.equal(version.data.version, '1.16.0-beta');
+    assert.equal(version.data.version, '1.18.0-beta');
     assert.equal(version.data.features.purchases, false);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));

@@ -589,6 +589,9 @@ export function civilizationClassification(state, now) {
       + Object.values(co.energySources).reduce((a, v) => a + v, 0) * 2, 0, 100)),
     ciencia: roundC(clampC((state.world.science.done || []).length * 2.2
       + (sp.tech.done || []).length * 3 + co.discoveries.done.length * 5
+      // Fase 23: pesquisa avançada/descobertas raras somam à ciência.
+      + ((state.phenomena23 && state.phenomena23.researchDone) || []).length * 1
+      + ((state.phenomena23 && state.phenomena23.discoveriesDone) || []).length * 2
       + logScale(state.world.science.totalEarned || 0, 20000) * 0.25, 0, 100)),
     industria: roundC(clampC(logScale(buildings, 220) * 0.7
       + logScale((state.stock && state.stock.goods) || 0, 20000) * 0.3, 0, 100)),
@@ -828,7 +831,20 @@ export function energyBalance(state, co) {
     + ((state.megastructures22 && state.megastructures22.projects) || [])
       .filter((p) => p.status === 'active').length * 60
     + ((state.megastructures22 && state.megastructures22.links) || [])
-      .length * 5;
+      .length * 5
+    // Fase 23: centros científicos/missões consomem da mesma rede
+    // (eficiência de centros pode reduzir; teto pelo catálogo F23).
+    + ((state.phenomena23 && state.phenomena23.centers) || [])
+      .reduce((sum, c) => sum + ({ observatorio_avancado: 60,
+        laboratorio_alta_energia: 180, centro_pesquisa_cosmica: 110,
+        plataforma_analise_orbital: 140,
+        instalacao_espacial_cientifica: 200,
+        rede_pesquisa_distribuida: 220 }[c.kind] || 0)
+        * Math.max(1, Math.min(3, c.level || 1)), 0)
+    + ((state.phenomena23 && state.phenomena23.missions) || [])
+      .filter((m) => m.status === 'active').length * 35
+    + ((state.phenomena23 && state.phenomena23.research) || [])
+      .filter((r) => r.status === 'active').length * 20;
   consumption *= (1 - efficiency);
   const lossRate = clampC(0.12 * (1 - lossCut), 0.02, 0.12);
   const losses = production * lossRate;

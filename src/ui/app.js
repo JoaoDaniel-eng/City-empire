@@ -99,6 +99,15 @@ import {
   mega22Panel, planMega22, contributeMega22, fundMega22Stage,
   setMega22ProjectStatus, setMega22Admin, createMega22Link,
 } from '../core/megastructures.js';
+import {
+  phen23Panel, phen23Knowledge, buildPhen23Center,
+  upgradePhen23Center, setPhen23CenterSpec, startPhen23Mission,
+  setPhen23MissionStatus, startPhen23Research,
+  fundPhen23ResearchStage, setPhen23ResearchStatus,
+  claimPhen23Discovery, sellPhen23Material, processPhen23Material,
+  planPhen23Joint, contributePhen23Joint, fundPhen23JointStage,
+  setPhen23JointStatus, respondPhen23Event,
+} from '../core/phenomena.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1854,6 +1863,7 @@ const WORLD_TABS = [
   ['universo19', '🌌 Universo'], ['expansao20', '🗺️ Expansão cósmica'],
   ['posplanetaria21', '🌌 Pós-planetária'],
   ['megaconstrucoes22', '🏗️ Megaconstruções'],
+  ['fenomenos23', '🔭 Fenômenos & ciência'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -3748,6 +3758,336 @@ function renderMega22(body, now) {
   });
 }
 
+// ---------- Fase 23: fenômenos cósmicos e ciência avançada (offline) ----------
+let phen23KnowledgeQuery = '';
+let phen23KnowledgeCategory = 'todas';
+function phen23MapSvg(p) {
+  const stars = Array.from({ length: 90 }, (_, i) => {
+    const x = ((i * 41) % 100); const y = ((i * 59) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#fff3bf" opacity="0.8"/>`;
+  }).join('');
+  const bodies = p.phenomena.map((def) => {
+    const known = def.record.knowledge >= 30;
+    const color = def.gate.ok ? '#69db7c' : known ? '#ffd43b' : '#868e96';
+    return `<g><circle cx="${def.x}" cy="${def.y}" r="4.6" fill="#1b2a4a" stroke="${color}" stroke-width="0.9"/>`
+      + `<text x="${def.x}" y="${def.y + 1.7}" font-size="4.2" text-anchor="middle">${def.name.split(' ')[0]}</text>`
+      + `<text x="${def.x}" y="${def.y + 8.8}" font-size="2.3" text-anchor="middle" fill="#e7f5ff">${escHtml(def.name.slice(2, 30))}</text>`
+      + `<text x="${def.x}" y="${def.y + 11.8}" font-size="2.1" text-anchor="middle" fill="#d0bfff">conhec. ${Math.floor(def.record.knowledge)}/100 · dist. ${def.distance}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 104" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#2b1a5e,#070b1f 72%);border-radius:14px" role="img" aria-label="Mapa de fenômenos cósmicos fictícios">`
+    + `${stars}${bodies}</svg>`
+    + `<p class="online-note">Mapa de fenômenos fictícios/inspirados: verde = liberado p/ missão, `
+    + `amarelo = conhecido (≥30), cinza = gating pendente (requisitos nos cartões abaixo).</p>`;
+}
+function renderPhen23(body, now) {
+  const p = phen23Panel(state, now);
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  const mats = (obj) => Object.entries(obj || {})
+    .map(([k, v]) => `${k} ${fmt(v)}`).join(' · ') || '—';
+  let html = `<p class="stat-rows">🔭 <b>Fenômenos cósmicos & ciência avançada</b>
+    · dia ${fmt(p.day)} · centros <b>${rep.centers}</b>
+    · missões ativas <b>${rep.missions}</b>
+    · pesquisas <b>${rep.researchDone}</b> concluídas
+    · descobertas raras <b>${rep.discoveries}</b>
+    · prestígio <b>${fmt(p.prestige)}</b> (não comprável)
+    <br>Pontos de ciência (pool existente): <b>${fmt(p.sciencePoints)}</b>
+    · conhecimento total de fenômenos <b>${fmt(rep.knowledgeTotal)}/1000</b></p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    <p class="online-note">⚠️ ${escHtml(p.cancelRule)}</p>
+    <p class="online-note">📜 ${escHtml(p.ipRule)}</p>
+    ${p.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${phen23MapSvg(p)}`;
+  if (p.pendingEvent) {
+    const ev = p.pendingEvent;
+    html += `<div class="section-title">✨ Evento científico</div>`
+      + worldCard(escHtml(ev.def.name),
+        `${escHtml(ev.def.desc)}<br><span class="online-note">Janela até o dia ${fmt(ev.expiresDay)}; expirar não pune.</span>`,
+        ev.def.options.map((o) => `<button class="act-btn primary" data-phen23-event="${o.id}">${escHtml(o.label)}${o.coins ? ` (🪙 ${fmt(o.coins)})` : ''}${o.science ? ` · +${o.science} ciência` : ''}${o.prestige ? ` · +${o.prestige} prestígio` : ''}</button>`).join(''));
+  }
+  html += `<div class="section-title">📊 Relatório / capacidade</div>
+    <p class="stat-rows">Capacidade dos centros: <b>${rep.capacity.used}/${rep.capacity.slots}</b> slots
+    · equipes agregadas ${fmt(rep.capacity.teams)} (pool populacional ${fmt(rep.capacity.researcherPool)},
+    fator ${Math.round(rep.capacity.teamFactor * 100)}%)<br>
+    Receitas 🪙 ${fmt(rep.finance.revenue)} · custos 🪙 ${fmt(rep.finance.costs)}
+    · manutenção 🪙 ${fmt(rep.finance.maintenance)} · pagamentos 🪙 ${fmt(rep.finance.payouts)}
+    · licenciamento 🪙 ${fmt(rep.finance.licensing)} · líquido 🪙 <b>${fmt(rep.netReturn)}</b><br>
+    <span class="online-note">${escHtml(rep.note)} ${escHtml(rep.capacity.note)}</span></p>`;
+  html += `<div class="section-title">🌌 Fenômenos exploráveis (ficção)</div>`;
+  for (const def of p.phenomena) {
+    const q = def.quotes.observacao;
+    html += worldCard(`${escHtml(def.name)} <span class="online-note">(${escHtml(def.type)} · ${escHtml(p.areas[def.area].name)})</span>`,
+      `${escHtml(def.characteristics)}<br>Oportunidade: ${escHtml(def.opportunity)}<br>
+       Distância ${def.distance} · conhecimento <b>${Math.floor(def.record.knowledge)}/100</b>
+       · missões ${def.record.missionsDone} · reserva ${fmt(def.record.reserve)}/${fmt(def.reserve)}
+       (${escHtml(def.materialDef.name)})<br>
+       Missão de observação: 🪙 ${fmt(q.coins)} · ${q.totalDays} dias · materiais ${escHtml(mats(q.materials))}
+       · risco abstrato ${q.risk}/100 (teto atraso 15%/custo 5%)<br>
+       Risco: ${escHtml(def.riskNote)}<br>
+       Requisitos: estágio ${def.stageMin} · classificação ${def.classMin} · ciência ${def.scienceMin}
+       · energia ${fmt(def.energyMin)}/dia · equipamento ${escHtml(p.areas[def.area].name)}
+       ${def.gate.ok ? '· ✅ liberado' : `<br>⛔ ${escHtml(def.gate.error)}`}`,
+      Object.entries(p.missionKinds).map(([kind, kd]) =>
+        `<button class="act-btn ${kind === 'observacao' ? 'primary' : ''}" data-phen23-mission="${def.id}|${kind}" ${def.gate.ok ? '' : 'disabled'}>${escHtml(kd.name)} 🪙 ${fmt(def.quotes[kind].coins)}</button>`).join('')
+      + `<button class="act-btn" data-phen23-mission-coop="${def.id}" ${def.gate.ok ? '' : 'disabled'}>🤝 Observação colaborativa (colônias + simulada)</button>`);
+  }
+  html += `<div class="section-title">🚀 Missões ativas</div>`
+    + (p.missions.map((m) => worldCard(escHtml(m.def.name),
+      `${escHtml(m.kindDef.name)} · ${escHtml(m.status)} · progresso ${m.progressPct}%
+       (${Math.floor(m.progressDays)}/${m.totalDays} dias) · risco ${m.risk}/100<br>
+       Participantes/shares: ${m.shares.map((s) => `${escHtml(s.name)} ${s.sharePct}%`).join(' · ')}`,
+      `${m.status === 'active' ? `<button class="act-btn" data-phen23-mission-suspend="${enc(m.id)}">Suspender</button>` : `<button class="act-btn primary" data-phen23-mission-resume="${enc(m.id)}">Retomar</button>`}
+       <button class="act-btn" data-phen23-mission-cancel="${enc(m.id)}">Cancelar</button>`)).join('')
+      || '<p class="online-note">Nenhuma missão ativa. Libere um fenômeno construindo o centro especializado da área.</p>');
+  html += `<div class="section-title">🧪 Centros científicos avançados</div>`;
+  for (const def of p.centersCatalog) {
+    html += worldCard(`${escHtml(def.name)} <span class="online-note">(${def.gate.count}/${def.cap} · ${escHtml(def.kind)})</span>`,
+      `${escHtml(def.benefit)}<br>Áreas: ${def.areas.map((a) => escHtml(p.areas[a].name)).join(' · ')}<br>
+       Custo 🪙 <b>${fmt(def.coins)}</b> · materiais ${escHtml(mats(def.materials))}
+       · capacidade ${def.capacity} slots · equipes ${fmt(def.teams)}
+       · manutenção 🪙 ${fmt(def.upkeepDay)}/dia · energia ${def.energyUse}/dia (rede F14)
+       · ciência +${def.scienceDay}/dia · serviços 🪙 ${fmt(def.revenueDay)}/dia<br>
+       Requisitos: estágio ${def.stageMin} · classificação ${def.classMin} · ciência ${def.scienceMin}
+       ${def.gate.ok ? '· ✅ liberado' : `<br>⛔ ${escHtml(def.gate.error)}`}`,
+      def.areas.slice(0, 4).map((area) =>
+        `<button class="act-btn primary" data-phen23-build="${def.id}|${area}" ${def.gate.ok ? '' : 'disabled'}>Construir (${escHtml(p.areas[area].name)})</button>`).join(''));
+  }
+  html += `<div class="section-title">🏛️ Centros construídos</div>`
+    + (p.centers.map((c) => worldCard(`${escHtml(c.name)} <span class="online-note">nível ${c.level}</span>`,
+      `Especialização <b>${escHtml(p.areas[c.spec].name)}</b> · local ${escHtml(c.location)}
+       · eficiência ${Math.round(c.efficiency * 100)}% · líquido ontem 🪙 ${fmt(c.lastNetDay)}
+       · acumulado 🪙 ${fmt(c.cumulativeRevenue - c.cumulativeCosts)}`,
+      `<button class="act-btn" data-phen23-upgrade="${enc(c.id)}" ${c.level >= 3 ? 'disabled' : ''}>Melhorar p/ nível ${Math.min(3, c.level + 1)}</button>`
+      + c.def.areas.slice(0, 4).map((area) =>
+        `<button class="act-btn" data-phen23-spec="${enc(c.id)}|${area}">Especializar: ${escHtml(p.areas[area].name)}</button>`).join(''))).join('')
+      || '<p class="online-note">Nenhum centro construído ainda.</p>');
+  html += `<div class="section-title">🔬 Pesquisa longa em etapas (8 áreas)</div>`;
+  for (const def of p.researchCatalog) {
+    html += worldCard(`${escHtml(def.name)} <span class="online-note">(${escHtml(p.areas[def.area].name)} · patamar ${def.tier})</span>`,
+      `Benefício concreto: ${escHtml(def.benefit)}<br>
+       ${def.points} pontos do pool de ciência existente · ${def.stages} etapas × ${def.stageDays} dias
+       · etapa 🪙 ${fmt(def.stageQuote.coins)} + ${escHtml(mats(def.stageQuote.materials))}
+       ${def.requires ? `· requer pesquisa anterior` : ''}
+       ${def.done ? '· ✅ concluída (benefício ativo)' : def.gate.ok ? '· ✅ liberada' : `<br>⛔ ${escHtml(def.gate.error)}`}`,
+      def.done ? '' : `<button class="act-btn primary" data-phen23-research="${def.id}" ${def.gate.ok ? '' : 'disabled'}>Iniciar pesquisa</button>`);
+  }
+  html += `<div class="section-title">🧬 Pesquisas em andamento</div>`
+    + (p.research.map((r) => worldCard(escHtml(r.def.name),
+      `${escHtml(r.status)} · etapa ${r.stage}/${r.def.stages} · progresso ${r.progressPct}%
+       · próxima etapa 🪙 ${fmt(r.stageQuote.coins)} + ${escHtml(mats(r.stageQuote.materials))}<br>
+       <span class="online-note">${escHtml(p.cancelRule)}</span>`,
+      `${r.status === 'awaiting' ? `<button class="act-btn primary" data-phen23-fund-research="${r.id}">Financiar etapa ${r.stage}</button>` : ''}
+       ${r.status === 'active' ? `<button class="act-btn" data-phen23-suspend-research="${r.id}">Suspender</button>` : ''}
+       ${r.status === 'suspended' ? `<button class="act-btn primary" data-phen23-resume-research="${r.id}">Retomar</button>` : ''}
+       <button class="act-btn" data-phen23-cancel-research="${r.id}">Cancelar</button>`)).join('')
+      || '<p class="online-note">Nenhuma pesquisa em andamento.</p>');
+  html += `<div class="section-title">✨ Descobertas raras (não repetitivas)</div>`;
+  for (const def of p.discoveries) {
+    const check = def.check;
+    html += worldCard(`${escHtml(def.name)}${check.done ? ' ✅' : ''}`,
+      `Efeito único limitado: ${escHtml(def.effect)}<br>
+       Investimento 🪙 ${fmt(check.investment)} · prestígio +${def.prestige} (não comprável)<br>
+       Condições reais: ${check.conditions.map((c) => `${c.ok ? '✅' : '⬜'} ${escHtml(c.label)}`).join('<br>')}`,
+      check.done ? '' : `<button class="act-btn primary" data-phen23-discovery="${def.id}" ${check.ok ? '' : 'disabled'}>Registrar descoberta</button>`);
+  }
+  html += `<div class="section-title">💎 Materiais de alta tecnologia (fictícios)</div>`;
+  for (const def of p.materials) {
+    html += worldCard(`${escHtml(def.name)} <span class="online-note">estoque ${fmt(def.stock)}</span>`,
+      `Raridade ${escHtml(def.rarity)} · valor 🪙 ${fmt(def.price)} · origem: ${escHtml(def.origin)}<br>
+       Aplicações: ${escHtml(def.applications)} Disponibilidade: ${escHtml(def.availability)}<br>
+       Extração: ${escHtml(def.extraction)}<br>
+       Processamento: ${def.processing.batch} un. + ${escHtml(mats(def.processing.inputs))}
+       → ${escHtml(mats(def.processing.outputs))} (recursos cósmicos p/ indústria/megaconstruções; conservação)
+       · vendas hoje ${def.soldToday}/${def.sellCapDay} (teto diário)`,
+      `<button class="act-btn" data-phen23-sell="${def.id}">Vender 5 (mercado, spread 10%)</button>
+       <button class="act-btn primary" data-phen23-process="${def.id}">Processar 1 lote</button>`);
+  }
+  html += `<div class="section-title">🤝 Ciência colaborativa (simuladas rotuladas)</div>
+    <p class="online-note">${escHtml(p.ipRule)} Jogadores reais: Online → 🔭 Fenômenos (servidor, escrow).</p>`;
+  for (const def of p.jointCatalog) {
+    html += worldCard(escHtml(def.name),
+      `${escHtml(def.desc)}<br>Meta 🪙 ${fmt(def.goalCoins)} · ${def.stages} etapas × ${def.stageDays} dias
+       · ciência ${fmt(def.science)} e prestígio ${def.prestige} divididos nas shares
+       · licenciamento 🪙 ${fmt(def.licenseDay)}/dia dividido · área ${escHtml(p.areas[def.area].name)}`,
+      `<button class="act-btn primary" data-phen23-joint-plan="${def.id}">Planejar com colônias + simulada</button>`);
+  }
+  html += p.joint.map((j) => worldCard(escHtml(j.name),
+    `${escHtml(j.status)} · etapa ${j.stage}/${j.def.stages} · progresso ${j.progressPct}%
+     · escrow 🪙 ${fmt(j.escrow)} · gasto 🪙 ${fmt(j.spentCoins)}<br>
+     Custos/resultados/IP: ${j.shares.map((s) => `${escHtml(s.name)} ${s.sharePct}%`).join(' · ')}<br>
+     <span class="online-note">${escHtml(p.cancelRule)}</span>`,
+    `${j.status === 'planning' || j.status === 'awaiting' ? `<button class="act-btn primary" data-phen23-joint-fund="${enc(j.id)}">Financiar etapa ${j.stage}</button>` : ''}
+     <button class="act-btn" data-phen23-joint-contribute="${enc(j.id)}">Contribuir escrow 🪙 500.000</button>
+     ${j.status === 'active' ? `<button class="act-btn" data-phen23-joint-suspend="${enc(j.id)}">Suspender</button>` : ''}
+     ${j.status === 'suspended' ? `<button class="act-btn primary" data-phen23-joint-resume="${enc(j.id)}">Retomar</button>` : ''}
+     <button class="act-btn" data-phen23-joint-cancel="${enc(j.id)}">Cancelar (90%)</button>`)).join('');
+  if (p.jointDone.length) {
+    html += `<div class="section-title">📜 Projetos conjuntos concluídos / IP</div>`
+      + p.jointDone.map((j) => `<p class="stat-rows">🤝 <b>${escHtml(j.name)}</b> · dia ${fmt(j.day)}
+        · prestígio +${j.prestige} · IP/licenciamento: ${j.shares.map((s) => `${escHtml(s.name)} ${s.sharePct}%`).join(' · ')}</p>`).join('');
+  }
+  const knowledge = phen23Knowledge(state,
+    { query: phen23KnowledgeQuery, category: phen23KnowledgeCategory }, now);
+  html += `<div class="section-title">📚 Centro de conhecimento</div>
+    <p class="online-note">${escHtml(knowledge.note)} ${knowledge.entries.length}/${knowledge.total} registros.</p>
+    <div class="online-row">
+      <input class="online-input" id="phen23-knowledge-q" placeholder="Buscar (ex.: pulsar, material, instituição)" value="${escHtml(phen23KnowledgeQuery)}">
+      <button class="act-btn primary" id="phen23-knowledge-search">Buscar</button>
+    </div>
+    <div class="online-row">${knowledge.categories.map((cat) =>
+      `<button class="act-btn ${phen23KnowledgeCategory === cat ? 'primary' : ''}" data-phen23-knowledge-cat="${cat}">${cat}</button>`).join('')}</div>`
+    + knowledge.entries.slice(0, 30).map((e) =>
+      `<p class="stat-rows"><span class="online-note">[${escHtml(e.category)}]</span> <b>${escHtml(e.title)}</b><br>
+       <span class="online-note">${escHtml(e.body)}</span></p>`).join('');
+  html += `<div class="section-title">🏳️ Civilizações simuladas</div>
+    <p class="online-note">Simuladas e rotuladas, mesmo catálogo/tetos/gating, sem vantagem. ~Zero jogadores reais; cooperação real fica em Online → 🔭 Fenômenos.</p>`
+    + p.npc.map((civ) => `<p class="stat-rows"><b>${escHtml(civ.name)}</b> (simulada)
+      · tecnologia ${civ.technology} · centros ${civ.centers} · pesquisas ${civ.research}
+      · descobertas ${civ.discoveries} · fenômenos conhecidos ${civ.phenomenaKnown}
+      · prestígio ${civ.prestige}</p>`).join('');
+  if (p.series.length) {
+    html += `<div class="section-title">📈 Série mensal</div>`
+      + p.series.slice(0, 8).map((s) => `<p class="stat-rows">Dia ${fmt(s.day)}:
+        centros ${s.centers} · conhecimento ${fmt(s.knowledge)}
+        · descobertas ${s.discoveries} · líquido/dia 🪙 ${fmt(s.netDay)}</p>`).join('');
+  }
+  html += `<div class="section-title">📜 Histórico</div>`
+    + (p.history.slice(0, 20).map((h) => `<p class="stat-rows">Dia ${fmt(h.day)} —
+      <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>');
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  const coopPartners = () => {
+    const partners = p.participants
+      .filter((x) => x.kind === 'colonia' || x.kind === 'cidade')
+      .slice(0, 3).map((x) => x.id);
+    const simulated = p.participants.find((x) => x.kind === 'simulada');
+    if (simulated) partners.push(simulated.id);
+    return partners;
+  };
+  body.querySelectorAll('[data-phen23-event]').forEach((btn) => {
+    btn.onclick = () => worldAct(respondPhen23Event(state,
+      btn.dataset.phen23Event, Date.now()), 'Evento científico decidido. ✨');
+  });
+  body.querySelectorAll('[data-phen23-mission]').forEach((btn) => {
+    btn.onclick = () => {
+      const [id, kind] = btn.dataset.phen23Mission.split('|');
+      worldAct(startPhen23Mission(state, id, kind, {}, Date.now()),
+        'Missão científica iniciada. 🚀');
+    };
+  });
+  body.querySelectorAll('[data-phen23-mission-coop]').forEach((btn) => {
+    btn.onclick = () => worldAct(startPhen23Mission(state,
+      btn.dataset.phen23MissionCoop, 'observacao',
+      { participants: coopPartners() }, Date.now()),
+    'Missão colaborativa iniciada (shares transparentes). 🤝');
+  });
+  for (const [attr, action, msg] of [
+    ['phen23MissionSuspend', 'suspend', 'Missão suspensa. ⏸️'],
+    ['phen23MissionResume', 'resume', 'Missão retomada. ▶️'],
+    ['phen23MissionCancel', 'cancel', 'Missão cancelada.']]) {
+    body.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`)
+      .forEach((btn) => {
+        btn.onclick = () => worldAct(setPhen23MissionStatus(state,
+          dec(btn.dataset[attr]), action, Date.now()), msg);
+      });
+  }
+  body.querySelectorAll('[data-phen23-build]').forEach((btn) => {
+    btn.onclick = () => {
+      const [kind, spec] = btn.dataset.phen23Build.split('|');
+      worldAct(buildPhen23Center(state, kind, { spec }, Date.now()),
+        'Centro científico construído. 🧪');
+    };
+  });
+  body.querySelectorAll('[data-phen23-upgrade]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradePhen23Center(state,
+      dec(btn.dataset.phen23Upgrade), Date.now()),
+    'Centro melhorado. ⬆️');
+  });
+  body.querySelectorAll('[data-phen23-spec]').forEach((btn) => {
+    btn.onclick = () => {
+      const [id, spec] = btn.dataset.phen23Spec.split('|');
+      worldAct(setPhen23CenterSpec(state, dec(id), spec, Date.now()),
+        'Especialização ajustada.');
+    };
+  });
+  body.querySelectorAll('[data-phen23-research]').forEach((btn) => {
+    btn.onclick = () => worldAct(startPhen23Research(state,
+      btn.dataset.phen23Research, Date.now()),
+    'Pesquisa iniciada: financie a primeira etapa. 🔬');
+  });
+  body.querySelectorAll('[data-phen23-fund-research]').forEach((btn) => {
+    btn.onclick = () => worldAct(fundPhen23ResearchStage(state,
+      btn.dataset.phen23FundResearch, Date.now()),
+    'Etapa de pesquisa financiada. 🧪');
+  });
+  for (const [attr, action, msg] of [
+    ['phen23SuspendResearch', 'suspend', 'Pesquisa suspensa. ⏸️'],
+    ['phen23ResumeResearch', 'resume', 'Pesquisa retomada. ▶️'],
+    ['phen23CancelResearch', 'cancel', 'Pesquisa cancelada (regra exibida).']]) {
+    body.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`)
+      .forEach((btn) => {
+        btn.onclick = () => worldAct(setPhen23ResearchStatus(state,
+          btn.dataset[attr], action, Date.now()), msg);
+      });
+  }
+  body.querySelectorAll('[data-phen23-discovery]').forEach((btn) => {
+    btn.onclick = () => worldAct(claimPhen23Discovery(state,
+      btn.dataset.phen23Discovery,
+      { participants: coopPartners() }, Date.now()),
+    'Descoberta rara registrada! ✨');
+  });
+  body.querySelectorAll('[data-phen23-sell]').forEach((btn) => {
+    btn.onclick = () => worldAct(sellPhen23Material(state,
+      btn.dataset.phen23Sell, 5, Date.now()), 'Material vendido. 💰');
+  });
+  body.querySelectorAll('[data-phen23-process]').forEach((btn) => {
+    btn.onclick = () => worldAct(processPhen23Material(state,
+      btn.dataset.phen23Process, 1, Date.now()),
+    'Material processado (conservação). 🏭');
+  });
+  body.querySelectorAll('[data-phen23-joint-plan]').forEach((btn) => {
+    btn.onclick = () => worldAct(planPhen23Joint(state,
+      btn.dataset.phen23JointPlan,
+      { participants: coopPartners() }, Date.now()),
+    'Projeto conjunto planejado (IP proporcional). 🤝');
+  });
+  body.querySelectorAll('[data-phen23-joint-fund]').forEach((btn) => {
+    btn.onclick = () => worldAct(fundPhen23JointStage(state,
+      dec(btn.dataset.phen23JointFund), Date.now()),
+    'Etapa conjunta financiada. 🤝');
+  });
+  body.querySelectorAll('[data-phen23-joint-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(contributePhen23Joint(state,
+      dec(btn.dataset.phen23JointContribute), 500000, Date.now()),
+    'Contribuição em escrow registrada. 💰');
+  });
+  for (const [attr, action, msg] of [
+    ['phen23JointSuspend', 'suspend', 'Projeto conjunto suspenso. ⏸️'],
+    ['phen23JointResume', 'resume', 'Projeto conjunto retomado. ▶️'],
+    ['phen23JointCancel', 'cancel', 'Projeto cancelado (reembolso 90%).']]) {
+    body.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`)
+      .forEach((btn) => {
+        btn.onclick = () => worldAct(setPhen23JointStatus(state,
+          dec(btn.dataset[attr]), action, Date.now()), msg);
+      });
+  }
+  const searchBtn = body.querySelector('#phen23-knowledge-search');
+  if (searchBtn) {
+    searchBtn.onclick = () => {
+      phen23KnowledgeQuery = body.querySelector('#phen23-knowledge-q').value;
+      renderWorld();
+    };
+  }
+  body.querySelectorAll('[data-phen23-knowledge-cat]').forEach((btn) => {
+    btn.onclick = () => {
+      phen23KnowledgeCategory = btn.dataset.phen23KnowledgeCat;
+      renderWorld();
+    };
+  });
+}
+
+
 function renderPost21(body, now) {
   const p = postPanel(state, now);
   const st = p.stage;
@@ -4003,6 +4343,7 @@ function renderWorld() {
   if (worldTab === 'expansao20') { renderExpansion20(body, now); return; }
   if (worldTab === 'posplanetaria21') { renderPost21(body, now); return; }
   if (worldTab === 'megaconstrucoes22') { renderMega22(body, now); return; }
+  if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

@@ -65,6 +65,10 @@ import {
 import {
   ensureMega22, mega22EmpireTick, mega22Offline, mega22Metric,
 } from './megastructures.js';
+// Fase 23: fenômenos cósmicos/ciência avançada (mesmo padrão).
+import {
+  ensurePhen23, phen23EmpireTick, phen23Offline, phen23Metric,
+} from './phenomena.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -791,6 +795,7 @@ export function accrue(state, now, rng) {
     expansionEmpireTick(state, dtMin, now); // Fase 20: expansão cósmica (dia = 24h sim.)
     postEmpireTick(state, dtMin, now); // Fase 21: pós-planetária (dia = 24h sim.)
     mega22EmpireTick(state, dtMin, now); // Fase 22: megaconstruções (dia = 24h sim.)
+    phen23EmpireTick(state, dtMin, now); // Fase 23: fenômenos/ciência (dia = 24h sim.)
   }
   return dtMin;
 }
@@ -958,6 +963,8 @@ export function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...postOffline(state, result, now)];
   // Fase 22: megaconstruções/redes/habitats dentro do teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...mega22Offline(state, result, now)];
+  // Fase 23: centros/missões/pesquisa dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...phen23Offline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -979,6 +986,7 @@ export function getMetric(state, metric, now) {
   if (metric.startsWith('exp20')) return expansionMetric(state, metric, now); // Fase 20
   if (metric.startsWith('post21')) return postMetric(state, metric, now); // Fase 21
   if (metric.startsWith('mega22')) return mega22Metric(state, metric, now); // Fase 22
+  if (metric.startsWith('phen23')) return phen23Metric(state, metric, now); // Fase 23
   return s[metric] || 0;
 }
 export function missionProgress(state, mission, now) {
@@ -1821,6 +1829,7 @@ export function migrateState(parsed, now) {
   if (parsed.expansion && typeof parsed.expansion === 'object') delete parsed.expansion._v20; // Fase 20: renormalizar
   if (parsed.postplanetary && typeof parsed.postplanetary === 'object') delete parsed.postplanetary._v21; // Fase 21: renormalizar
   if (parsed.megastructures22 && typeof parsed.megastructures22 === 'object') delete parsed.megastructures22._v22; // Fase 22: renormalizar
+  if (parsed.phenomena23 && typeof parsed.phenomena23 === 'object') delete parsed.phenomena23._v23; // Fase 23: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);

@@ -252,6 +252,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_mega22_habitat', title: '🏝️ Habitat gigantesco', desc: 'Alcance 20.000 habitantes em habitats gigantescos', metric: 'mega22HabitatPop', target: 20000, rewardCoins: 280000, rewardGems: 130 },
   { id: 'a_mega22_rede', title: '🕸️ Rede cósmica', desc: 'Crie 3 redes cósmicas entre estruturas/territórios', metric: 'mega22Links', target: 3, rewardCoins: 200000, rewardGems: 100 },
   { id: 'a_mega22_legado', title: '🏛️ Legado monumental', desc: 'Registre 2 monumentos no legado das megaconstruções', metric: 'mega22Legacy', target: 2, rewardCoins: 350000, rewardGems: 160 },
+  { id: 'a_phen23_centro', title: '🔭 Ciência avançada', desc: 'Construa 2 centros científicos avançados', metric: 'phen23Centers', target: 2, rewardCoins: 200000, rewardGems: 100 },
+  { id: 'a_phen23_missoes', title: '🌌 Explorador de fenômenos', desc: 'Conclua 5 missões a fenômenos cósmicos', metric: 'phen23Missions', target: 5, rewardCoins: 300000, rewardGems: 130 },
+  { id: 'a_phen23_pesquisa', title: '🧪 Fronteira do conhecimento', desc: 'Conclua 4 pesquisas longas da Fase 23', metric: 'phen23Research', target: 4, rewardCoins: 320000, rewardGems: 140 },
+  { id: 'a_phen23_descoberta', title: '✨ Descoberta rara', desc: 'Registre 2 descobertas raras não repetitivas', metric: 'phen23Discoveries', target: 2, rewardCoins: 400000, rewardGems: 170 },
+  { id: 'a_phen23_colaborativa', title: '🤝 Ciência sem fronteiras', desc: 'Conclua 1 projeto de ciência colaborativa', metric: 'phen23Joint', target: 1, rewardCoins: 350000, rewardGems: 150 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

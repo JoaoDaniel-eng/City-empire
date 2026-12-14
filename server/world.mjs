@@ -64,6 +64,8 @@ import { ensurePostPlanetaryState, tickPostPlanetary, postPlanetaryView }
   from './postplanetary.mjs';
 import { tickMegastructures, megastructuresView }
   from './megastructures.mjs';
+import { ensurePhenomenaState, tickPhenomena, phenomenaView }
+  from './phenomena.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -830,6 +832,9 @@ function tickDay(state, history) {
   // Fase 22: megaconstruções simuladas no mesmo catálogo/tetos —
   // agregado e determinístico, sem tocar progresso de jogadores.
   tickMegastructures(state, history);
+  // Fase 23: fenômenos/ciência das civilizações simuladas no mesmo
+  // catálogo/tetos — agregado e determinístico.
+  tickPhenomena(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1108,6 +1113,30 @@ export function validateWorldState(state) {
       bad('megastructures22.history acima do teto');
     }
   }
+  // Fase 23 (quando presente): contadores/prestígio dentro dos tetos.
+  if (state.phenomena23 && state.phenomena23.civs) {
+    for (const [civId, rec] of Object.entries(state.phenomena23.civs)) {
+      if (!(rec.centers >= 0 && rec.centers <= 24)) {
+        bad(`phenomena23.${civId}.centers fora do teto`);
+      }
+      if (!(rec.research >= 0 && rec.research <= 16)) {
+        bad(`phenomena23.${civId}.research fora do teto`);
+      }
+      if (!(rec.discoveries >= 0 && rec.discoveries <= 8)) {
+        bad(`phenomena23.${civId}.discoveries fora do teto`);
+      }
+      if (!(rec.phenomenaKnown >= 0 && rec.phenomenaKnown <= 10)) {
+        bad(`phenomena23.${civId}.phenomenaKnown fora do teto`);
+      }
+      if (!(rec.prestige >= 0)) {
+        bad(`phenomena23.${civId}.prestige negativo`);
+      }
+    }
+    if (Array.isArray(state.phenomena23.history)
+        && state.phenomena23.history.length > 200) {
+      bad('phenomena23.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1167,6 +1196,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     postplanetary: postPlanetaryView(state),
     // Fase 22: megaconstruções das civilizações simuladas.
     megastructures: megastructuresView(state),
+    // Fase 23: fenômenos/ciência das civilizações simuladas.
+    phenomena: phenomenaView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1205,6 +1236,7 @@ export function createWorldService(db, options = {}) {
     ensureUniverseState(state); // migração aditiva Fase 19
     ensureExpansionState(state); // migração aditiva Fase 20
     ensurePostPlanetaryState(state); // migração aditiva Fase 21
+    ensurePhenomenaState(state); // migração aditiva Fase 23
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;
