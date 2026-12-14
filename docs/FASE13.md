@@ -226,5 +226,17 @@ fino com jogadores reais (~zero hoje).
 
 ### 3.6 Publicação e verificação em produção
 
-_(preenchido após o deploy: commit, deploy Render, /health, jogo, /sobre,
-/api/world, /api/space/map e endpoint autenticado com conta descartável.)_
+Publicado em 14/12/2026: commit `e80a32b` em `JoaoDaniel-eng/City-empire`
+(main), deploy automático no Render (free) verificado em produção:
+`/health` 200 com **1.8.0-beta** e **schemaVersion 9** (migração v9
+aplicada no Neon), jogo 200 contendo o mapa estelar, `/sobre` 200,
+`/api/world` 200, `/api/version` com `spaceCooperation: true` e
+`/api/space/map` 200 com 8 destinos. Fluxo autenticado com conta
+descartável em produção: registro, sincronização de cidade,
+`/api/space/overview` (8 destinos, 2 itens `planned` declarados),
+projeto científico conjunto criado e **concluído** com contribuição em
+escrow, acordo de exploração com civilização simulada rotulada ativo e
+exclusão da conta descartável confirmada. Resíduo declarado: duas contas
+descartáveis de tentativas de verificação anteriores (e-mails
+`fase13-check-*@example.com`, sem registro do carimbo exato) e o projeto
+concluído "Check Fase 13" no histórico agregado de cooperação.
