@@ -206,3 +206,11 @@ _(preenchido ao concluir — ver seções finais deste documento)_
 - Schema do servidor **v10 aditivo** (7 tabelas `cosmos_*` + backup);
   save continua v3 com campo aditivo `state.cosmos` e renormalização
   anti-adulteração testada.
+- **Produção verificada em 14/12/2026** (commit `9dff576e`): `/health`
+  1.9.0-beta + Postgres + schema v10, jogo e `/sobre` 200, `/api/world` 200,
+  `/api/cosmos/map` 200 com sistemas fictícios rotulados; fluxo com conta
+  descartável (cadastro → sync → overview → projeto coletivo criado e
+  concluído com escrow → resolução + voto → conta excluída, overview 401
+  depois). Resíduo declarado: o projeto concluído "Check Fase 14" e a
+  resolução de verificação permanecem no histórico agregado (a conta foi
+  excluída); nenhum dado foi reescrito para escondê-los.
