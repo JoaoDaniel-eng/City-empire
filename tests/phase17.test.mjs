@@ -518,13 +518,13 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('F17 servidor: versão 1.17.0-beta, schema v18, endpoints públicos', async () => {
-  assert.equal(BETA_VERSION, '1.19.0-beta');
-  assert.equal(SCHEMA_VERSION, 20);
+  assert.equal(BETA_VERSION, '1.20.0-beta');
+  assert.equal(SCHEMA_VERSION, 21);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.19.0-beta');
+  assert.equal(version.data.version, '1.20.0-beta');
   assert.equal(version.data.features.humanDevelopment, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 20);
+  assert.equal(health.data.schemaVersion, 21);
   const report = await api('/api/human-development/report');
   assert.equal(report.status, 200, JSON.stringify(report.data).slice(0, 300));
   assert.equal(report.data.humanDevelopment.civilizations.length, 6);
@@ -591,7 +591,7 @@ test('F17 servidor: admin, backup v13 com tabelas novas e exclusão de conta', a
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 20);
+  assert.equal(backup.schemaVersion, 21);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);

@@ -68,6 +68,8 @@ import { ensurePhenomenaState, tickPhenomena, phenomenaView }
   from './phenomena.mjs';
 import { ensureGovernanceState, tickGovernance, governanceView }
   from './governance.mjs';
+import { ensureRegions25State, tickRegions25, regions25View }
+  from './regions25.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -840,6 +842,9 @@ function tickDay(state, history) {
   // Fase 24: governança cósmica das civilizações simuladas nas
   // mesmas regras/tetos — agregado e determinístico.
   tickGovernance(state, history);
+  // Fase 25: regiões/redes das civilizações simuladas nos mesmos
+  // tetos — agregado e determinístico.
+  tickRegions25(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1174,6 +1179,27 @@ export function validateWorldState(state) {
       }
     }
   }
+  // Fase 25 (quando presente): regiões/redes/reserva dentro dos tetos.
+  if (state.regions25 && state.regions25.civs) {
+    for (const [civId, rec] of Object.entries(state.regions25.civs)) {
+      if (!(Array.isArray(rec.built) && rec.built.length <= 16)) {
+        bad(`regions25.${civId}.built fora do teto`);
+      }
+      if (!(rec.regions >= 0 && rec.regions <= 9)) {
+        bad(`regions25.${civId}.regions fora do teto`);
+      }
+      if (!(rec.reserve >= 0 && rec.reserve <= 200000)) {
+        bad(`regions25.${civId}.reserve fora do teto`);
+      }
+      if (!(rec.prestige >= 0)) {
+        bad(`regions25.${civId}.prestige negativo`);
+      }
+    }
+    if (Array.isArray(state.regions25.history)
+        && state.regions25.history.length > 200) {
+      bad('regions25.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1237,6 +1263,7 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     phenomena: phenomenaView(state),
     // Fase 24: governança cósmica das civilizações simuladas.
     governance: governanceView(state),
+    regions25: regions25View(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1276,6 +1303,7 @@ export function createWorldService(db, options = {}) {
     ensureExpansionState(state); // migração aditiva Fase 20
     ensurePostPlanetaryState(state); // migração aditiva Fase 21
     ensurePhenomenaState(state); // migração aditiva Fase 23
+    ensureRegions25State(state); // migração aditiva Fase 25
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

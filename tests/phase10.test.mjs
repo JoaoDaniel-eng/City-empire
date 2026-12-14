@@ -245,12 +245,12 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('versão atual, schema atual e /api/world público/autenticado no contrato', async () => {
-  assert.equal(BETA_VERSION, '1.19.0-beta');
-  assert.equal(SCHEMA_VERSION, 20);
+  assert.equal(BETA_VERSION, '1.20.0-beta');
+  assert.equal(SCHEMA_VERSION, 21);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 20);
+  assert.equal(health.data.schemaVersion, 21);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.19.0-beta');
+  assert.equal(version.data.version, '1.20.0-beta');
   assert.equal(version.data.features.persistentWorld, true);
 
   const pub = await api('/api/world');
@@ -542,7 +542,7 @@ test('backup/restore incluindo o mundo (estado, histórico, jogador, contribuiç
     'world_contributions']) assert.ok(BACKUP_TABLES.includes(table), table);
   const before = (await api('/api/world', { token: userA.token })).data;
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 20);
+  assert.equal(backup.schemaVersion, 21);
   assert.equal(verifyBackup(backup).ok, true);
   assert.equal(backup.counts.world_state, 1);
   assert.ok(backup.counts.world_history >= 1);
@@ -643,7 +643,7 @@ test('Postgres (pg-mem): mundo, trade e controle admin no mesmo SQL', async () =
     assert.equal(advance.data.calendar.day, 10);
     const backup = await exportBackup(pgApp.db);
     assert.equal(backup.counts.world_state, 1);
-    assert.equal(backup.schemaVersion, 20);
+    assert.equal(backup.schemaVersion, 21);
   } finally {
     pgApp.server.close(); await pgApp.db.close();
   }

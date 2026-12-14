@@ -262,6 +262,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_gov24_projeto', title: '🏗️ Interesse coletivo', desc: 'Conclua 1 projeto coletivo interestelar', metric: 'gov24Projects', target: 1, rewardCoins: 350000, rewardGems: 150 },
   { id: 'a_gov24_tratado', title: '🤝 Diplomacia avançada', desc: 'Assine 2 tratados interestelares', metric: 'gov24Treaties', target: 2, rewardCoins: 280000, rewardGems: 120 },
   { id: 'a_gov24_voto', title: '🗳️ Voz na assembleia', desc: 'Vote em 5 assembleias interestelares', metric: 'gov24Votes', target: 5, rewardCoins: 200000, rewardGems: 90 },
+  { id: 'a_reg25_regioes', title: '🕸️ Escala regional', desc: 'Administre 3 regiões cósmicas', metric: 'reg25Regions', target: 3, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_reg25_rede', title: '🧭 Rede de rede', desc: 'Conclua 2 projetos de infraestrutura de rede', metric: 'reg25Networks', target: 2, rewardCoins: 350000, rewardGems: 140 },
+  { id: 'a_reg25_reserva', title: '🔋 Reserva estratégica', desc: 'Acumule 20.000 de reserva energética regional', metric: 'reg25Reserve', target: 20000, rewardCoins: 280000, rewardGems: 110 },
+  { id: 'a_reg25_habitats', title: '🏝️ Habitats interligados', desc: 'Crie 1 rede de habitats interligados', metric: 'reg25HabitatNetworks', target: 1, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_reg25_comercio', title: '⚓ Comércio inter-regional', desc: 'Mova 500 recursos entre regiões', metric: 'reg25Trade', target: 500, rewardCoins: 320000, rewardGems: 130 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

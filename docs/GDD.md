@@ -1127,3 +1127,29 @@ jogadores reais declarado; saves preservados (campo e schema
 aditivos). Detalhes, evidências e limitações honestas em
 `docs/FASE24.md`; auditoria do pacote 20–24 em
 `docs/AUDITORIA-PACOTE-20-24.md`.
+
+### Registro Fase 25 (1.20.0-beta, 14/12/2026)
+
+Escala cósmica como **camada regional/de rede** sobre o existente,
+sem terceiro catálogo de estruturas gigantes (decisão do
+diagnóstico do Pacote 3, autorizada pelo Joao): progressão
+estrutura → rede → região; 9 regiões administráveis só com
+presença real e gating tecnológico, foco com trade-offs e
+indicadores derivados das fontes reais; energia regional com
+produção/consumo/perdas, reservas estratégicas configuráveis,
+gargalo nomeado e crise de abastecimento limitada sem colapso;
+upgrades por estrutura existente e impacto ambiental regional;
+redes de habitats interligados; 6 projetos de rede em etapas com
+escrow e regra de cancelamento exibida; comércio entre regiões e
+entre jogadores com conservação e taxa declarada; risco
+financeiro de projeto caro com confirmação explícita; painel
+consolidado F14+F22+rede; servidor autoritativo com
+escrow/idempotência e civilizações simuladas rotuladas nos mesmos
+tetos; ~zero jogadores reais declarado; saves preservados (campo
+e schema aditivos); offline no teto. Registro honesto: a lista
+numerada de 282 decisões aprovadas citada no Pacote 3 **não foi
+localizada no projeto**; as decisões seguem distribuídas entre
+este GDD, documentos de fase e STATUS, sem alteração silenciosa.
+Detalhes em `docs/FASE25.md`; diagnóstico em
+`docs/DIAGNOSTICO-PACOTE3.md`. Fase 26 não iniciada sem
+autorização.

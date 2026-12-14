@@ -12,7 +12,7 @@ Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-P
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 24 — 1.19.0-beta, NO AR)
+## Como jogar agora (Fase 25 — 1.20.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -89,7 +89,14 @@ cartografia com privacidade/opt-in e competição regulada por
 oportunidades (rival simulada rotulada, sem roubo de progresso) —
 offline com mapa e relatório de exploração, e no servidor (aba
 **🗺️ Expansão** no Online) com mapas compartilhados opt-in e
-regulações em escrow entre jogadores. Sem servidor, essas áreas mostram
+regulações em escrow entre jogadores. A aba **🕸️ Regiões & redes**
+(Fase 25) organiza as estruturas gigantes existentes em regiões
+cósmicas administráveis com energia regional e reservas
+estratégicas, upgrades/impacto por estrutura, redes de habitats,
+projetos de rede em etapas, comércio entre regiões e painel
+consolidado de megaprojetos — offline e no servidor (aba
+**🕸️ Regiões & redes** no Online) com projetos cooperativos e
+comércio entre jogadores em escrow. Sem servidor, essas áreas mostram
 indisponibilidade clara e o jogo offline continua completo — nada é
 simulado. Deploy (Render gratuito + Neon Postgres):
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -102,7 +109,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 399 testes: simulação + backend + Postgres + Fases 4–20
+npm test           # 493 testes: simulação + backend + Postgres + Fases 4–25
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

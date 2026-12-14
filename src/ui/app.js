@@ -117,6 +117,14 @@ import {
   endGov24Treaty, applyGov24Sanction, liftGov24Sanction,
   openGov24Dispute, resolveGov24Dispute, appealGov24Flag,
 } from '../core/governance.js';
+import {
+  reg25Panel, administerRegion25, configureRegion25,
+  assignStructure25, upgradeStructure25, createHabitatNetwork25,
+  upgradeHabitatNetwork25, planNetworkProject25, contributeNetwork25,
+  fundNetworkStage25, setNetworkProjectStatus25, prioritizeProject25,
+  moveRegionalStock25, createTradeContract25, setTradeContract25,
+  actConsolidatedProject25,
+} from '../core/regions25.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1874,6 +1882,7 @@ const WORLD_TABS = [
   ['megaconstrucoes22', '🏗️ Megaconstruções'],
   ['fenomenos23', '🔭 Fenômenos & ciência'],
   ['governanca24', '🏛️ Governança cósmica'],
+  ['regioes25', '🕸️ Regiões & redes'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -4589,6 +4598,339 @@ function renderPost21(body, now) {
 }
 
 
+function reg25MapSvg(p) {
+  const stars = Array.from({ length: 70 }, (_, i) => {
+    const x = ((i * 41) % 100); const y = ((i * 59) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#fff3bf" opacity="0.8"/>`;
+  }).join('');
+  const pos = (r, i) => {
+    if (r.id === 'origem') return { x: 50, y: 50 };
+    const angle = (i / Math.max(1, p.regions.length - 1)) * Math.PI * 2
+      - Math.PI / 2;
+    const radius = 16 + Math.min(30, r.def.distance * 0.55);
+    return { x: 50 + Math.cos(angle) * radius * 1.25,
+      y: 50 + Math.sin(angle) * radius };
+  };
+  const lines = p.contracts.filter((c) => c.status === 'active')
+    .map((c) => {
+      const a = pos(p.regions.find((r) => r.id === c.from),
+        p.regions.findIndex((r) => r.id === c.from));
+      const b = pos(p.regions.find((r) => r.id === c.to),
+        p.regions.findIndex((r) => r.id === c.to));
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#69db7c" stroke-width="0.8" stroke-dasharray="2 1.4"/>`;
+    }).join('');
+  const bodies = p.regions.map((r, i) => {
+    const q = pos(r, i);
+    const color = r.administered ? '#ffd43b'
+      : r.presence.present ? '#74c0fc' : '#868e96';
+    return `<g><circle cx="${q.x}" cy="${q.y}" r="${r.id === 'origem' ? 6 : 4.6}" fill="#1b2a4a" stroke="${color}" stroke-width="1.1"/>`
+      + `<text x="${q.x}" y="${q.y + 1.8}" font-size="4.2" text-anchor="middle">${r.def.name.split(' ')[0]}</text>`
+      + `<text x="${q.x}" y="${q.y + 9}" font-size="2.3" text-anchor="middle" fill="#ffe8cc">${escHtml(r.def.name.slice(2, 24))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#17365d,#070b1f 70%);border-radius:14px" role="img" aria-label="Mapa das regiões cósmicas administradas">`
+    + `${stars}${lines}${bodies}</svg>`
+    + `<p class="online-note">Dourado = região administrada; azul = presença sem administração; `
+    + `cinza = sem presença; verde tracejado = contrato comercial ativo. Regiões fictícias do jogo.</p>`;
+}
+function renderReg25(body, now) {
+  const p = reg25Panel(state, now);
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  let html = `<p class="stat-rows">🕸️ <b>Regiões & redes cósmicas</b>
+    · dia ${fmt(rep.day)} · regiões administradas <b>${rep.administered}</b>
+    · estruturas agrupadas <b>${rep.structures}</b> · redes concluídas <b>${rep.networks}</b><br>
+    🔋 Reserva estratégica total <b>${fmt(rep.totalReserve)}</b>
+    · crises de energia <b>${rep.crises}</b>
+    · risco financeiro <b>${rep.risk.level} (${rep.risk.score}/100)</b>
+    · prestígio regional <b>${fmt(rep.prestige)}</b></p>
+    <p class="online-note">${escHtml(p.honesty)}</p>
+    ${reg25MapSvg(p)}`;
+  if (!p.gate.ok) {
+    html += `<p class="stat-rows">🔒 ${escHtml(p.gate.error)}</p>`;
+  }
+  html += `<div class="section-title">🌌 Regiões cósmicas (estrutura → rede → região)</div>`;
+  html += p.regions.map((r) => {
+    const e = r.energy;
+    const focusOpts = Object.entries(p.foci).map(([id, f]) =>
+      `<option value="${id}" ${r.config && r.config.focus === id ? 'selected' : ''}>${f.name}</option>`).join('');
+    const actions = r.administered
+      ? `<select class="online-input" data-reg25-focus="${r.id}">${focusOpts}</select>
+         <button class="act-btn" data-reg25-reserve="${r.id}">Reserva alvo: ${fmt(e.reserveTarget)} (alternar)</button>
+         <button class="act-btn" data-reg25-trade-toggle="${r.id}">Comércio: ${r.config.trade ? 'ligado' : 'desligado'}</button>
+         <button class="act-btn" data-reg25-deposit="${r.id}">Depositar 20 ${escHtml(r.def.resource)}</button>
+         <button class="act-btn" data-reg25-withdraw="${r.id}">Retirar 20 ${escHtml(r.def.resource)}</button>`
+      : `<button class="act-btn primary" data-reg25-administer="${r.id}" ${r.presence.present && p.gate.ok ? '' : 'disabled'}>Administrar região</button>`;
+    return worldCard(`${r.def.name} ${r.administered ? '· administrada' : ''}`,
+      `${escHtml(r.def.kind)} · ${escHtml(r.def.traits)}<br>`
+      + (r.presence.present
+        ? `Presença: ${escHtml(r.presence.reasons.join(', '))}.<br>`
+        : 'Sem presença: explore/cartografe na aba Expansão cósmica.<br>')
+      + `🏗️ ${r.structureCount} estruturas (${r.habitats} habitats) · 👥 ${fmt(r.population)} · empregos ${fmt(r.jobs)}<br>`
+      + `⚡ produção ${fmt(e.production)} · consumo ${fmt(e.consumption)} · perdas ${fmt(e.losses)} (${Math.round(e.lossRate * 100)}%) · saldo <b>${fmt(e.surplus)}</b><br>`
+      + `🔋 reserva <b>${fmt(e.reserve)}/${fmt(e.reserveTarget)}</b> · gargalo: <b>${escHtml(e.bottleneck)}</b>`
+      + `${e.crisisFactor < 1 ? ` · crise: operações a ${Math.round(e.crisisFactor * 100)}%` : ''}<br>`
+      + `🌿 impacto ambiental ${r.envImpact} · índice ${r.envIndex == null ? '—' : Math.round(r.envIndex)}`
+      + ` · receita/dia 🪙 ${fmt(r.revenueDay)} · manutenção/dia 🪙 ${fmt(r.upkeepDay)} · líquido 🪙 ${fmt(r.netDay)}<br>`
+      + `📦 estoque regional: ${Object.entries(r.stock).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${fmt(v)}`).join(' · ') || 'vazio'}`
+      + ` · saldo comercial 🪙 ${fmt(r.tradeBalance)}`,
+      actions);
+  }).join('');
+  html += `<div class="section-title">🏗️ Estruturas existentes: atribuição, upgrades e impacto</div>`
+    + `<p class="online-note">Nenhuma estrutura nova: são as megaconstruções F14/F22 agrupadas por região. `
+    + `Upgrade: produção/receita/ciência +12% por nível, manutenção/energia +8%, impacto −10%.</p>`;
+  html += p.structures.length ? p.structures.map((s) => {
+    const regionOpts = p.regions.filter((r) => r.administered)
+      .map((r) => `<option value="${r.id}" ${s.regionId === r.id ? 'selected' : ''}>${r.def.name}</option>`).join('');
+    return worldCard(`${s.name} <span class="online-note">(${s.source} · nível ${s.level})</span>`,
+      `Região: <b>${escHtml((p.regions.find((r) => r.id === s.regionId) || {}).def?.name || s.regionId)}</b>`
+      + ` · ⚡ +${fmt(s.energyProd)}/−${fmt(s.energyUse)} · receita/dia 🪙 ${fmt(s.revenueDay)}`
+      + ` · manutenção/dia 🪙 ${fmt(s.upkeepDay)} · equipe ${fmt(s.staff)} · 🌿 impacto ${s.envImpact}`
+      + `${s.habitat ? ` · habitat${s.pop ? ` · 👥 ${fmt(s.pop)}` : ''}` : ''}`,
+      `${regionOpts ? `<select class="online-input" data-reg25-assign="${enc(s.key)}">${regionOpts}</select>` : ''}
+       <button class="act-btn" data-reg25-upgrade="${enc(s.key)}" ${s.upgradeCost ? '' : 'disabled'}>${s.upgradeCost ? `Upgrade 🪙 ${fmt(s.upgradeCost)}` : 'Upgrade máximo'}</button>`);
+  }).join('') : '<p class="stat-rows">Nenhuma megaconstrução construída ainda (abas Cósmico/Megaconstruções).</p>';
+  html += `<div class="section-title">🏝️ Redes de habitats interligados</div>`;
+  html += p.regions.filter((r) => r.administered).map((r) => {
+    const free = p.structures.filter((s) => s.habitat
+      && s.regionId === r.id
+      && !p.habitatNetworks.some((n) => n.members.includes(s.key)));
+    return worldCard(`Interligar habitats — ${r.def.name}`,
+      free.length >= 2
+        ? `${free.length} habitats livres nesta região: ${free.map((s) => escHtml(s.name)).join(', ')}.`
+        : `Precisa de 2+ habitats livres atribuídos à região (tem ${free.length}).`,
+      `<button class="act-btn primary" data-reg25-habnet="${r.id}" ${free.length >= 2 ? '' : 'disabled'}>Criar rede com os habitats livres</button>`);
+  }).join('')
+    + p.habitatNetworks.map((n) => worldCard(
+      `🏝️ Rede de habitats nível ${n.level} — ${escHtml((p.regions.find((r) => r.id === n.regionId) || {}).def?.name || n.regionId)}`,
+      `${n.members.length} habitats interligados: satisfação/abastecimento compartilhados, impacto ambiental menor.`,
+      `<button class="act-btn" data-reg25-habnet-upgrade="${enc(n.id)}" ${n.level >= 3 ? 'disabled' : ''}>Melhorar rede</button>`)).join('');
+  html += `<div class="section-title">🧭 Projetos de rede (infraestrutura entre estruturas)</div>`
+    + `<p class="online-note">${escHtml(p.cancelRule)}</p>`;
+  html += p.networkProjects.map((def) => {
+    const regionOpts = p.regions.filter((r) => r.administered)
+      .map((r) => `<option value="${r.id}">${r.def.name}</option>`).join('');
+    return worldCard(def.name,
+      `${escHtml(def.benefit)}<br>🪙 ${fmt(def.coins)} em ${def.stages} etapas de ${def.stageDays} dias`
+      + ` · manutenção/dia 🪙 ${fmt(def.upkeepDay)} · mão de obra ${fmt(def.labor)}`
+      + ` · risco: ${escHtml(def.risk)}`,
+      `${regionOpts ? `<select class="online-input" id="reg25-region-${def.id}">${regionOpts}</select>
+        <button class="act-btn primary" data-reg25-plan="${def.id}">Planejar na região</button>` : '<span class="online-note">Administre uma região primeiro.</span>'}`);
+  }).join('');
+  html += p.projects.map((pr) => worldCard(
+    `${pr.def.name} — ${escHtml((p.regions.find((r) => r.id === pr.regionId) || {}).def?.name || pr.regionId)}`,
+    `Etapa ${pr.stage}/${pr.def.stages} · ${pr.status} · progresso ${Math.floor(pr.progressDays)}/${pr.def.stageDays} dias`
+    + ` · escrow 🪙 ${fmt(pr.escrow)} · gasto 🪙 ${fmt(pr.spentCoins)} · prioridade ${pr.priority} · responsável ${escHtml(pr.admin)}`,
+    `${pr.status !== 'active' && pr.status !== 'suspended' ? `<button class="act-btn primary" data-reg25-fund="${enc(pr.id)}">Financiar etapa ${pr.stage}</button>` : ''}
+     <button class="act-btn" data-reg25-contribute="${enc(pr.id)}">Contribuir escrow 🪙 500.000</button>
+     ${pr.status === 'active' ? `<button class="act-btn" data-reg25-suspend="${enc(pr.id)}">Suspender</button>` : ''}
+     ${pr.status === 'suspended' ? `<button class="act-btn primary" data-reg25-resume="${enc(pr.id)}">Retomar</button>` : ''}
+     <button class="act-btn" data-reg25-priority="${enc(pr.id)}">Prioridade (alternar)</button>
+     <button class="act-btn" data-reg25-cancel="${enc(pr.id)}">Cancelar (regra acima)</button>`)).join('')
+    + p.builtNetworks.map((n) => worldCard(
+      `✅ ${n.def.name} — ${escHtml((p.regions.find((r) => r.id === n.regionId) || {}).def?.name || n.regionId)}`,
+      `${escHtml(n.def.benefit)} Manutenção/dia 🪙 ${fmt(n.def.upkeepDay)} · líquido acumulado 🪙 ${fmt(n.cumulativeNet)}.`,
+      '')).join('');
+  html += `<div class="section-title">⚓ Comércio entre regiões (recurso conservado)</div>`;
+  const adminRegions = p.regions.filter((r) => r.administered);
+  if (adminRegions.length >= 2) {
+    const opts = adminRegions.map((r) =>
+      `<option value="${r.id}">${r.def.name}</option>`).join('');
+    html += worldCard('Novo contrato inter-regional',
+      'Move o recurso da região de origem do estoque regional de origem para o de destino; margem por eficiência de alocação menos logística e taxa de 2%.',
+      `<select class="online-input" id="reg25-trade-from">${opts}</select>
+       <select class="online-input" id="reg25-trade-to">${opts}</select>
+       <select class="online-input" id="reg25-trade-resource">${['minerais_raros', 'materiais_avancados', 'construcao_espacial', 'energeticos', 'componentes', 'biologicos', 'cientificos'].map((r) => `<option value="${r}">${r}</option>`).join('')}</select>
+       <button class="act-btn primary" data-reg25-trade-create="1">Criar contrato (5/dia)</button>`);
+  } else {
+    html += '<p class="stat-rows">Administre ao menos 2 regiões para comerciar entre elas.</p>';
+  }
+  html += p.contracts.map((c) => worldCard(
+    `⚓ ${escHtml(c.resource)}: ${escHtml((p.regions.find((r) => r.id === c.from) || {}).def?.name || c.from)} → ${escHtml((p.regions.find((r) => r.id === c.to) || {}).def?.name || c.to)}`,
+    `${c.qtyDay}/dia · ${c.status} · movido ${fmt(c.moved)} · margem acumulada 🪙 ${fmt(c.margin)}`,
+    `${c.status === 'active' ? `<button class="act-btn" data-reg25-contract-pause="${enc(c.id)}">Pausar</button>` : `<button class="act-btn primary" data-reg25-contract-resume="${enc(c.id)}">Retomar</button>`}
+     <button class="act-btn" data-reg25-contract-end="${enc(c.id)}">Encerrar (sem multa)</button>`)).join('');
+  html += `<div class="section-title">📋 Painel consolidado de megaprojetos (F14 + F22 + rede)</div>`;
+  html += p.consolidated.length ? p.consolidated.map((pr) => worldCard(
+    `${pr.name} <span class="online-note">(${pr.source.toUpperCase()} · ${pr.pct}%)</span>`,
+    `Etapa ${pr.stage}/${pr.stages} · ${pr.status} · custo futuro 🪙 ${fmt(pr.futureCost)}`
+    + ` · previsão ${fmt(pr.etaDays)} dias · retorno esperado/dia 🪙 ${fmt(pr.expectedReturnDay)}`
+    + ` · responsável ${escHtml(pr.responsible)} · prioridade ${pr.priority} · problema: ${escHtml(pr.problems)}`,
+    `${pr.status === 'active' ? `<button class="act-btn" data-reg25-cons-suspend="${pr.source}|${enc(pr.id)}">Suspender</button>` : ''}
+     ${pr.status === 'suspended' ? `<button class="act-btn primary" data-reg25-cons-resume="${pr.source}|${enc(pr.id)}">Retomar</button>` : ''}
+     <button class="act-btn" data-reg25-cons-priority="${pr.source}|${enc(pr.id)}|${pr.priority}">Prioridade (alternar)</button>`)).join('')
+    : '<p class="stat-rows">Nenhum megaprojeto em andamento.</p>';
+  html += `<div class="section-title">🏳️ Civilizações simuladas (mesmos tetos)</div>`
+    + p.npc.map((c) => worldCard(`${escHtml(c.name)} (simulada)`,
+      `${c.regions} regiões administradas · ${c.networks} redes · reserva estratégica ${fmt(c.reserve)}. ${escHtml(c.note)}`,
+      '')).join('');
+  html += `<div class="section-title">📜 Histórico regional</div>`
+    + (p.history.length ? p.history.map((h) =>
+      `<p class="stat-rows">Dia ${fmt(h.day)} — <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.body)}</span></p>`).join('')
+      : '<p class="stat-rows">Sem eventos regionais ainda.</p>');
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  body.querySelectorAll('[data-reg25-administer]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      administerRegion25(state, btn.dataset.reg25Administer, {}, Date.now()),
+      'Região administrada. 🕸️');
+  });
+  body.querySelectorAll('[data-reg25-focus]').forEach((sel) => {
+    sel.onchange = () => worldAct(configureRegion25(state,
+      sel.dataset.reg25Focus, { focus: sel.value }, Date.now()),
+    'Foco regional atualizado.');
+  });
+  body.querySelectorAll('[data-reg25-reserve]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Reserve);
+      const next = r.energy.reserveTarget >= 20000 ? 2000
+        : r.energy.reserveTarget >= 10000 ? 20000
+          : r.energy.reserveTarget >= 5000 ? 10000 : 5000;
+      worldAct(configureRegion25(state, r.id,
+        { reserveTarget: next }, Date.now()), 'Reserva alvo atualizada. 🔋');
+    };
+  });
+  body.querySelectorAll('[data-reg25-trade-toggle]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25TradeToggle);
+      worldAct(configureRegion25(state, r.id,
+        { trade: !r.config.trade }, Date.now()), 'Comércio regional atualizado.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-deposit]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Deposit);
+      worldAct(moveRegionalStock25(state, r.id, r.def.resource, 20,
+        'deposit', Date.now()), 'Estoque regional abastecido. 📦');
+    };
+  });
+  body.querySelectorAll('[data-reg25-withdraw]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Withdraw);
+      worldAct(moveRegionalStock25(state, r.id, r.def.resource, 20,
+        'withdraw', Date.now()), 'Estoque devolvido ao global. 📦');
+    };
+  });
+  body.querySelectorAll('[data-reg25-assign]').forEach((sel) => {
+    sel.onchange = () => worldAct(assignStructure25(state,
+      dec(sel.dataset.reg25Assign), sel.value, Date.now()),
+    'Estrutura atribuída à região.');
+  });
+  body.querySelectorAll('[data-reg25-upgrade]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradeStructure25(state,
+      dec(btn.dataset.reg25Upgrade), Date.now()), 'Upgrade aplicado. ⬆️');
+  });
+  body.querySelectorAll('[data-reg25-habnet]').forEach((btn) => {
+    btn.onclick = () => {
+      const regionId = btn.dataset.reg25Habnet;
+      const members = p.structures.filter((s) => s.habitat
+        && s.regionId === regionId
+        && !p.habitatNetworks.some((n) => n.members.includes(s.key)))
+        .map((s) => s.key);
+      worldAct(createHabitatNetwork25(state, regionId, members,
+        Date.now()), 'Rede de habitats criada. 🏝️');
+    };
+  });
+  body.querySelectorAll('[data-reg25-habnet-upgrade]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradeHabitatNetwork25(state,
+      dec(btn.dataset.reg25HabnetUpgrade), Date.now()), 'Rede melhorada.');
+  });
+  body.querySelectorAll('[data-reg25-plan]').forEach((btn) => {
+    btn.onclick = () => {
+      const sel = document.getElementById(
+        `reg25-region-${btn.dataset.reg25Plan}`);
+      const result = planNetworkProject25(state, btn.dataset.reg25Plan,
+        sel ? sel.value : 'origem', {}, Date.now());
+      if (!result.ok && result.risk && result.risk.requiresConfirm
+        && confirm(`${result.error}\n\nPlanejar mesmo assim?`)) {
+        worldAct(planNetworkProject25(state, btn.dataset.reg25Plan,
+          sel ? sel.value : 'origem', { confirmRisk: true }, Date.now()),
+        'Projeto de rede planejado (risco confirmado). 🧭');
+        return;
+      }
+      worldAct(result, 'Projeto de rede planejado. 🧭');
+    };
+  });
+  body.querySelectorAll('[data-reg25-fund]').forEach((btn) => {
+    btn.onclick = () => worldAct(fundNetworkStage25(state,
+      dec(btn.dataset.reg25Fund), Date.now()), 'Etapa financiada e em obra. 🚧');
+  });
+  body.querySelectorAll('[data-reg25-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(contributeNetwork25(state,
+      dec(btn.dataset.reg25Contribute), 500000, Date.now()),
+    'Escrow contribuído.');
+  });
+  body.querySelectorAll('[data-reg25-suspend]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Suspend), 'suspend', Date.now()),
+    'Projeto suspenso (regra declarada).');
+  });
+  body.querySelectorAll('[data-reg25-resume]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Resume), 'resume', Date.now()),
+    'Projeto retomado. ▶️');
+  });
+  body.querySelectorAll('[data-reg25-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Cancel), 'cancel', Date.now()),
+    'Projeto cancelado com reembolso da regra.');
+  });
+  body.querySelectorAll('[data-reg25-priority]').forEach((btn) => {
+    btn.onclick = () => {
+      const pr = p.projects.find((x) => x.id === dec(btn.dataset.reg25Priority));
+      worldAct(prioritizeProject25(state, 'rede25', pr.id,
+        pr.priority >= 9 ? 1 : pr.priority + 2, Date.now()),
+      'Prioridade atualizada.');
+    };
+  });
+  const tradeCreate = body.querySelector('[data-reg25-trade-create]');
+  if (tradeCreate) {
+    tradeCreate.onclick = () => worldAct(createTradeContract25(state, {
+      from: document.getElementById('reg25-trade-from').value,
+      to: document.getElementById('reg25-trade-to').value,
+      resource: document.getElementById('reg25-trade-resource').value,
+      qtyDay: 5,
+    }, Date.now()), 'Contrato inter-regional criado. ⚓');
+  }
+  body.querySelectorAll('[data-reg25-contract-pause]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractPause), 'pause', Date.now()),
+    'Contrato pausado.');
+  });
+  body.querySelectorAll('[data-reg25-contract-resume]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractResume), 'resume', Date.now()),
+    'Contrato retomado.');
+  });
+  body.querySelectorAll('[data-reg25-contract-end]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractEnd), 'end', Date.now()),
+    'Contrato encerrado sem multa.');
+  });
+  body.querySelectorAll('[data-reg25-cons-suspend]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id] = btn.dataset.reg25ConsSuspend.split('|');
+      worldAct(actConsolidatedProject25(state, source, dec(id),
+        'suspend', Date.now()), 'Projeto suspenso.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-cons-resume]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id] = btn.dataset.reg25ConsResume.split('|');
+      worldAct(actConsolidatedProject25(state, source, dec(id),
+        'resume', Date.now()), 'Projeto retomado.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-cons-priority]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id, priority] = btn.dataset.reg25ConsPriority
+        .split('|');
+      worldAct(prioritizeProject25(state, source, dec(id),
+        Number(priority) >= 9 ? 1 : Number(priority) + 2, Date.now()),
+      'Prioridade atualizada.');
+    };
+  });
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -4613,6 +4955,7 @@ function renderWorld() {
   if (worldTab === 'megaconstrucoes22') { renderMega22(body, now); return; }
   if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
   if (worldTab === 'governanca24') { renderGov24(body, now); return; }
+  if (worldTab === 'regioes25') { renderReg25(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

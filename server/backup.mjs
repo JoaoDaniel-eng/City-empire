@@ -81,6 +81,9 @@ export const BACKUP_TABLES = [
   'gov24_proposals', 'gov24_votes', 'gov24_laws', 'gov24_ledger',
   'gov24_projects', 'gov24_contributions', 'gov24_agreements',
   'gov24_flags', 'gov24_history',
+  // Fase 25 (regiões/redes; projetos antes das contribuições)
+  'reg25_settings', 'reg25_profiles', 'reg25_projects',
+  'reg25_contributions', 'reg25_trade_offers', 'reg25_history',
 ];
 
 function checksumOf(tables) {

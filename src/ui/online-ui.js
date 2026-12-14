@@ -122,7 +122,7 @@ function onlineTabsHtml() {
     ['posplanetaria', '🌌 Pós-planetária'],
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
-    ['governanca', '🏛️ Governança'],
+    ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -183,7 +183,7 @@ async function onlineRender() {
     expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
-    governanca: onlineRenderGov24,
+    governanca: onlineRenderGov24, regioes: onlineRenderReg25,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -4175,5 +4175,167 @@ async function onlineRenderPost21() {
       `/api/postplanetary/projects/${btn.dataset.post21Cancel}/cancel`,
       { method: 'POST', body: {} }),
     'Projeto cancelado e escrow devolvido (90%).');
+  });
+}
+
+// Fase 25: regiões/redes no servidor (projetos de rede cooperativos e
+// comércio inter-regional entre jogadores com escrow, ranking opt-in,
+// NPCs simulados rotulados nos mesmos tetos).
+async function onlineRenderReg25() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/regions25/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🕸️ Este servidor ainda não tem as regiões/redes (Fase 25). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar das redes regionais.'
+        : '🕸️ Servidor indisponível agora. Regiões/redes offline continuam no Painel Global 🌍 (aba 🕸️ Regiões & redes).';
+    onlineTabBody(`<div class="online-card"><h3>🕸️ Regiões & redes</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="reg25-retry">Tentar de novo</button>
+      <button class="act-btn" id="reg25-account">👤 Ir para a conta</button></div></div>`);
+    $('reg25-retry').onclick = () => onlineRender();
+    $('reg25-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const rg = d.regions25 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🕸️ Regiões & redes (servidor)</h3>
+    <p>Projetos de rede cooperativos e comércio inter-regional entre
+    jogadores reais com <b>escrow</b>; civilizações concorrentes são
+    <b>simuladas</b> rotuladas, nos mesmos tetos que você.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio regional: <b>${d.me.prestige}</b>
+    · regiões do save sincronizado: <b>${d.me.declaredRegions}</b>
+    · redes concluídas: <b>${d.me.declaredBuilt}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="reg25-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Civilizações simuladas por região/rede</h3>`
+    + (rg.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — ${civ.regions} regiões · ${civ.builtCount} redes · reserva ${fmt(civ.reserve)}
+      ${civ.project ? `· em obra: ${esc(civ.project.name)} etapa ${civ.project.stage}` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🧭 Criar projeto de rede cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(rg.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-reg25-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Meta = custo da rede; conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos de rede (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)} · região ${esc(project.regionId)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}
+        <br><span class="online-note">${esc(project.note)}</span></p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-reg25-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-reg25-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-reg25-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-reg25-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-reg25-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>⚓ Comércio inter-regional entre jogadores</h3>
+    <p class="online-note">Oferta com recurso em escrow do save sincronizado; compra transfere o recurso e paga o vendedor menos taxa de 2% (sink declarado). Recurso conservado.</p>
+    <div class="online-row">
+      <select class="online-input" id="reg25-trade-resource">${['minerais_raros', 'materiais_avancados', 'construcao_espacial', 'energeticos', 'componentes', 'biologicos', 'cientificos'].map((x) => `<option value="${x}">${x}</option>`).join('')}</select>
+      <button class="act-btn primary" id="reg25-trade-create">Ofertar 20 por 🪙 200.000</button>
+    </div>`
+    + ((d.tradeOffers || []).map((offer) => `<p><b>${esc(offer.resource)} ×${fmt(offer.qty)}</b>
+      por 🪙 ${fmt(offer.priceCoins)} · região ${esc(offer.regionId)}
+      · vendedor ${esc(offer.sellerName || 'jogador')}${offer.mine ? ' (você)' : ''}
+      <span class="online-row">${offer.mine
+        ? `<button class="act-btn" data-reg25-trade-cancel="${offer.id}">Cancelar oferta</button>`
+        : `<button class="act-btn primary" data-reg25-trade-buy="${offer.id}">Comprar</button>`}</span></p>`).join('')
+      || '<p class="online-note">Nenhuma oferta aberta (~zero jogadores reais).</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>📜 Histórico regional</h3>`
+    + ((rg.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking regional (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · ${esc(row.stage)}${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('reg25-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/regions25/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-reg25-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (rg.kinds || {})[btn.dataset.reg25Create] || {};
+      act(onlineClient.api('/api/regions25/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.reg25Create, regionId: 'origem',
+          coins: 250000, goalCoins: def.goalCoins || 6000000,
+          idempotencyKey: makeIdempotencyKey('reg25-project') },
+      }), 'Projeto de rede criado em escrow. 🧭');
+    };
+  });
+  document.querySelectorAll('[data-reg25-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/regions25/projects/${btn.dataset.reg25Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('reg25-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-reg25-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/regions25/projects/${btn.dataset[`reg25${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
+  $('reg25-trade-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/regions25/trade', {
+      method: 'POST',
+      body: { resource: $('reg25-trade-resource').value, qty: 20,
+        priceCoins: 200000, regionId: 'origem',
+        idempotencyKey: makeIdempotencyKey('reg25-trade') },
+    }), 'Oferta comercial criada em escrow. ⚓');
+  };
+  document.querySelectorAll('[data-reg25-trade-buy]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/regions25/trade/${btn.dataset.reg25TradeBuy}/buy`,
+        { method: 'POST',
+          body: { idempotencyKey: makeIdempotencyKey('reg25-buy') } }),
+      'Compra concluída: recurso transferido. ⚓');
+    };
+  });
+  document.querySelectorAll('[data-reg25-trade-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/regions25/trade/${btn.dataset.reg25TradeCancel}/cancel`,
+      { method: 'POST', body: {} }),
+    'Oferta cancelada e recurso devolvido.');
   });
 }

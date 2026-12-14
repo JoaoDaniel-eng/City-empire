@@ -447,9 +447,9 @@ async function coinsOf(token) {
 }
 
 test('F22 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.19.0-beta');
-  assert.equal(BETA_VERSION, '1.19.0-beta');
-  assert.equal(SCHEMA_VERSION, 20);
+  assert.equal(CLIENT_VERSION, '1.20.0-beta');
+  assert.equal(BETA_VERSION, '1.20.0-beta');
+  assert.equal(SCHEMA_VERSION, 21);
   assert.equal(Object.keys(MEGA22_KINDS_SERVER).length, 8);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -461,8 +461,8 @@ test('F22 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana22@exemplo.com');
   userB = await register('bia22@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.19.0-beta');
-  assert.equal(health.data.schemaVersion, 20);
+  assert.equal(health.data.version, '1.20.0-beta');
+  assert.equal(health.data.schemaVersion, 21);
   const version = await api('/api/version');
   assert.equal(version.data.features.cosmicMegastructures, true);
   const report = await api('/api/megastructures/report');
@@ -618,7 +618,7 @@ test('F22 backup v18 inclui tabelas mega22_* e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 20);
+  assert.equal(backup.schemaVersion, 21);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);

@@ -1,5 +1,30 @@
 # City Empire — Histórico de alterações
 
+## 1.20.0-beta — Fase 25, escala cósmica e camada regional/de rede (14/12/2026)
+- **Sem terceiro catálogo de estruturas gigantes**: a fase é a
+  camada regional sobre F14/F22 — progressão estrutura → rede →
+  região. 9 regiões cósmicas administráveis (origem + regiões F20)
+  só com presença real, foco com trade-offs, indicadores derivados
+  das fontes reais.
+- **Energia regional** com produção/consumo/perdas, **reservas
+  estratégicas** com alvo configurável, gargalo nomeado e crise de
+  abastecimento limitada (fator mínimo 0,4, sem colapso).
+- **Upgrades por estrutura existente** (+12% produção, +8%
+  manutenção, −10% impacto por nível), impacto ambiental regional
+  e **redes de habitats interligados**.
+- **6 projetos de rede** em etapas (energia, mineração espacial,
+  comunicação, corredor de transporte, logística de habitats,
+  abastecimento estratégico) com escrow, suspender/cancelar com
+  regra exibida e benefícios reais.
+- **Comércio entre regiões** com conservação e taxa declarada;
+  **risco financeiro** de projeto caro com confirmação explícita.
+- **Painel consolidado** F14 + F22 + rede (%, custo futuro,
+  previsão, retorno, responsável, problemas, priorizar/pausar).
+- Servidor autoritativo: projetos de rede cooperativos e comércio
+  inter-regional entre jogadores com escrow/idempotência; schema
+  v21 aditivo; 21 testes novos (493 no total). Detalhes em
+  `docs/FASE25.md`.
+
 ## 1.19.0-beta — Fase 24, governança cósmica e ordem universal (14/12/2026)
 - **6 tipos de organizações interestelares** (federação, comunidade
   econômica, organização científica, aliança comercial, instituição

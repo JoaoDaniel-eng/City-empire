@@ -33,6 +33,7 @@ const js = [
   'src/core/megastructures.js',
   'src/core/phenomena.js',
   'src/core/governance.js',
+  'src/core/regions25.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

@@ -352,6 +352,11 @@ export const MISSION_I18N = {
   a_gov24_projeto: ['🏗️ Collective interest', 'Complete 1 interstellar collective project', '🏗️ Interés colectivo', 'Completa 1 proyecto colectivo interestelar'],
   a_gov24_tratado: ['🤝 Advanced diplomacy', 'Sign 2 interstellar treaties', '🤝 Diplomacia avanzada', 'Firma 2 tratados interestelares'],
   a_gov24_voto: ['🗳️ Voice in the assembly', 'Vote in 5 interstellar assemblies', '🗳️ Voz en la asamblea', 'Vota en 5 asambleas interestelares'],
+  a_reg25_regioes: ['🕸️ Regional scale', 'Administer 3 cosmic regions', '🕸️ Escala regional', 'Administra 3 regiones cósmicas'],
+  a_reg25_rede: ['🧭 Network of networks', 'Complete 2 network infrastructure projects', '🧭 Red de redes', 'Completa 2 proyectos de infraestructura de red'],
+  a_reg25_reserva: ['🔋 Strategic reserve', 'Accumulate 20,000 regional energy reserve', '🔋 Reserva estratégica', 'Acumula 20.000 de reserva energética regional'],
+  a_reg25_habitats: ['🏝️ Linked habitats', 'Create 1 linked habitat network', '🏝️ Hábitats interconectados', 'Crea 1 red de hábitats interconectados'],
+  a_reg25_comercio: ['⚓ Inter-regional trade', 'Move 500 resources between regions', '⚓ Comercio interregional', 'Mueve 500 recursos entre regiones'],
 };
 
 let currentLanguage = 'pt-BR';

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 const MIGRATIONS = [
   `
@@ -1833,6 +1833,70 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_gov24_flags_user ON gov24_flags(user_id, status);
   CREATE INDEX IF NOT EXISTS idx_gov24_history_created ON gov24_history(id);
   `,
+  // Fase 25: camada regional/de rede (projetos de rede cooperativos
+  // e comércio inter-regional entre jogadores com escrow).
+  // Migração apenas ADITIVA: tabelas reg25_* novas; civilizações
+  // simuladas vivem no world_state.
+  `
+  CREATE TABLE IF NOT EXISTS reg25_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS reg25_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    share_opt_in INTEGER NOT NULL DEFAULT 0,
+    declared_stage INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS reg25_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    region_id TEXT NOT NULL DEFAULT 'origem',
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS reg25_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES reg25_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS reg25_trade_offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_id INTEGER NOT NULL,
+    buyer_id INTEGER,
+    region_id TEXT NOT NULL DEFAULT 'origem',
+    resource TEXT NOT NULL,
+    qty INTEGER NOT NULL DEFAULT 0,
+    price_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS reg25_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_reg25_projects_owner ON reg25_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_reg25_contributions_project ON reg25_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_reg25_trade_status ON reg25_trade_offers(status, id);
+  CREATE INDEX IF NOT EXISTS idx_reg25_history_created ON reg25_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1881,7 +1945,10 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 24 (governança cósmica): tabelas com id gerado pelo banco
   'gov24_orgs', 'gov24_proposals', 'gov24_laws', 'gov24_ledger',
   'gov24_projects', 'gov24_contributions', 'gov24_agreements',
-  'gov24_flags', 'gov24_history']);
+  'gov24_flags', 'gov24_history',
+  // Fase 25 (regiões/redes): tabelas com id gerado pelo banco
+  'reg25_projects', 'reg25_contributions', 'reg25_trade_offers',
+  'reg25_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

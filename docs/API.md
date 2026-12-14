@@ -662,3 +662,29 @@ reais, declarado nas respostas.
 | POST | `/api/governance/flags/:id/appeal` | Apelar de flag de heurística |
 | GET | `/api/admin/governance/summary` | (admin) Resumo de governança e contagens |
 | POST | `/api/admin/governance/flags/:id/review` | (admin) Revisar flag (arquivar/manter aviso, sem punição automática) |
+
+## Fase 25 — regiões e redes cósmicas
+
+Camada regional sobre estruturas F14/F22 (sem catálogo novo de
+estruturas gigantes). Escrow/idempotência/mutex; cancelamento
+devolve 90% do escrow; comércio entre jogadores move recurso em
+escrow e paga o vendedor menos taxa de 2% (sink declarado);
+replay idempotente não cobra duas vezes. Schema v21 aditivo
+(`reg25_*`). Feature flag: `cosmicRegions`. ~Zero jogadores reais,
+declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/regions25` | (público) Regiões, catálogos de rede, regras, civilizações simuladas e projetos |
+| GET | `/api/regions25/report` | (público) Mesmo relatório regional do servidor |
+| GET | `/api/regions25/civilizations/:id` | (público) Detalhe regional de uma civilização simulada |
+| GET | `/api/regions25/overview` | Meu prestígio/opt-in/regiões declaradas do save, projetos, ofertas comerciais, histórico e ranking opt-in |
+| POST | `/api/regions25/privacy` | Opt-in de ranking |
+| POST | `/api/regions25/projects` | Criar projeto de rede cooperativo (tipo/região/moedas), idempotente |
+| POST | `/api/regions25/projects/:id/contribute` | Contribuir em escrow, idempotente |
+| POST | `/api/regions25/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
+| POST | `/api/regions25/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
+| POST | `/api/regions25/trade` | Criar oferta comercial (recurso do save em escrow), idempotente |
+| POST | `/api/regions25/trade/:id/buy` | Comprar oferta (recurso ao comprador, vendedor menos 2%), idempotente |
+| POST | `/api/regions25/trade/:id/cancel` | Cancelar oferta devolvendo o recurso |
+| GET | `/api/admin/regions25/summary` | (admin) Resumo regional e contagens |
