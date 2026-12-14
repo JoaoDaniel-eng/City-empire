@@ -187,8 +187,22 @@ free dorme ocioso; instância única (mutex em processo).
   `fase16-online-mobile.png` (PNGs não sobem pelo snapshot-push).
 - Schema do servidor **v12 aditivo** (6 tabelas `eco_*` + backup);
   save continua v3 com campo aditivo `state.ecosystems`.
-- **Produção:** verificação registrada após a publicação desta versão
-  (ver STATUS/CHANGELOG).
+- **Produção verificada em 14/12/2026** (commits `fa73fc21` código/
+  docs/testes + `ced20b7e`/`a8241f5e` build single-file — snapshot
+  dividido em 3 pushes pelo tamanho do single-file, sem perda):
+  `/health` 1.11.0-beta + Postgres + schema v12, jogo e `/sobre` 200
+  com 1.11.0-beta, `/api/version` com feature `ecosystems`,
+  `/api/ecosystems` e `/api/ecosystems/report` 200 (biodiversidade
+  67,65, 6 regiões, 7 planetas `sem_vida_conhecida`),
+  `/api/ecosystems/regions/vale_verde` 200 (biodiversidade 74,42,
+  protegido 18%), `/api/world` 200 com `ecosystems`; fluxo com conta
+  descartável (cadastro → sync → overview → projeto "Check Fase 16"
+  criado e concluído com escrow, prestígio 56 → área protegida criada
+  com limite declarado de 1,2% e removida → conta excluída, overview
+  401 depois). Resíduo declarado: o projeto concluído "Check Fase 16"
+  e os registros de histórico agregado permanecem (a conta foi
+  excluída e a área protegida foi removida); nenhum dado foi reescrito
+  para escondê-los.
 
 ### Problemas encontrados e corrigidos nesta fase
 
