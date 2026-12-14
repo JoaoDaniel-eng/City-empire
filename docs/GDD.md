@@ -842,3 +842,29 @@ declarado. Offline essencial no teto de 8h; saves preservados (campo
 aditivo). Detalhes, evidências e limitações honestas em
 `docs/FASE16.md`.
 
+
+---
+
+## REGISTRO DE FASE — Fase 17 (1.12.0-beta, 14/12/2026)
+
+Sociedade avançada, cultura e desenvolvimento humano, dentro das
+decisões deste GDD (sem alterá-las): classes/grupos/comunidades/
+profissões/educação/saúde/segurança/lazer/habitação/mobilidade social
+integrados aos grupos populacionais, cultura/IDH, ecossistemas e
+civilizações autônomas existentes; cultura e identidade do jogador e
+de cada civilização (idiomas fictícios, tradições, festivais,
+monumentos, arquitetura, gastronomia representativa, artes, música,
+costumes, patrimônio) com efeitos reais limitados; crenças/filosofias
+fictícias diversas, opcionais e respeitosas, sem obrigatoriedade, sem
+privilégio e sem penalidade para quem não adota, com sociedade
+laica/plural como padrão; educação/conhecimento afetando
+produtividade e inovação; saúde/qualidade de vida ligados ao
+ambiente; mercado de trabalho com automação, desemprego tecnológico
+e requalificação; cultura/entretenimento e turismo cultural,
+histórico, natural e espacial; participação popular com pesquisas,
+demandas e consultas de consequências explicadas; indicadores
+compostos transparentes. Determinístico por regras, agregado, sem
+API externa; sem destruição de progresso; ~zero jogadores reais
+declarado. Offline essencial no teto de 8h; saves preservados (campo
+aditivo). Detalhes, evidências e limitações honestas em
+`docs/FASE17.md`.

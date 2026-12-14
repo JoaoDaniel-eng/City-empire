@@ -63,6 +63,15 @@ import {
   civilizationsPanel, proposeToCivilization, createJointProjectLocal,
   contributeJointLocal, cancelJointLocal,
 } from '../core/civilizations.js';
+import {
+  ecosystemsPanel, startEcoProject, cancelEcoProject, createProtectedArea,
+  removeProtectedArea, resolveEcoEvent, studyPlanetEcosystem,
+} from '../core/ecosystems.js';
+import {
+  humanPanel, investHumanArea, startHumanProgram, cancelHumanProgram,
+  setBeliefStance, celebrateFestival, addTourismRoute, removeTourismRoute,
+  callConsultation, decideConsultation, respondDemand,
+} from '../core/human.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1814,6 +1823,7 @@ let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direct
 const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
   ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
+  ['sociedade17', '👥 Sociedade & cultura'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -2153,6 +2163,213 @@ function renderEcosystems(body, now) {
       const result = studyPlanetEcosystem(state, btn.dataset.eco16Study, Date.now());
       worldAct(result, result.ok ? 'Estudo ambiental registrado! 🔭' : null);
     };
+  });
+}
+
+// ---------- Fase 17: sociedade, cultura e desenvolvimento humano (offline) ----------
+let hum17Civ = 'porto_claro';
+function renderHuman17(body, now) {
+  const panel = humanPanel(state, now);
+  const i = panel.indices;
+  const civ = panel.civs.find((c) => c.id === hum17Civ) || panel.civs[0];
+  let html = `<p class="stat-rows">👥 <b>Sociedade avançada, cultura e desenvolvimento humano</b>
+    — dia ${fmt(panel.day)} · ano ${panel.year} do espelho offline.<br>
+    <span class="online-note">${escHtml(panel.honestyNote)}</span></p>
+    <div class="section-title">📈 Desenvolvimento humano (composto transparente)</div>
+    ${needBar('📈 Desenvolvimento humano', i.development)}
+    ${needBar('🎓 Educação e conhecimento', i.education)}
+    ${needBar('🏥 Saúde', i.health)}
+    ${needBar('💚 Bem-estar / qualidade de vida', i.qol)}
+    ${needBar('🧭 Mobilidade social', i.mobility)}
+    ${needBar('🎭 Cultura e entretenimento', i.cultureVitality)}
+    ${needBar('🤝 Coesão social', i.cohesion)}
+    ${needBar('🗳️ Participação popular', i.participation)}
+    ${needBar('🧳 Turismo e patrimônio', i.tourism)}
+    ${needBar('💼 Qualidade do trabalho', i.laborQuality)}
+    <p class="stat-rows">Fórmula: ${escHtml(panel.developmentFormula)}.<br>
+    Expectativa de vida agregada: <b>${Math.round(panel.lifeExpectancy)} anos</b>
+    · IDH existente (Fase 9): <b>${panel.idh}/100</b>
+    · aprovação <b>${Math.round(i.approval)}%</b> · confiança <b>${Math.round(i.trust)}%</b>
+    · desigualdade <b>${Math.round(i.inequality)}</b> (menor é melhor)
+    · desemprego tecnológico <b>${Math.round(i.techUnemployment)}%</b>
+    · requalificação <b>${Math.round(i.requalification)}</b><br>
+    <b>Causas:</b> ${panel.causes.map(escHtml).join(' ')}</p>
+    ${civSparkline(panel.series, 'development', 'Desenvolvimento humano (histórico)')}
+    ${civSparkline(panel.series, 'trust', 'Confiança (histórico)')}`;
+  html += `<div class="section-title">👨‍👩‍👧 Classes, grupos e comunidades</div>
+    <p class="stat-rows">Classes (evoluem com moradia + mobilidade): baixa
+    <b>${Math.round(panel.classes.baixa)}%</b> · média <b>${Math.round(panel.classes.media)}%</b>
+    · alta <b>${Math.round(panel.classes.alta)}%</b><br>
+    ${panel.communities.map((c) => `${escHtml(c.name)}: <b>${Math.round(c.satisfaction)}%</b>`).join(' · ')}</p>
+    ${panel.groups.map((g) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(g.name)} · ${fmt(g.count)} moradores (${Math.round(g.share * 100)}%)</div>
+      <div class="desc">Satisfação <b>${g.satisfaction}%</b> · renda ref. 🪙 ${fmt(g.incomePerDay)}/dia
+      · necessidade mais cobrada: <b>${escHtml(g.topNeed || '—')}</b></div></div></div></div>`).join('')}`;
+  const culture = panel.culture;
+  html += `<div class="section-title">🎭 Sua identidade cultural</div>
+    <p class="stat-rows">👑 <b>${escHtml(culture.name)}</b> · língua (identificador fictício):
+    <b>${escHtml(culture.language)}</b> · tradição: <b>${escHtml(culture.tradition)}</b>
+    · arquitetura: <b>${escHtml(culture.architecture)}</b><br>
+    🎪 Festival: <b>${escHtml(culture.festival)}</b> · 🗿 monumento: <b>${escHtml(culture.monument)}</b>
+    · patrimônio <b>${Math.round(culture.heritageScore)}/100</b><br>
+    🍽️ Gastronomia representativa: ${escHtml(culture.gastronomy)}<br>
+    🎨 Artes: ${escHtml(culture.arts)} · 🎵 música: ${escHtml(culture.music)}<br>
+    🏺 Costumes: ${escHtml(culture.customs)}<br>
+    Índice de cultura existente: <b>${panel.cultureIndex}/100</b> (11 áreas da Fase 9 alimentam esta simulação).</p>
+    <div class="panel-actions"><button class="act-btn primary" id="hum17-festival"
+      ${panel.festival.nextInDays > 0 ? 'disabled' : ''}>🎪 Celebrar festival${panel.festival.nextInDays > 0 ? ` (em ${panel.festival.nextInDays} dias)` : ''}</button></div>`;
+  html += `<div class="section-title">🕊️ Crenças e filosofias (opcionais, fictícias)</div>
+    <p class="stat-rows">${escHtml(panel.beliefs.note)}<br>
+    Postura atual: <b>${escHtml((panel.beliefs.stances.find((s) => s.id === panel.beliefs.stance) || {}).name || panel.beliefs.stance)}</b>
+    · instituições: ${escHtml(culture.institutions)}<br>
+    ${panel.beliefs.catalog.map((b) => `${escHtml(b.name)}: <b>${Math.round(panel.beliefs.shares[b.id] || 0)}%</b>`).join(' · ')}
+    · sem tradição: <b>${Math.round(panel.beliefs.shares.sem_tradicao || 0)}%</b></p>
+    <label class="field-label">Postura cultural (livre, sem custo, sem privilégio)</label>
+    <select class="online-input" id="hum17-stance">${panel.beliefs.stances
+      .map((s) => `<option value="${s.id}" ${s.id === panel.beliefs.stance ? 'selected' : ''}>${escHtml(s.name)}</option>`).join('')}</select>
+    <div class="panel-actions"><button class="act-btn" id="hum17-stance-apply">Aplicar postura</button></div>`;
+  html += `<div class="section-title">🏗️ Investimentos sociais por área (níveis)</div>
+    ${panel.investments.map((a) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(a.name)} · nível ${a.level}/5</div>
+      <div class="desc">${escHtml(a.desc)}<br>Manutenção atual 🪙 ${fmt(a.upkeepDay)}/dia
+      ${a.nextCost ? `· próximo nível 🪙 ${fmt(a.nextCost)}` : '· nível máximo'}</div></div></div>
+      ${a.nextCost ? `<div class="actions"><button data-hum17-invest="${a.id}">Investir nível ${a.level + 1}</button></div>` : ''}
+    </div>`).join('')}`;
+  html += `<div class="section-title">👥 Programas sociais e culturais</div>
+    ${panel.programs.length ? panel.programs.map((p) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(p.def.name)}</div>
+      <div class="desc">Faltam <b>${Math.ceil(p.daysLeft)} dias</b> · manutenção 🪙 ${p.def.upkeepDay}/dia${p.paused ? ' · ⏸️ pausado (sem moedas p/ manutenção)' : ''}</div>
+      </div></div><div class="actions"><button data-hum17-cancel="${p.id}">Cancelar programa</button></div></div>`).join('')
+      : '<p class="stat-rows">Nenhum programa ativo. Educação, saúde, requalificação, cultura, participação e turismo têm custo e benefício mensuráveis:</p>'}
+    <label class="field-label">Programa</label>
+    <select class="online-input" id="hum17-program-kind">${panel.programCatalog
+      .map((p) => `<option value="${p.id}">${escHtml(p.name)} — 🪙 ${fmt(p.coins)} + ${p.upkeepDay}/dia · ${p.days} dias</option>`).join('')}</select>
+    <div class="panel-actions"><button class="act-btn primary" id="hum17-program-start">Iniciar programa</button></div>`;
+  html += `<div class="section-title">💼 Mercado de trabalho e automação</div>
+    <p class="stat-rows">Automação agregada: <b>${Math.round(panel.automation)}/100</b>
+    · tecnologia substitui atividades expostas e cria profissões qualificadas;
+    requalificação reduz o deslocamento.</p>
+    ${panel.professions.map((p) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(p.name)} · ${Math.round(p.share)}% da força de trabalho (${fmt(p.workers)})</div>
+      <div class="desc">Qualificação: ${escHtml(p.skill)} · demanda <b>${Math.round(p.demand)}/100</b>
+      · salário índice <b>${Math.round(p.wage)}</b> · exposição à automação ${Math.round(p.automation * 100)}%
+      · deslocados pela automação: <b>${Math.round(p.displaced)}%</b> (${fmt(p.displacedWorkers)})</div>
+      </div></div></div>`).join('')}`;
+  const part = panel.participation;
+  html += `<div class="section-title">🗳️ Participação popular</div>
+    <p class="stat-rows">Aprovação <b>${Math.round(i.approval)}%</b> · confiança <b>${Math.round(i.trust)}%</b>
+    · reclamações acumuladas <b>${fmt(part.complaints)}</b><br>
+    ${part.polls.length ? `Última pesquisa (dia ${fmt(part.polls[0].day)}): <b>${escHtml(panel.participation.topics[part.polls[0].topic].name)}</b> com apoio de <b>${Math.round(part.polls[0].support)}%</b> e participação de ${Math.round(part.polls[0].turnout)}%.`
+      : 'Pesquisas de opinião mensais aparecem com população suficiente.'}</p>`;
+  if (part.consultation) {
+    html += `<div class="manager-card"><div class="head"><div>
+      <div class="name">🗳️ Consulta pendente: ${escHtml(part.consultation.topicName)}</div>
+      <div class="desc">Apoio <b>${Math.round(part.consultation.support)}%</b> · participação ${Math.round(part.consultation.turnout)}%.
+      Adotar implanta a política por 90 dias (🪙 4.500); recusar apoio alto corrói a confiança de forma explicada.</div>
+      </div></div><div class="actions">
+      <button class="primary" data-hum17-consult="adopt">Adotar política</button>
+      <button data-hum17-consult="reject">Não adotar</button></div></div>`;
+  } else {
+    html += `<label class="field-label">Abrir consulta popular (🪙 1.800)</label>
+      <select class="online-input" id="hum17-topic">${Object.entries(part.topics)
+        .map(([id, def]) => `<option value="${id}">${escHtml(def.name)}</option>`).join('')}</select>
+      <div class="panel-actions"><button class="act-btn" id="hum17-consult-call">Abrir consulta</button></div>`;
+  }
+  html += part.demands.length
+    ? part.demands.map((d) => `<div class="manager-card"><div class="head"><div>
+        <div class="name">🤝 Demanda: ${escHtml(d.topicName)} · gravidade ${Math.round(d.severity)}</div>
+        <div class="desc">${escHtml(d.community || 'Comunidade')} · aberta há ${d.ageDays} dias.
+        Ignorar por muito tempo corrói a confiança aos poucos — sem punição arbitrária.</div>
+        </div></div><div class="actions">
+        <button class="primary" data-hum17-demand="${d.id}" data-hum17-option="investir">Investir na solução</button>
+        <button data-hum17-demand="${d.id}" data-hum17-option="plano">Plano público</button>
+        <button data-hum17-demand="${d.id}" data-hum17-option="dialogo">Diálogo</button></div></div>`).join('')
+    : '<p class="stat-rows">Nenhuma demanda comunitária aberta.</p>';
+  html += `<div class="section-title">🧳 Turismo e patrimônio</div>
+    ${panel.tourism.types.map((t) => needBar(`${t.name} — ${t.desc}`, t.index)).join('')}
+    <p class="stat-rows">Visitantes/dia: <b>${fmt(Math.round(panel.tourism.visitorsDay))}</b>
+    · receita local/dia: <b>🪙 ${fmt(panel.tourism.revenueDay)}</b>
+    · total histórico: ${fmt(panel.tourism.totalVisitors)} visitantes · 🪙 ${fmt(panel.tourism.totalRevenue)}</p>
+    ${panel.tourism.routes.map((r) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">🧳 Rota ativa: ${escHtml(panel.tourism.types.find((t) => t.id === r.type).name)}</div>
+      <div class="desc">Manutenção 🪙 22/dia incluída no orçamento social.</div></div></div>
+      <div class="actions"><button data-hum17-route-remove="${r.id}">Encerrar rota</button></div></div>`).join('')}
+    <label class="field-label">Nova rota turística (🪙 9.000)</label>
+    <select class="online-input" id="hum17-route-type">${panel.tourism.types
+      .map((t) => `<option value="${t.id}">${escHtml(t.name)}</option>`).join('')}</select>
+    <div class="panel-actions"><button class="act-btn" id="hum17-route-add">Criar rota</button></div>`;
+  html += `<div class="section-title">🌍 Cultura e sociedade das civilizações (simuladas)</div>
+    ${panel.civs.map((c) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${c.symbol} ${escHtml(c.name)} <small>(simulada)</small> · desenvolvimento <b>${Math.round(c.development)}</b></div>
+      <div class="desc">🎪 ${escHtml(c.festival)} · 🗿 ${escHtml(c.monument)} · língua ${escHtml(c.language)}<br>
+      🎓 educação ${Math.round(c.education)} · 🏥 saúde ${Math.round(c.health)}
+      · 🎭 cultura ${Math.round(c.culture)} · 🧳 turismo ${Math.round(c.tourism)}
+      · confiança ${Math.round(c.trust)} · mobilidade ${Math.round(c.mobility)}</div></div></div>
+      <div class="actions"><button data-hum17-civ="${c.id}" class="${c.id === civ.id ? 'primary' : ''}">🔎 Detalhes</button></div>
+    </div>`).join('')}
+    <div class="section-title">${civ.symbol} ${escHtml(civ.name)} em detalhe (simulada)</div>
+    <p class="stat-rows">Capital ${escHtml(civ.capital)} · tradição ${escHtml(civ.tradition)}
+    · arquitetura ${escHtml(civ.architecture)} · língua ${escHtml(civ.language)} (identificador fictício)<br>
+    🎪 Festival: <b>${escHtml(civ.festival)}</b> · 🗿 monumento: <b>${escHtml(civ.monument)}</b><br>
+    🍽️ Gastronomia representativa: ${escHtml(civ.gastronomy)}<br>
+    🎨 Artes: ${escHtml(civ.arts)} · 🎵 música: ${escHtml(civ.music)}<br>
+    🏺 Costumes: ${escHtml(civ.customs)} · patrimônio: ${escHtml(civ.heritage)}<br>
+    🕊️ ${escHtml(civ.beliefName)} — ${escHtml(civ.beliefNote)}.</p>`;
+  html += `<div class="section-title">📜 Histórico social e cultural</div>
+    <p class="stat-rows">${panel.history.length
+      ? panel.history.slice(0, 20).map((h) =>
+        `Dia ${fmt(h.day)} · <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.detail)}</span>`).join('<br>')
+      : 'Sem eventos ainda: programas, festivais, consultas e demandas aparecem aqui.'}</p>
+    <p class="online-note">Programas concluídos: ${panel.counters.programsCompleted}
+    · consultas decididas: ${panel.counters.consultations}
+    · demandas resolvidas: ${panel.counters.demandsResolved}
+    · festivais: ${panel.counters.festivals}
+    · pesquisas de opinião: ${panel.counters.pollsHeld}</p>`;
+  body.innerHTML = html;
+  body.querySelectorAll('[data-hum17-invest]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      investHumanArea(state, btn.dataset.hum17Invest, Date.now()),
+      'Investimento social aplicado! 👥');
+  });
+  $('hum17-program-start').onclick = () => worldAct(
+    startHumanProgram(state, $('hum17-program-kind').value, Date.now()),
+    'Programa social iniciado! 👥');
+  body.querySelectorAll('[data-hum17-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      cancelHumanProgram(state, btn.dataset.hum17Cancel, Date.now()),
+      'Programa cancelado; manutenção encerrada.');
+  });
+  $('hum17-stance-apply').onclick = () => worldAct(
+    setBeliefStance(state, $('hum17-stance').value, Date.now()),
+    'Postura cultural atualizada — sem privilégio nem penalidade. 🕊️');
+  $('hum17-festival').onclick = () => {
+    const result = celebrateFestival(state, Date.now());
+    worldAct(result, result.ok ? `${result.name} celebrado! 🎪` : null);
+  };
+  const consultCall = $('hum17-consult-call');
+  if (consultCall) consultCall.onclick = () => worldAct(
+    callConsultation(state, $('hum17-topic').value, Date.now()),
+    'Consulta popular aberta! 🗳️');
+  body.querySelectorAll('[data-hum17-consult]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      decideConsultation(state, btn.dataset.hum17Consult === 'adopt', Date.now()),
+      'Decisão registrada com consequência explicada. 🗳️');
+  });
+  body.querySelectorAll('[data-hum17-demand]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      respondDemand(state, btn.dataset.hum17Demand, btn.dataset.hum17Option, Date.now()),
+      'Demanda comunitária respondida! 🤝');
+  });
+  $('hum17-route-add').onclick = () => worldAct(
+    addTourismRoute(state, $('hum17-route-type').value, Date.now()),
+    'Rota turística criada! 🧳');
+  body.querySelectorAll('[data-hum17-route-remove]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      removeTourismRoute(state, btn.dataset.hum17RouteRemove, Date.now()),
+      'Rota encerrada (sem reembolso).');
+  });
+  body.querySelectorAll('[data-hum17-civ]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); hum17Civ = btn.dataset.hum17Civ; renderWorld(); };
   });
 }
 
@@ -2625,6 +2842,7 @@ function renderWorld() {
   if (worldTab === 'cosmico') { renderCosmos(body, now); return; }
   if (worldTab === 'autonomas') { renderCivilizations(body, now); return; }
   if (worldTab === 'ecossistemas') { renderEcosystems(body, now); return; }
+  if (worldTab === 'sociedade17') { renderHuman17(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

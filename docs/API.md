@@ -401,3 +401,26 @@ Feature flag: `ecosystems`.
 | POST | `/api/ecosystems/ranking` | Opt-in do ranking público de prestígio ambiental |
 | GET | `/api/admin/ecosystems/summary` | (admin) Resumo dos ecossistemas e contagens |
 
+
+## Fase 17 — sociedade, cultura e desenvolvimento humano
+
+Sociedade/cultura das 6 civilizações simuladas evoluem no tick do
+servidor (educação, saúde, trabalho com automação/requalificação,
+turismo, participação, crenças fictícias opcionais sem privilégio com
+sociedade laica/plural padrão); `/api/world` expõe a visão em
+`humanDevelopment`. Interação do jogador é autoritativa com
+idempotência: projetos sociais/culturais com escrow da cidade
+sincronizada e efeito real na civilização ao concluir. Feature flag:
+`humanDevelopment`. ~Zero jogadores reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/human-development` | (público) Relatório: índices, fórmula, causas, civilizações, série |
+| GET | `/api/human-development/report` | (público) Mesmo relatório |
+| GET | `/api/human-development/civilizations/:id` | (público) Sociedade/cultura de uma civilização simulada |
+| GET | `/api/human-development/overview` | Meu prestígio/cidade, desenvolvimento, meus projetos, ranking opt-in |
+| POST | `/api/human-development/projects` | Abrir projeto social/cultural (civilização/tipo/título/meta), idempotente |
+| POST | `/api/human-development/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui, aplica efeito e dá prestígio |
+| POST | `/api/human-development/projects/:id/cancel` | Cancelar (dono) devolvendo o escrow |
+| POST | `/api/human-development/ranking` | Opt-in do ranking público de prestígio social |
+| GET | `/api/admin/human-development/summary` | (admin) Resumo de desenvolvimento humano e contagens |

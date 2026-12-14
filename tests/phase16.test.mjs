@@ -4,7 +4,7 @@
 // extremos, sustentabilidade custo-benefício, área protegida limitando
 // e beneficiando, extraterrestre sem vida presumida, eventos por
 // condição, relatório/histórico, simulação longa multi-região/planeta,
-// migração/save, backup v12, servidor/escrow/idempotência e desempenho.
+// migração/save, backup v13, servidor/escrow/idempotência e desempenho.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, BETA_VERSION } from '../server/app.mjs';
@@ -482,14 +482,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F16 servidor: versão 1.11.0-beta, schema v12, endpoints públicos', async () => {
-  assert.equal(BETA_VERSION, '1.11.0-beta');
-  assert.equal(SCHEMA_VERSION, 12);
+test('F16 servidor: versão 1.12.0-beta, schema v13, endpoints públicos', async () => {
+  assert.equal(BETA_VERSION, '1.12.0-beta');
+  assert.equal(SCHEMA_VERSION, 13);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.11.0-beta');
+  assert.equal(version.data.version, '1.12.0-beta');
   assert.equal(version.data.features.ecosystems, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 12);
+  assert.equal(health.data.schemaVersion, 13);
   const report = await api('/api/ecosystems/report');
   assert.equal(report.status, 200, JSON.stringify(report.data).slice(0, 300));
   assert.equal(report.data.ecosystems.regions.length, 6);
@@ -573,7 +573,7 @@ test('F16 servidor: área protegida limita, beneficia, remove e respeita teto', 
   assert.ok(shareRemoved <= shareAfter - 7.9);
 });
 
-test('F16 servidor: admin, backup v12 com tabelas novas e exclusão de conta', async () => {
+test('F16 servidor: admin, backup v13 com tabelas novas e exclusão de conta', async () => {
   const summary = await api('/api/admin/ecosystems/summary',
     { token: adminToken });
   assert.equal(summary.status, 200, JSON.stringify(summary.data).slice(0, 200));
@@ -585,14 +585,14 @@ test('F16 servidor: admin, backup v12 com tabelas novas e exclusão de conta', a
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 12);
+  assert.equal(backup.schemaVersion, 13);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 12);
+  assert.equal(Number(migrations[0].v), 13);
   await fresh.close();
   // Exclusão devolve escrow do projeto aberto e remove área protegida.
   const D = await register('diego16@exemplo.com');

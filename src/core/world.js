@@ -345,6 +345,7 @@ export const HISTORY_KINDS = {
   era: '🌅 Mudanças de era', diplomacia: '🤝 Diplomacia', mercado: '🌐 Mercado mundial',
   ambiente: '🌿 Meio ambiente', megaprojeto: '🏗️ Megaprojetos', espaco: '🚀 Espaço',
   cultura: '🎭 Cultura', objetivo: '🏆 Objetivos e legado', civilizacao: '👑 Civilização',
+  sociedade: '👥 Sociedade',
 };
 
 // ---------- Estado persistido (aditivo no save v3) ----------
@@ -832,6 +833,17 @@ export function refreshWorldDerived(state, now, knownMetrics) {
       productivity: clampW(numW(ecoFx.productivity), -0.03, 0.03),
       maintenance: clampW(numW(ecoFx.maintenance), -0.02, 0.04),
       tourism: clampW(numW(ecoFx.demand), -0.03, 0.05) });
+  }
+  // Fase 17: desenvolvimento humano limitado (cache de human.js; lido
+  // aqui sem import p/ não criar ciclo novo — padrão das Fases 13/16).
+  const humanFx = state.human && state.human.derivedCache;
+  if (humanFx && typeof humanFx === 'object') {
+    addFx({ satisfaction: clampW(numW(humanFx.satisfaction), -3, 3),
+      productivity: clampW(numW(humanFx.productivity), -0.03, 0.04),
+      research: clampW(numW(humanFx.research), 0, 0.05),
+      tourism: clampW(numW(humanFx.tourism), -0.02, 0.04),
+      idh: clampW(numW(humanFx.idh), -2, 4),
+      trade: clampW(numW(humanFx.demand), -0.02, 0.04) });
   }
   const spaceFx = state.space && state.space.derivedCache;
   if (spaceFx && typeof spaceFx === 'object') {

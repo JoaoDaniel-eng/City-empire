@@ -14,7 +14,7 @@ export const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.11.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional',
+    version: '1.12.0-beta · Sociedade, cultura e desenvolvimento humano · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -80,7 +80,7 @@ export const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.11.0-beta · Civilizations & eras offline · installable PWA · cloud optional',
+    version: '1.12.0-beta · Society, culture & human development · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -146,7 +146,7 @@ export const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.11.0-beta · Civilizaciones y eras sin conexión · PWA instalable · nube opcional',
+    version: '1.12.0-beta · Sociedad, cultura y desarrollo humano · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -315,6 +315,10 @@ export const MISSION_I18N = {
   a_eco_area_protegida: ['🏞️ Protected land', 'Create 3 protected areas', '🏞️ Tierra protegida', 'Crea 3 áreas protegidas'],
   a_eco_biodiversidade: ['🦋 Living balance', 'Reach average biodiversity 75', '🦋 Equilibrio vivo', 'Alcanza biodiversidad media 75'],
   a_eco_eventos: ['🌦️ Environmental response', 'Resolve 5 environmental events', '🌦️ Respuesta ambiental', 'Resuelve 5 eventos ambientales'],
+  a_hum_primeiro_programa: ['👥 People first', 'Complete 1 social or cultural program', '👥 La gente primero', 'Completa 1 programa social o cultural'],
+  a_hum_desenvolvimento: ['📈 Human development', 'Reach human development 70', '📈 Desarrollo humano', 'Alcanza desarrollo humano 70'],
+  a_hum_participacao: ['🗳️ Community voice', 'Decide 3 consultations or community demands', '🗳️ Voz de la comunidad', 'Decide 3 consultas o demandas comunitarias'],
+  a_hum_turismo: ['🧳 Desired destination', 'Reach tourism 60 (cultural, historical, natural and space)', '🧳 Destino deseado', 'Alcanza turismo 60 (cultural, histórico, natural y espacial)'],
 };
 
 let currentLanguage = 'pt-BR';

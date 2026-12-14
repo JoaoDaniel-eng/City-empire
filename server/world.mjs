@@ -56,6 +56,7 @@ import { ensureCivilizationState, tickCivilizations, civilizationView }
   from './civilizations.mjs';
 import { ensureEcosystemState, tickEcosystems, ecosystemView }
   from './ecosystems.mjs';
+import { ensureHumanState, tickHuman, humanView } from './human.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -346,6 +347,9 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   // Fase 16: ecossistemas regionais/planetários sobre o ambiente
   // global existente (aditivo, sem duplicar).
   ensureEcosystemState(state);
+  // Fase 17: sociedade/cultura/desenvolvimento humano por civilização
+  // simulada (aditivo, sem duplicar a sociedade da Fase 15).
+  ensureHumanState(state);
   return state;
 }
 
@@ -790,6 +794,9 @@ function tickDay(state, history) {
   // Fase 16: ecossistemas/biodiversidade/clima por região e planeta
   // (agregado, determinístico; alimenta o ambiente global existente).
   tickEcosystems(state, history);
+  // Fase 17: sociedade avançada/cultura/desenvolvimento humano
+  // (agregado, determinístico; crenças fictícias sem privilégio).
+  tickHuman(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -926,6 +933,38 @@ export function validateWorldState(state) {
       bad('ecosystems.series acima do teto');
     }
   }
+  // Fase 17 (quando presente): desenvolvimento humano dentro das faixas;
+  // crenças fictícias sem privilégio (postura plural é o padrão).
+  if (state.humanDev && state.humanDev.civs) {
+    for (const [civId, rec] of Object.entries(state.humanDev.civs)) {
+      for (const f of ['education', 'health', 'wellbeing', 'culture',
+        'tourism', 'trust', 'approval', 'participation', 'mobility',
+        'inequality', 'cohesion', 'laborQuality', 'techUnemployment',
+        'requalification', 'development']) {
+        if (!(rec[f] >= 0 && rec[f] <= 100)) {
+          bad(`humanDev.${civId}.${f} fora de 0..100`);
+        }
+      }
+      if (!(rec.lifeExpectancy >= 45 && rec.lifeExpectancy <= 95)) {
+        bad(`humanDev.${civId}.lifeExpectancy fora de 45..95`);
+      }
+      const classSum = rec.classes
+        ? (rec.classes.baixa || 0) + (rec.classes.media || 0)
+          + (rec.classes.alta || 0) : 0;
+      if (!(classSum > 90 && classSum < 110)) {
+        bad(`humanDev.${civId}.classes não soma ~100`);
+      }
+      const beliefSum = rec.belief && rec.belief.shares
+        ? Object.values(rec.belief.shares).reduce((a, v) => a + v, 0) : 0;
+      if (!(beliefSum > 90 && beliefSum < 110)) {
+        bad(`humanDev.${civId}.belief.shares não soma ~100`);
+      }
+    }
+    if (Array.isArray(state.humanDev.series)
+        && state.humanDev.series.length > 40) {
+      bad('humanDev.series acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -973,6 +1012,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
       .map(([k, v]) => [k, typeof v === 'number' ? round2(v) : v])),
     // Fase 16: ecossistemas por região/planeta + relatório ambiental.
     ecosystems: ecosystemView(state),
+    // Fase 17: sociedade/cultura/desenvolvimento humano por civilização.
+    humanDevelopment: humanView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1006,6 +1047,7 @@ export function createWorldService(db, options = {}) {
     catch { throw corruptError('state_json não é JSON válido'); }
     ensureCivilizationState(state); // migração aditiva Fase 15
     ensureEcosystemState(state); // migração aditiva Fase 16
+    ensureHumanState(state); // migração aditiva Fase 17
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

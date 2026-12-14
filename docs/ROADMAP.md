@@ -2,16 +2,17 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.11.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.12.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
 Fase 13, exploração espacial/colônias/civilização interplanetária e, na
 Fase 14, megaconstruções cósmicas/engenharia planetária/civilização
 interestelar, na Fase 15, civilizações autônomas e IA avançada por
-regras e, na Fase 16, ecossistemas complexos/biodiversidade/equilíbrio
-ambiental — `docs/FASE16.md`); ainda sem AAB, conta Play ou jogadores
-reais. Pacote 15–19 sequencial: Fases 17–19 só após validar/publicar a
+regras, na Fase 16, ecossistemas complexos/biodiversidade/equilíbrio
+ambiental e, na Fase 17, sociedade avançada/cultura/desenvolvimento
+humano — `docs/FASE17.md`); ainda sem AAB, conta Play ou jogadores
+reais. Pacote 15–19 sequencial: Fases 18–19 só após validar/publicar a
 anterior.
 Roadmap comercial: `docs/FASE7.md`.
 

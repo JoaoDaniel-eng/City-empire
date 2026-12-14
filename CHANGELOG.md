@@ -1,5 +1,38 @@
 # City Empire — Histórico de alterações
 
+## 1.12.0-beta — Fase 17, sociedade avançada, cultura e desenvolvimento humano (14/12/2026)
+- **Sociedade que evolui**: classes com mobilidade social, os 9 grupos
+  populacionais, comunidades, educação, saúde, segurança, lazer,
+  habitação e qualidade de vida integrados a economia, governo,
+  tecnologia, cultura/IDH, ecossistemas e espaço — índices compostos
+  com fórmula transparente e causas identificáveis.
+- **Cultura e identidade**: língua fictícia, tradições, festivais,
+  monumentos, arquitetura, gastronomia representativa, artes, música,
+  costumes e patrimônio do jogador e de cada civilização simulada,
+  com efeitos reais limitados.
+- **Crenças opcionais e respeitosas**: 6 tradições/filosofias fictícias
+  diversas; sociedade laica/plural é o padrão; nenhuma é obrigatória
+  ou privilegiada e não adotar nenhuma não penaliza (igualdade
+  mecânica provada por teste).
+- **Educação e saúde**: escolas, universidades, formação técnica,
+  pesquisa e intercâmbio afetando produtividade/inovação; prevenção,
+  hospitais e saúde pública ligados à poluição, com expectativa de
+  vida agregada.
+- **Trabalho e automação**: 12 profissões com demanda/salários;
+  automação desloca atividades e cria profissões qualificadas;
+  requalificação compensa o desemprego tecnológico.
+- **Entretenimento e turismo**: museus, cinemas, estádios, parques e
+  monumentos; turismo cultural, histórico, natural e espacial com
+  rotas, visitantes/receita limitados e festival celebrável.
+- **Participação popular**: pesquisas de opinião, demandas
+  comunitárias e consultas com consequências administrativas reais e
+  explicadas (nunca punição arbitrária).
+- **Servidor**: sociedade/cultura das civilizações simuladas no tick
+  do mundo vivo; projetos sociais/culturais com escrow/idempotência e
+  prestígio; schema v13 aditivo; abas 👥 Sociedade & cultura (Painel
+  Global) e 👥 Desenvolvimento (Online); 4 conquistas novas.
+  ~Zero jogadores reais, declarado na interface.
+
 ## 1.11.0-beta — Fase 16, ecossistemas complexos e biodiversidade (14/12/2026)
 - **Ecossistemas regionais dinâmicos**: Vale Central (suas cidades) + uma
   região por civilização simulada, com temperatura, umidade,

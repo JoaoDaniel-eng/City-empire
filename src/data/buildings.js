@@ -220,6 +220,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_eco_area_protegida', title: '🏞️ Terra protegida', desc: 'Crie 3 áreas protegidas', metric: 'eco16Protected', target: 3, rewardCoins: 18000, rewardGems: 30 },
   { id: 'a_eco_biodiversidade', title: '🦋 Equilíbrio vivo', desc: 'Alcance biodiversidade média 75', metric: 'eco16Biodiversity', target: 75, rewardCoins: 30000, rewardGems: 45 },
   { id: 'a_eco_eventos', title: '🌦️ Resposta ambiental', desc: 'Resolva 5 eventos ambientais', metric: 'eco16Events', target: 5, rewardCoins: 20000, rewardGems: 35 },
+  // Fase 17: sociedade avançada, cultura e desenvolvimento humano
+  { id: 'a_hum_primeiro_programa', title: '👥 Gente em primeiro lugar', desc: 'Conclua 1 programa social ou cultural', metric: 'hum17Programs', target: 1, rewardCoins: 12000, rewardGems: 25 },
+  { id: 'a_hum_desenvolvimento', title: '📈 Desenvolvimento humano', desc: 'Alcance desenvolvimento humano 70', metric: 'hum17Development', target: 70, rewardCoins: 30000, rewardGems: 45 },
+  { id: 'a_hum_participacao', title: '🗳️ Voz da comunidade', desc: 'Decida 3 consultas ou demandas comunitárias', metric: 'hum17Consultations', target: 3, rewardCoins: 18000, rewardGems: 30 },
+  { id: 'a_hum_turismo', title: '🧳 Destino desejado', desc: 'Alcance turismo 60 (cultural, histórico, natural e espacial)', metric: 'hum17Tourism', target: 60, rewardCoins: 24000, rewardGems: 40 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

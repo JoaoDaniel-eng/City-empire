@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 const MIGRATIONS = [
   `
@@ -1313,6 +1313,54 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_eco_protected_owner ON eco_protected_areas(owner_id, status);
   CREATE INDEX IF NOT EXISTS idx_eco_history_created ON eco_history(id);
   `,
+  // Fase 17: sociedade avançada/cultura/desenvolvimento humano (projetos
+  // sociais/culturais com escrow, prestígio social). Migração apenas
+  // ADITIVA: tabelas hum_* novas; o estado social vive no world_state
+  // (campos aditivos). Crenças fictícias não geram tabela nem privilégio.
+  `
+  CREATE TABLE IF NOT EXISTS hum_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS hum_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS hum_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    civ_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS hum_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES hum_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS hum_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_hum_projects_owner ON hum_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_hum_contributions_project ON hum_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_hum_history_created ON hum_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1343,7 +1391,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'civ_history',
   // Fase 16 (ecossistemas): tabelas com id gerado pelo banco
   'eco_projects', 'eco_contributions', 'eco_protected_areas',
-  'eco_history']);
+  'eco_history',
+  // Fase 17 (desenvolvimento humano): tabelas com id gerado pelo banco
+  'hum_projects', 'hum_contributions', 'hum_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

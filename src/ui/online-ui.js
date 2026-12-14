@@ -117,7 +117,7 @@ function onlineTabsHtml() {
     ['sociedade', '🌐 Sociedade'],
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
-    ['ecossistemas', '🌿 Ecossistemas'],
+    ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -173,7 +173,7 @@ async function onlineRender() {
     sociedade: onlineRenderSociety,
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
-    ecossistemas: onlineRenderEcosystems,
+    ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3008,3 +3008,125 @@ async function onlineRenderEcosystems() {
   });
 }
 
+
+// Fase 17: sociedade/cultura/desenvolvimento humano no servidor.
+async function onlineRenderHuman17() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/human-development/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '👥 Este servidor ainda não tem sociedade avançada (Fase 17). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para investir em desenvolvimento humano.'
+        : '👥 Servidor indisponível agora. O espelho offline continua no Painel Global 🌍 (aba 👥 Sociedade & cultura).';
+    onlineTabBody(`<div class="online-card"><h3>👥 Sociedade & cultura</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="hum17-retry">Tentar de novo</button>
+      <button class="act-btn" id="hum17-account">👤 Ir para a conta</button></div></div>`);
+    $('hum17-retry').onclick = () => onlineRender();
+    $('hum17-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const hum = d.humanDevelopment || {};
+  const idx = hum.indices || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>👥 Sociedade & cultura (servidor)</h3>
+    <p>Sociedade, cultura e desenvolvimento humano das 6 civilizações
+    <b>simuladas</b> evoluem no servidor: educação, saúde, trabalho com
+    automação e requalificação, turismo, participação popular e crenças
+    fictícias opcionais sem privilégio — por regras determinísticas.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>📈 Desenvolvimento humano <b>${Math.round(idx.development || 0)}</b>
+    · 🎓 educação <b>${Math.round(idx.education || 0)}</b>
+    · 🏥 saúde <b>${Math.round(idx.health || 0)}</b>
+    · 🎭 cultura <b>${Math.round(idx.culture || 0)}</b>
+    · 🧳 turismo <b>${Math.round(idx.tourism || 0)}</b>
+    · confiança <b>${Math.round(idx.trust || 0)}</b>
+    · mobilidade <b>${Math.round(idx.mobility || 0)}</b>
+    · expectativa de vida <b>${Math.round(idx.lifeExpectancy || 0)} anos</b><br>
+    <span class="online-note">${esc(hum.developmentFormula || '')}</span><br>
+    <span class="online-note">${(hum.causes || []).map(esc).join(' ')}</span></p>
+    <p>🏅 Meu prestígio social: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) p/ investir'}</p>
+    <label class="online-check"><input type="checkbox" id="hum17-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio social</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking social (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>🌍 Civilizações (simuladas): cultura e sociedade</h3>
+    ${(hum.civilizations || []).map((c) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(c.symbol)} ${esc(c.civName)} <small>(simulada)</small> · desenvolvimento <b>${Math.round(c.indices.development)}</b></div>
+      <div class="desc">Capital ${esc(c.capital)} · língua ${esc(c.language)} · 🎪 ${esc(c.festival)} · 🗿 ${esc(c.monument)}<br>
+      🍽️ ${esc(c.gastronomy)} · 🎨 ${esc(c.arts)} · 🎵 ${esc(c.music)}<br>
+      🎓 educação ${Math.round(c.indices.education)} · 🏥 saúde ${Math.round(c.indices.health)}
+      · 🎭 cultura ${Math.round(c.indices.culture)} · 🧳 turismo ${Math.round(c.indices.tourism)}
+      · confiança ${Math.round(c.indices.trust)} · mobilidade ${Math.round(c.indices.mobility)}
+      · desemprego tecnológico ${Math.round(c.indices.techUnemployment)}%<br>
+      🕊️ ${esc(c.belief.recognizedName || 'Plural')} — ${esc(c.belief.note)}<br>
+      <span class="online-note">${(c.causes || []).map(esc).join(' · ')}</span></div>
+      </div></div></div>`).join('')}
+    </div>`;
+  html += `<div class="online-card"><h3>👥 Projetos sociais e culturais (escrow)</h3>
+    ${(d.projects || []).map((project) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+      <div class="desc">Status <b>${esc(project.status)}</b> · meta 🪙 ${fmt(project.goalCoins)}
+      · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)<br>
+      <span class="online-note">${esc(project.note)}</span></div></div></div>
+      ${project.status === 'open' ? `<div class="actions">
+        <input class="online-input" type="number" min="1" value="20000" id="hum17-contrib-${project.id}" style="max-width:130px">
+        <button data-hum17-contribute="${project.id}">Contribuir (escrow)</button>
+        <button data-hum17-cancel="${project.id}">Cancelar e devolver escrow</button></div>` : ''}
+      </div>`).join('') || '<p class="online-note">Nenhum projeto social ainda.</p>'}
+    <div class="section-title">Novo projeto</div>
+    <label class="field-label">Civilização (simulada)</label>
+    <select class="online-input" id="hum17-project-civ">${(hum.civilizations || [])
+      .map((c) => `<option value="${c.civId}">${esc(c.civName)} (simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="hum17-project-kind">${Object.entries(hum.projectKinds || {})
+      .map(([id, def]) => `<option value="${id}">${esc(def.name)} — ${esc(def.desc)}</option>`).join('')}</select>
+    <input class="online-input" id="hum17-project-title" maxlength="80" placeholder="Ex.: Bolsas técnicas para o vale">
+    <label class="field-label">Meta (moedas)</label>
+    <input class="online-input" id="hum17-project-goal" type="number" min="1000" value="100000">
+    <div class="online-row"><button class="act-btn primary" id="hum17-project-create">Abrir projeto</button></div>
+    </div>`;
+  onlineTabBody(html);
+  $('hum17-ranking-optin').onchange = (event) => act(
+    onlineClient.api('/api/human-development/ranking', { method: 'POST',
+      body: { optIn: event.target.checked } }), 'Preferência salva.');
+  $('hum17-project-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/human-development/projects', { method: 'POST', body: {
+      civId: $('hum17-project-civ').value, kind: $('hum17-project-kind').value,
+      title: $('hum17-project-title').value,
+      goalCoins: Number($('hum17-project-goal').value) || 0,
+      idempotencyKey: makeIdempotencyKey('hum17-project') } }),
+    'Projeto social aberto! 👥');
+  };
+  document.querySelectorAll('[data-hum17-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/human-development/projects/${btn.dataset.hum17Contribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`hum17-contrib-${btn.dataset.hum17Contribute}`).value) || 0,
+          idempotencyKey: makeIdempotencyKey('hum17-contrib') } }),
+      'Contribuição registrada em escrow.');
+    };
+  });
+  document.querySelectorAll('[data-hum17-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/human-development/projects/${btn.dataset.hum17Cancel}/cancel`,
+      { method: 'POST', body: {} }), 'Escrow devolvido.');
+  });
+}

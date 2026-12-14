@@ -55,6 +55,9 @@ export const BACKUP_TABLES = [
   // Fase 16 (ecossistemas; projetos antes das contribuições)
   'eco_settings', 'eco_profiles', 'eco_projects', 'eco_contributions',
   'eco_protected_areas', 'eco_history',
+  // Fase 17 (desenvolvimento humano; projetos antes das contribuições)
+  'hum_settings', 'hum_profiles', 'hum_projects', 'hum_contributions',
+  'hum_history',
 ];
 
 function checksumOf(tables) {

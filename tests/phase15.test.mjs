@@ -355,7 +355,7 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('F15 servidor: versão atual, schema >= v11, endpoints públicos', async () => {
-  assert.ok(BETA_VERSION >= '1.11.0-beta');
+  assert.ok(BETA_VERSION >= '1.12.0-beta');
   assert.ok(SCHEMA_VERSION >= 11);
   const version = await api('/api/version');
   assert.equal(version.data.version, BETA_VERSION);

@@ -41,6 +41,10 @@ import {
 import {
   ensureEcosystems, ecoEmpireTick, ecoOffline, ecoMetric,
 } from './ecosystems.js';
+// Fase 17: sociedade avançada/cultura/desenvolvimento humano (mesmo padrão).
+import {
+  ensureHuman, humanEmpireTick, humanOffline, humanMetric,
+} from './human.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -761,6 +765,7 @@ export function accrue(state, now, rng) {
     cosmosEmpireTick(state, dtMin, now); // Fase 14: cósmico a cada ≥60 min sim.
     civEmpireTick(state, dtMin, now); // Fase 15: civilizações autônomas (dia = 24h sim.)
     ecoEmpireTick(state, dtMin, now); // Fase 16: ecossistemas (dia = 24h sim.)
+    humanEmpireTick(state, dtMin, now); // Fase 17: sociedade/cultura (dia = 24h sim.)
   }
   return dtMin;
 }
@@ -916,6 +921,8 @@ export function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...civOffline(state, result, now)];
   // Fase 16: ecossistemas/clima dentro do mesmo teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...ecoOffline(state, result, now)];
+  // Fase 17: sociedade/cultura/desenvolvimento dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...humanOffline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -931,6 +938,7 @@ export function getMetric(state, metric, now) {
   if (metric.startsWith('cosmos')) return cosmosMetric(state, metric); // Fase 14
   if (metric.startsWith('civ15')) return civMetric(state, metric); // Fase 15
   if (metric.startsWith('eco16')) return ecoMetric(state, metric, now); // Fase 16
+  if (metric.startsWith('hum17')) return humanMetric(state, metric, now); // Fase 17
   return s[metric] || 0;
 }
 export function missionProgress(state, mission, now) {
@@ -1256,6 +1264,7 @@ export function ensureEmpire(state, now) {
   ensureCosmos(state, now); // Fase 14: megaconstruções/interestelar (aditivo)
   ensureCivilizations(state, now); // Fase 15: civilizações autônomas (aditivo)
   ensureEcosystems(state, now); // Fase 16: ecossistemas/clima (aditivo)
+  ensureHuman(state, now); // Fase 17: sociedade/cultura (aditivo)
   nextCityUid = Math.max(nextCityUid,
     ...e.cities.map((c) => (parseInt(String(c.id).split('-')[1], 10) || 0) + 1), 2);
   nextRouteUid = Math.max(nextRouteUid,
@@ -1763,6 +1772,7 @@ export function migrateState(parsed, now) {
   if (parsed.cosmos && typeof parsed.cosmos === 'object') delete parsed.cosmos._v14; // Fase 14: renormalizar
   if (parsed.civilizations && typeof parsed.civilizations === 'object') delete parsed.civilizations._v15; // Fase 15: renormalizar
   if (parsed.ecosystems && typeof parsed.ecosystems === 'object') delete parsed.ecosystems._v16; // Fase 16: renormalizar
+  if (parsed.human && typeof parsed.human === 'object') delete parsed.human._v17; // Fase 17: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
