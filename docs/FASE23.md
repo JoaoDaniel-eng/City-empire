@@ -198,7 +198,31 @@ workspace (snapshot do conector é UTF-8).
 
 ## Produção verificada
 
-_(preenchido após snapshot-push e deploy — ver relatório da fase)_
+Snapshot-push em dois commits (código/docs/testes
+`996161fd7754a0f414e66e49e7c2d344e9ccb6a5`, build
+`260d6ab5dd943030c08508d13931584d5cb18eb3`) e deploy automático no
+Render verificado em 14/12/2026:
+
+- `/health`: `1.18.0-beta`, schema v19, Postgres, production.
+- `/` HTTP 200 com build F23 (`renderPhen23`, 1.18.0-beta);
+  `/sobre` HTTP 200.
+- `/api/version`: `cosmicPhenomena: true`.
+- `/api/world`: campo `phenomena` com 6 civilizações simuladas.
+- `/api/phenomena/report`: 200, civilizações simuladas rotuladas e
+  nota de honestidade (~zero jogadores reais).
+- Conta descartável criada, sincronizada (estágio 3, centros 2,
+  descobertas 1 lidos do save), ranking vazio antes do opt-in;
+  projeto colaborativo criado em escrow (500 mil), contribuição de
+  600 mil concluiu a meta de 1 milhão: moedas 5.000.000 →
+  4.000.000 (excedente de 100 mil devolvido), ciência do save
+  100 → 1.000 pontos (divisão creditada no pool existente),
+  prestígio do servidor 24; opt-in de ranking funcionou;
+  suspender/retomar/cancelar funcionaram com reembolso de
+  180.000 (90% de 200.000). Conta descartável excluída ao final.
+- Resíduos históricos declarados: os projetos concluído/cancelado,
+  contribuições e histórico da conta descartável permanecem como
+  registro histórico no banco de produção (sem conta associada
+  ativa); nenhum outro resíduo.
 
 ## Relação com o GDD
 
