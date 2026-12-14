@@ -1,0 +1,54 @@
+# City Empire — Roadmap de evolução (Fase 6)
+
+Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
+data: cada item entra quando o anterior estiver estável e medido.
+Estado em 13/12/2026: **1.1.1-beta, não publicado** (sem deploy, AAB,
+conta Play ou jogadores reais).
+
+## Agora (destravar o lançamento)
+
+1. **Deploy** — Joao criar o repositório privado `city-empire` no GitHub
+   e liberar o App; subir Render + Neon (já autorizado), validar na URL
+   pública, backup externo e ensaio de restauração em homologação.
+2. **Playtest do Joao** + teste em aparelhos Android reais (ritmo de
+   moedas, toque, desempenho em celular de entrada).
+3. **Google Play** — conta de desenvolvedor, AAB assinado via Capacitor,
+   testes internos → fechados → abertos → lançamento gradual.
+
+## Curto prazo (estabilidade e qualidade de vida)
+
+- Monitoramento externo de disponibilidade e alertas fora do painel.
+- E-mail de recuperação (SMTP) e, se fizer sentido, login com Google.
+- Traduzir textos novos (Fases 5–6) para EN/ES.
+- Seletor completo de atribuição de gestores; cobertura de serviços por
+  região exibida serviço a serviço.
+- Exportar/importar save pelo jogador; armazenar/desfazer construção;
+  limite de construtores.
+
+## Médio prazo (conteúdo e sistemas)
+
+- Módulos 5.3–5.7: economia global entre jogadores, geopolítica
+  profunda, finanças avançadas (crédito/dívida), editor completo de
+  mapas com compartilhamento moderado, escalabilidade.
+- Catálogo rumo a 60+ edifícios; regiões costeira, montanhosa e turística.
+- Ruas editáveis e veículos animados; políticas municipais completas;
+  prestígio/endgame.
+- Monetização justa (Billing) e anúncios recompensados **somente** com
+  economia validada por jogadores reais — nunca simulados.
+
+## Longo prazo (expansões)
+
+- Multiplayer mais profundo (cooperação, competições entre alianças),
+  múltiplas civilizações, editor de cenários da comunidade.
+- Infraestrutura: escalar instâncias/filas/cache apenas com demanda
+  medida; custo sempre atrás da receita/uso real.
+
+## Governança
+
+- Toda mudança relevante atualiza: `CHANGELOG.md`, `docs/STATUS.md`,
+  API/segurança/operação quando aplicável e este roadmap.
+- Experimentos A/B registrados com hipótese, métrica, resultado e
+  decisão; nunca para induzir gasto.
+- Sugestões da comunidade passam por triagem (categoria + relevância por
+  votos) e avaliação técnica/design — nenhuma entra automaticamente.
+- Revisão mensal: custos, alertas, telemetria, satisfação e prioridades.

@@ -1,0 +1,10 @@
+node_modules/
+.env
+server/data/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+backups/
+server/data/backups/
+*.backup.json

@@ -1,0 +1,416 @@
+# City Empire — Status honesto por fase
+
+Última atualização: 2026-12-13 · Regra: nada é "concluído" sem teste (GDD §18.5).
+
+## Fase 0 — Viabilidade técnica ✅
+
+- [x] Ferramentas do ambiente verificadas de verdade (Node 24 ✅, Chromium ✅;
+      Unity/Godot/Flutter/Java/Android SDK ❌)
+- [x] Engine/stack escolhida e justificada → `docs/FASE0-VIABILIDADE.md`
+- [x] Arquitetura modular orientada a dados definida e aplicada
+- [x] Estrutura de dados e estratégia de salvamento definidas
+- [x] Limitações, riscos e cronograma documentados
+
+## Fase 1 — Protótipo funcional ✅ (jogável)
+
+Implementado **e** testado (27/27 testes `node:test` + verificação visual
+headless 390×844, sem erros de console — ver `screenshots/`):
+
+- [x] Tela inicial com logotipo City Empire, Continuar (com nome/saldo da
+      cidade salva), Nova cidade com confirmação, Configurações (som) e
+      transição suave para o jogo
+- [x] Mapa isométrico diagonal, arrastar, zoom por pinça/botões/roda,
+      centralizar e **limites de câmera** (mapa não sai da tela)
+- [x] Grade com alinhamento, pré-visualização (fantasma verde/vermelho),
+      sem sobreposição, prefeitura 2×2 única
+- [x] Prefeitura e primeira residência gratuitas; primeiro comércio com moedas
+- [x] 8 edifícios: Prefeitura, Residência, Mercado, Oficina/Indústria, Parque,
+      Escola, Posto de Saúde, Usina — custo, tempo, rendimento/capacidade,
+      empregos, energia, satisfação e visual próprio em Canvas (sem assets)
+- [x] Início com 5.000 moedas e 100 gemas (configurável em `src/data/`)
+- [x] Temporizador de construção visível; acelerar com gemas (1 gema = 30s)
+- [x] Produção automática acumulando com teto; coleta por toque no balão `$`
+- [x] Melhoria até nível 5 (custo crescente, mais rendimento/capacidade,
+      prédio mais alto + estrelas, faixa decorativa no nível 3+, faixa
+      dourada/plinto no 4+, antena piscante no 5) e botão **⬆️ Melhorar**
+      com lista funcional de edifícios melhoráveis
+- [x] Demolição com reembolso de 50%; mover edifício; prefeitura protegida
+- [x] **Rotação em 4 direções** (botão Girar ao posicionar/mover e no painel;
+      porta, toldo, bandeira e parque mudam de face; persistida no save)
+- [x] **Histórico econômico** (últimas 50 movimentações: construir, coletar,
+      melhorar, demolir, expandir, acelerar, missão, offline) com painel 🧾
+- [x] **Nome da cidade** editável na Prefeitura, exibido na HUD e na tela
+      inicial, persistido (padrão: Nova Aurora)
+- [x] População **gradual** (moradores chegam aos poucos rumo ao alvo de
+      moradia+empregos, também offline, sem duplicar) e satisfação simples
+      (lazer/serviços/emprego/energia) afetando a produtividade
+- [x] Energia: usina gera, edifícios consomem, déficit derruba produção
+- [x] Expansão territorial limitada: 8×8 → 12×12 (🪙800) → 16×16 (🪙2.500)
+- [x] Salvamento persistente em `localStorage` com versão de save,
+      recuperação de save corrompido (com aviso) e **migração de saves
+      antigos** sem rotação/ledger/nome/população (sem perder progresso)
+- [x] Progresso offline ao reabrir, teto de 8h, modal com o ganho
+- [x] HUD: nome da cidade + nível (toque abre a Prefeitura com população/
+      capacidade/alvo, satisfação, empregos, produção, energia, território),
+      moedas, gemas, população atual/capacidade, satisfação, produção/min
+- [x] Efeito de construção com andaime, poeira animada e barra de progresso;
+      sombras sob edifícios; balão de coleta animado
+- [x] 8 missões iniciais com progresso e recompensa resgatável
+- [x] Relatório da cidade (⚙️), sons WebAudio com liga/desliga
+- [x] Tutorial guiado nos primeiros passos
+- [x] Moradores animados simplificados, nuvens, fumaça da indústria
+- [x] Arquivo único `city-empire.html` idêntico ao jogo testado (build a
+      partir dos mesmos módulos)
+
+### Não incluído na Fase 1 (de propósito, conforme GDD §17–18)
+
+- Armazenamento temporário de construções e desfazer (Fase 2)
+- Limite de construtores simultâneos (Fase 2)
+- Ruas/transporte/veículos, regiões nomeadas (Fase 2)
+- Gestores, eventos, especializações, raridades (Fase 2)
+- Contas, nuvem, multiplayer, compras, anúncios (Fases 3–4, sem simulação)
+
+## Fase 2 — Primeira versão completa ✅ (jogável, aguardando playtest)
+
+Implementado **e** testado (48/48 testes `node:test`, sendo 27 da Fase 1
+preservados + 21 novos; verificação visual headless 390×844, 16 capturas em
+`screenshots/`, sem erros de console):
+
+### Concluídas
+- [x] **46 edifícios** construíveis nas 7 categorias (Residencial 6, Comercial 7,
+      Industrial 8, Serviços 8, Lazer 6, Infraestrutura 7, Monumentos 4),
+      orientados a dados: custo, tempo, tamanho (1×1 e 2×2), função distinta,
+      manutenção, empregos, energia/água, poluição/verde, desbloqueio por nível
+      da cidade (1–6, menu mostra 🔒 com requisito), visual próprio
+      (cor/telhado/forma/detalhe/ícone) + evolução por nível
+- [x] Menu de construção por **categorias (abas) + busca**
+- [x] **Especialização** no nível 3 (escolha entre 2 bônus por categoria,
+      persistida, efeito mensurável)
+- [x] **4 regiões** reais (quadrantes do mapa 16×16, tingidas e nomeadas):
+      Centro, Residencial, Comercial, Industrial; desbloqueio progressivo
+      (expansão + nível + moedas), trava de construção em região fechada,
+      **afinidade +25%** na região certa sem punição fora dela, painel de
+      regiões; dados preparados p/ costeira/montanhosa/turística futuras
+- [x] **Economia avançada**: impostos (população + comércio), salários,
+      manutenção por edifício, orçamento municipal liquidado no tick e no
+      offline sem duplicar, piso de tesouro em 0 (sem espiral de falência,
+      déficit registrado), ledger agregado a cada 5 min simulados, painel
+      financeiro com receita/despesa/impostos/salários/manutenção/líquido e
+      edifícios mais/menos lucrativos
+- [x] **Cadeia produtiva e logística** (híbrida): fazenda/mineradora →
+      matéria-prima → fábricas/oficina → produtos → comércio consome e vende
+      85% sem estoque até 115% com estoque; depósitos/centro de distribuição
+      dão capacidade de estoque; caminhões como capacidade logística
+      (unid./min, melhorável com garagem/centro) limitando processamento e
+      entregas; estoques persistem, respeitam teto, nunca negativos, offline ok
+- [x] **População**: classes baixa/média/alta por tipo de moradia, migração
+      gradual, capacidade, empregos/vagas/desemprego, salário médio de
+      referência, 10 necessidades com indicador e fonte real (moradia,
+      alimentação, saúde, educação, segurança, lazer, transporte, emprego,
+      comércio, meio ambiente), satisfação influenciando migração/produtividade,
+      distribuição por região, painel apontando os maiores problemas
+- [x] **Gestores**: recrutamento por moedas com sorteio de raridade
+      (comum 55% → lendária 2%, probabilidades nos dados e na UI),
+      contratar/demitir, nível/XP com o tempo, estrelas, fragmentos,
+      duplicata vira fragmentos, habilidades com bônus mensurável
+      (produção/manutenção/logística/satisfação/serviços/impostos),
+      atribuição a categoria/região/função, interface completa, RNG injetável
+- [x] **Serviços públicos**: saúde, educação, segurança, bombeiros, energia,
+      água, saneamento, transporte, limpeza (+lazer) com capacidade,
+      cobertura % vs população, influência regional (afinidade + cobertura por
+      região calculada), empregos, manutenção, qualidade por nível e efeito
+      nas necessidades; painel de serviços com gargalos
+- [x] **Meio ambiente e crises**: poluição (indústria) × verde/reciclagem →
+      qualidade ambiental afetando satisfação; 4 crises ocasionais raras
+      (cooldown 2h, população mínima 30) com decisão de 2 opções e
+      consequências reais proporcionais, testáveis com RNG semeado
+- [x] **Missões/progressão**: 13 permanentes, diárias e semanais geradas pela
+      data com reset por período, 8 conquistas, objetivos de expansão/economia/
+      população/desenvolvimento, desbloqueios por nível da cidade (1–10)
+- [x] **Evento local sazonal** (sem servidor): 4 eventos por estação do ano,
+      3 etapas, fichas de evento como moeda própria persistida e trocável,
+      colecionável ao completar; UI/docs deixam claro que evento online é Fase 3
+- [x] **Central de relatórios**: financeiro, população, produção/estoques,
+      serviços, gestores, regiões, desenvolvimento e histórico, sem
+      sobrecarregar a HUD vertical
+- [x] **Compatibilidade**: save da Fase 1 (v1) migra p/ v2 sem perder a cidade
+      (regiões com edifícios já vêm abertas); round-trip de todos os sistemas
+      novos testado
+
+### Parcialmente implementadas (honesto)
+- [~] Ruas/tráfego/transporte público visual: transporte existe como serviço
+      (terminal, cobertura, necessidade) e logística abstrata, mas **sem ruas
+      desenhadas nem veículos animados** no mapa
+- [~] Cobertura de serviço por região é calculada e a afinidade regional
+      afeta a capacidade, mas o painel mostra a cobertura **da cidade** (a
+      quebra por região aparece na população, não serviço a serviço)
+- [~] Atribuição de gestor pela UI cicla opções úteis (categoria da
+      habilidade → centro → industrial → função → nenhuma); a simulação aceita
+      qualquer categoria/região/função, mas não há seletor completo na tela
+- [~] Balanceamento é de partida, validado por simulação automatizada de
+      sanidade (abaixo) — **não** é valor definitivo sem playtest real
+
+### Pendentes
+- [ ] Playtest real do Joao (ritmo de moedas, tempos, toque) e ajuste fino
+- [ ] Teste em aparelho Android real (impossível neste ambiente)
+- [ ] Exportar/importar save (backup manual)
+- [ ] Armazenar construção temporariamente e desfazer; limite de construtores
+- [ ] Ruas editáveis + tráfego visual; políticas municipais (alíquotas etc.)
+- [ ] Mais edifícios até 60 e regiões costeira/montanhosa/turística
+
+### Modificadas em relação ao plano
+- Regiões são quadrantes fixos do mapa final 16×16 (a cidade nasce no Centro
+  8×8 e as expansões revelam as outras), em vez de mapas separados — mantém
+  uma cidade só, contínua e compatível com saves da Fase 1
+- Caminhões/rotas são capacidade logística abstrata (unid./min), conforme a
+  simulação híbrida do GDD, sem veículo individual simulado
+
+### Bloqueadas por limitação técnica
+- APK/AAB: ambiente sem Java/Android SDK (Fase 4 via Capacitor)
+- Contas, nuvem, compras, anúncios, multiplayer, evento online: Fase 3+
+  por decisão do GDD — nada simulado/fingido
+
+### Números medidos (reais, 2026-12-13)
+- Testes: **48/48 passaram** (`npm test`), cobrindo os 20 cenários
+  obrigatórios da Fase 2 (desbloqueio, regiões, evolução, produção/consumo,
+  receitas/despesas, impostos/salários, cadeia, armazenamento, logística,
+  população, satisfação, emprego/desemprego, contratar gestor, bônus de
+  gestor, cobertura, poluição, missões, save completo, compatibilidade
+  Fase 1, desempenho)
+- Desempenho: tick de simulação com **200 edifícios = ~0,7 ms/tick**
+  (média de 100 ticks neste ambiente; meta de quadro é 16 ms)
+- Balanceamento (simulação de sanidade automatizada): cidade inicial
+  (prefeitura+residência+mercado) em 2h simuladas coletou **1.190 moedas**,
+  saldo foi de 4.700 → **5.855**, população 10, líquido do orçamento
+  **−0,28/min** (coberto com folga pela produção de 11,0/min) — progressão
+  sem compras reais viável; 1ª expansão (800) pagável dentro das 2h
+- Arquivo único jogável: `city-empire.html` (~162 KB, sem internet)
+- Bugs encontrados e corrigidos nesta fase: moedas fracionárias vindas da
+  liquidação financeira (agora fração acumula e moeda é inteira); barra
+  inferior com 5 botões estourando a tela (CSS compactado); cidade de
+  demonstração não montava edifícios caros por falta de saldo (demo ajustada);
+  tick recalculava estatísticas p/ checar crise (reaproveita as do tick)
+
+## Fase 3 — Infraestrutura online e beta fechado ✅ (backend real local; deploy pendente)
+
+Backend real e testado localmente (`server/`, Node puro; Postgres via
+`DATABASE_URL`/Neon em produção, SQLite local no desenvolvimento — mesma
+interface e schema). **Deploy na nuvem ainda não executado nesta entrega**
+(Joao autorizou Render + Neon gratuitos; passos exatos em `docs/DEPLOY.md`,
+execução na conversa principal). Nada fictício: sem Google, sem e-mail, sem
+push e sem compras simuladas.
+
+### Concluídas (implementadas e testadas)
+
+- [x] Contas: cadastro e-mail+senha (scrypt), login, logout revogável,
+      convidado automático, vínculo guest→e-mail preservando progresso,
+      recuperação por código de uso único, exclusão de conta e exportação
+      de dados (LGPD, `docs/PRIVACIDADE.md`)
+- [x] Sincronização com revisão/ETag, conflito 409 com escolha do jogador
+      (nunca sobrescreve em silêncio), idempotency-key anti-duplicação,
+      registro de syncs, validação de save no servidor com a simulação real
+- [x] Segurança: rate limit, corpo limitado, CORS restrito, headers/CSP,
+      papéis player/admin, auditoria, segredos só por ambiente
+      (`docs/SEGURANCA.md`)
+- [x] Eventos online pelo relógio do servidor (calendário, progresso,
+      resgate único creditado pelo servidor, ranking, histórico)
+- [x] Social: busca, amizades, visita somente leitura, perfil público/
+      privado, presente com limite diário, bloqueio e denúncia
+- [x] Rankings validados no servidor (nível/população/desenvolvimento/
+      economia/conquistas/evento)
+- [x] Notícias/avisos, tickets de suporte/feedback, caixa de notificações
+      com preferências respeitadas
+- [x] Painel administrativo separado (`/admin`): contas, cidades, eventos,
+      notícias, missões (catálogo), compras (vazio, sem compra real),
+      métricas/saúde, denúncias, tickets, auditoria e suspeitas
+- [x] Monitoramento: `/health`, métricas agregadas, logs estruturados
+- [x] Cliente: painel Online (conta/eventos/rankings/amigos/notícias/
+      suporte/avisos), estado offline/indisponível claro, URL da API
+      configurável, sync ao abrir/fechar, arquivo único offline intacto
+- [x] Deploy pronto: `render.yaml` (free, Virgínia, health check, env vars
+      sem segredos), `Dockerfile`, `.env.example`, `docs/API.md`,
+      `docs/DEPLOY.md`, `docs/BETA.md`
+
+### Parcialmente implementadas / pendentes (honesto)
+
+- [ ] **Deploy real Render + Neon** e validação na URL pública (autorizado,
+      execução fora desta entrega) — o caminho Postgres foi testado sobre
+      Postgres emulado (pg-mem), não contra o Neon de verdade
+- [ ] Login com Google (OAuth não configurado; botão desabilitado na UI)
+- [ ] Recuperação por e-mail (sem SMTP; vale o código de recuperação)
+- [ ] Push Android (sem FCM/APK; notificações na caixa do jogo)
+- [ ] Teste de carga, aparelhos Android variados, backup do Neon exercitado
+- [ ] Compras de teste (Google Play Billing) — Fase 4, após economia estável
+
+### Bloqueadas por limitação técnica
+
+- APK/AAB de testes: ambiente sem Java/Android SDK (Fase 4 via Capacitor)
+
+### Bugs encontrados e corrigidos nesta fase
+
+- Exclusão de conta quebrava por ordem de chaves estrangeiras (tickets com
+  mensagens) → exclusão transacional na ordem certa
+- Corpo gigante (413) respondido sem drenar derrubava a conexão e
+  envenenava o pool de sockets (ECONNRESET em requisição posterior) →
+  servidor drena o corpo antes de responder
+- Painel Online abria atrás da tela inicial (z-index) → empilhamento
+  corrigido e capturas refeitas
+
+### Números medidos (reais, 2026-12-13)
+
+- `npm test` → **67 testes, 67 passaram, 0 falharam** (48 das Fases 1–2 +
+  18 de integração do backend SQLite cobrindo os 21 cenários obrigatórios +
+  1 do caminho Postgres via pg-mem)
+- Verificação visual mobile 390×844 com servidor local: capturas 17–23
+  (tela inicial beta, conta/sync como convidado revisão 0→1, eventos,
+  rankings, amigos, notícias, login admin), **nenhum erro de console**
+
+## Fase 4 — Lançamento 1.0 ⏳ pendente
+
+- [ ] Empacotamento Android via Capacitor → APK/AAB (exige Android SDK)
+- [ ] Ícone do app, idiomas PT/EN/ES, acessibilidade completa
+- [ ] Política de privacidade + LGPD, testes em aparelhos reais, Google Play
+
+## Fase 5 — Expansões 🟡 (módulos 5.1 + 5.2 entregues; ver seção no fim)
+
+- [x] Império local, alianças, marketplace, diplomacia, era futurista e
+      programa espacial (detalhes e pendências no fim deste arquivo)
+
+## Registro de verificação (2026-12-13)
+
+- `node --test tests/sim.test.mjs` → **19 testes, 19 passaram, 0 falharam**
+  (economia, coleta, melhoria, demolição/reembolso, grade/sobreposição,
+  população, satisfação/energia, expansão, offline com teto, save corrompido,
+  missões, acelerar com gemas).
+- Verificação visual: Chromium headless com emulação mobile 390×844 via CDP
+  (`tools/screenshot.mjs`), 5 capturas em `screenshots/` conferidas
+  visualmente, incluindo o fluxo jogável pela UI (cidade nova → construir
+  Prefeitura e Residência grátis → save gravado); **nenhum erro de console**.
+  Ajustes feitos após a 1ª captura: zoom inicial (cidade cabendo na tela),
+  cúpula/bandeira da prefeitura e o modo `?demo=1` não gravar no save real.
+- Bugs encontrados e corrigidos no caminho: expectativa de um teste de
+  produção (déficit de energia reduz a taxa — comportamento correto, teste
+  ajustado) e viewport do screenshot simples do Chromium (substituído por
+  emulação CDP, que reproduz o celular de verdade).
+
+### Passada de fechamento da Fase 1 (2026-12-13, pedido detalhado das 13:43)
+
+Lacunas fechadas: rotação 4 direções, histórico econômico, nome da cidade,
+tela inicial completa (Continuar/Nova com confirmação/Configurações/transição),
+HUD com produção/min e população/capacidade, acesso à Prefeitura e lista de
+Melhorias funcionais, população gradual, evolução visual reforçada (faixas de
+nível, andaime/poeira), limites de câmera e garantias anti-duplicação
+(coletar 2× e aplicar offline 2× creditam uma vez só — testado).
+
+- `npm test` → **27 testes, 27 passaram, 0 falharam** (8 novos: girar e
+  persistir rotação; sem moedas não constrói/melhora/expande nem desconta;
+  ledger registra os 8 tipos de movimentação e respeita o teto de 50;
+  nome da cidade; não duplicação; população offline; migração de save antigo).
+- Verificação visual refeita: 9 capturas mobile 390×844 (`screenshots/`
+  01–09, incluindo Prefeitura, Histórico, Melhorias e posicionando com
+  Girar), conferidas visualmente, **nenhum erro de console**, HUD em duas
+  linhas sem sobreposição, fluxo real pela UI gravando save.
+- Bugs encontrados e corrigidos nesta passada: HUD quebrava a produção para
+  uma 3ª linha e o badge de Missões quebrava o botão (CSS compactado);
+  `setPointerCapture` lançava exceção com ponteiro sem captura (agora com
+  try/catch); andaime da prefeitura 2×2 pesado demais (suavizado);
+  expectativa de um teste de migração corrigida (alvo populacional é 12, não
+  10 — a simulação estava certa).
+- APK: **não gerado** (ambiente sem Java/Android SDK) — Fase 4 via Capacitor.
+
+## Fase 4 — Preparação da 1.0 (1.0.0-rc, NÃO publicada) 🟡
+Auditoria completa em `docs/AUDITORIA-1.0.md`; bugs em `docs/BUGS-CONHECIDOS.md`.
+- [x] Introdução com a assessora Marta + tutorial pulável/persistente (veterano não é forçado)
+- [x] Idiomas PT-BR/EN/ES: interface, missões e 46 edifícios (textos dinâmicos de
+      relatórios/Online/gestores/crises ainda em PT-BR — listado na auditoria)
+- [x] Configurações persistidas com efeito real: música/efeitos independentes,
+      vibração, qualidade adaptativa, animações, economia de bateria, escala, contraste
+- [x] Balanceamento por simulação de 14 dias (nível 6 em 76,5h; sem parede;
+      inflação corrigida) — **sem playtest humano ainda**
+- [x] Ícone 512 + destaque 1024×500 + capturas e textos da loja em `store/`
+- [x] Endpoint de verificação de compra preparado (hash do token, idempotente,
+      não credita sem Google) + `docs/MONETIZACAO.md`
+- [x] Capacitor configurado + `docs/GOOGLE-PLAY.md` (sem compilar)
+- [x] Privacidade final + termos; busca por segredos limpa
+- [x] 73/73 testes; screenshots 24–29 sem erros de console
+- [ ] Deploy online — aguarda Joao criar o repositório `city-empire` e liberar o App
+- [ ] AAB/APK — sem Java/Android SDK neste ambiente
+- [ ] Compras/anúncios reais — sem conta Play/Billing/AdMob
+- [ ] Teste em aparelhos Android reais e playtest do Joao
+
+## Fase 5 — Módulos 5.1 + 5.2 (1.1.0-beta, NÃO publicada) 🟡
+
+Plano modular e auditoria em `docs/FASE5.md`. Entregue e testado:
+
+- [x] **5.1 Império local**: até 4 cidades (fundar custa 12.000/35.000/80.000
+      moedas e exige nível 3/5/7), nome/emblema/especialização/tema por
+      cidade, alternar na UI, tesouro/gemas/fichas compartilhados, estoques
+      por cidade, cidades inativas produzindo no tick e offline sem duplicar
+- [x] Painel central do Império (cidades, população, patrimônio, produção,
+      líquido, comércio, desempenho por cidade) em Prefeitura → 👑 Império
+- [x] Comércio interno: rotas origem→destino (matéria-prima/produtos, até
+      20/min), preço dinâmico por escassez/excedente, logística + taxa de 5%
+      pagos do tesouro, efeito real nos estoques
+- [x] Terreno procedural por semente reproduzível (planície/rio/floresta/
+      montanha/litoral/jazida) desenhado no mapa, com bônus reais
+- [x] Editor de cenários: nome, moedas/gemas iniciais, grade, objetivo
+      (população/produção/tesouro/edifícios), dificuldade; jogar, concluir
+      com recompensa única; compartilhar aguarda deploy
+- [x] Dificuldade fácil/normal/difícil + crises reduzidas, com efeito em
+      custos/produção/crises
+- [x] Era futurista nível 7+: Centro de IA, Fábrica Robótica, Biotecnologia,
+      Fusão, Telecom, Centro Espacial, Plataforma de Satélites — catálogo
+      **53 edifícios**; IA/automação/satélites com efeito mensurável;
+      3 missões espaciais com temporizador e recompensa única
+- [x] Narrativa: Marta, Rui, Lia e Otto com decisões, relações e histórico
+      persistidos; personalização de tema de fachadas por cidade
+- [x] Governo/políticas por cidade: imposto baixo/normal/alto e incentivo
+      industrial/comercial/verde, com trade-offs, aprovação e governança
+- [x] **5.2 Online no servidor local**: alianças (criar/pedir/convidar/
+      aceitar/recusar, líder/oficial/membro, promover/rebaixar/expulsar,
+      transferir, sair/dissolver, missão coletiva idempotente, ranking,
+      permissões), marketplace atômico com escrow/taxa de 5%/limites
+      anti-abuso e teste de compra simultânea, mensagens só entre amigos,
+      ligas por temporada com promoção/rebaixamento no encerramento,
+      diplomacia (neutra/aliada/rival + tratado comercial que corta a taxa
+      pela metade) e central comunitária (sugestões, votos, denúncia,
+      moderação) — UI nas abas do painel Online
+- [x] **99/99 testes** (73 anteriores + 26 da Fase 5); screenshots 30–36
+      sem erros de console; arquivo único de 324,6 KB
+- [ ] Deploy — continua aguardando Joao criar o repositório `city-empire`
+      e liberar o App; multiplayer real só existe depois disso
+- [ ] Módulos 5.3–5.7 (economia global, geopolítica profunda, finanças
+      avançadas, editor completo/compartilhamento, escalabilidade)
+- [ ] Playtest do Joao (fundar 2ª cidade, rotas, era futurista) e aparelhos
+      Android reais; AAB/Billing/AdMob seguem pendentes da Fase 4
+
+## Fase 6 — Operação contínua (1.1.1-beta, NÃO publicada) 🟡
+
+Estrutura de operação pronta e testada localmente para ligar no deploy;
+**não existe operação em produção** (sem deploy/jogadores reais).
+Detalhes em `docs/OPERACAO.md`.
+
+- [x] Auditoria operacional com arquitetura, estabilidade medida,
+      limitações e custos com premissas (R$ 0 hoje; gratuito até limites)
+- [x] Monitoramento: `/health` aprofundado (banco/schema/ambiente),
+      métricas com p95 e erros por rota, alertas por limiar configurável
+      com reconhecimento e webhook opcional, painel admin de operação
+- [x] Backup lógico JSON com checksum/contagens, automático agendável
+      com rotação, verificação e **restauração testada**; histórico de
+      revisões do save por jogador com restauração pelo suporte;
+      runbook de desastre e regra de migração segura
+- [x] Fluxo de manutenção/bugs com gravidade e modelo de registro
+- [x] Releases/ambientes/checklist/reversão documentados
+- [x] Filtro de mensagens (link/linguagem/spam) e moderação com
+      advertência/silêncio/suspensão, apelação e decisão auditável
+- [x] Telemetria econômica do admin a partir dos dados do servidor
+      (hoje: dados de teste), sem ajuste drástico de economia
+- [x] Calendário de conteúdo semeado (semanal/mensal/sazonal/comunidade)
+- [x] Triagem de sugestões por categoria, pesquisa de satisfação no jogo
+      com agregação no admin, notícias para notas de atualização
+- [x] Experimentos A/B determinísticos e éticos, com exemplo inofensivo
+- [x] `docs/ROADMAP.md` e `docs/MANUAL-ADMIN.md`; plano de
+      compatibilidade Android documentado (nenhum aparelho real testado)
+- [x] **109/109 testes** (99 anteriores + 10 da Fase 6)
+- [ ] Deploy/operação real — continua aguardando o repositório GitHub;
+      AAB/Play/Billing/aparelhos reais/playtest seguem pendentes

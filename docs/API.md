@@ -1,0 +1,146 @@
+# City Empire — API do backend (Fase 6, beta 1.1.1 — servidor local, aguardando deploy)
+
+Base: mesma origem do jogo quando servido pelo backend. Autenticação por
+`Authorization: Bearer <token>` (token opaco, sessão revogável no servidor).
+Erros em JSON: `{ "error": "mensagem", ... }`. Corpo máximo: 1 MB (413).
+
+## Saúde e versão
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/health` | Aprofundado: `{ ok, version, environment, database, schemaVersion, serverNow, uptimeMs }`; 503 se o banco cair |
+| GET | `/api/version` | Versão beta e recursos honestos (`googleLogin: false` etc.) |
+| GET | `/` | O jogo (index.html gerado) |
+| GET | `/admin` | Painel administrativo (separado do jogo) |
+
+## Contas
+
+| Método | Rota | Corpo / observação |
+|---|---|---|
+| POST | `/api/auth/register` | `{ email, password, displayName, consent: true }` → token + `recoveryCode` (mostrado 1 vez) |
+| POST | `/api/auth/login` | `{ email, password }` |
+| POST | `/api/auth/guest` | `{ displayName? }` — conta convidada |
+| POST | `/api/auth/link` | (convidado logado) `{ email, password, consent: true }` — preserva progresso, devolve código de recuperação |
+| POST | `/api/auth/recover` | `{ email, recoveryCode, newPassword }` — código de uso único, rotaciona e revoga sessões |
+| POST | `/api/auth/logout` | Revoga a sessão atual |
+| GET | `/api/me` | Usuário + resumo da cidade na nuvem |
+| PUT | `/api/me/profile` | `{ displayName, publicProfile }` |
+| GET | `/api/me/export` | Exportação dos dados do jogador (LGPD) |
+| DELETE | `/api/me` | `{ password }` ou, p/ convidado, `{ confirm: "EXCLUIR" }` — apaga conta e cidade |
+
+Login com Google e recuperação por e-mail **não estão ativos** (faltam OAuth
+e SMTP configurados) — a API não finge esses fluxos.
+
+## Sincronização
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/sync` | `{ hasCity, revision, save, summary }` + header `ETag: "rev-N"` |
+| POST | `/api/sync` | `{ save, baseRevision, idempotencyKey }` → `{ revision, summary }`. Se `baseRevision` divergir da revisão do servidor: **409** `{ code: "sync_conflict", serverRevision, serverSummary }`, sem sobrescrever. Mesma `idempotencyKey` devolve a resposta original sem reaplicar. Save fora dos limites plausíveis: **422** com `problems` |
+| GET | `/api/sync/log` | Últimas sincronizações/conflitos/créditos do servidor |
+
+## Eventos online (relógio do servidor)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/events` | Calendário + status + meu progresso |
+| POST | `/api/events/:id/join` | Entra (baseline = métrica atual da cidade sincronizada) |
+| POST | `/api/events/:id/claim` | `{ idempotencyKey }` — credita a recompensa na cidade da nuvem, uma única vez |
+| GET | `/api/events/:id/ranking` | Ranking do evento |
+
+## Rankings e social
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/rankings/:kind` | `level`, `population`, `development`, `economy`, `achievements` (só perfis públicos; `?season=` reservado) |
+| GET | `/api/players/search?q=` | Busca por prefeito/cidade (perfis públicos) |
+| GET | `/api/players/:id` | Perfil público |
+| GET | `/api/players/:id/city` | Visita somente leitura (snapshot público) |
+| POST/DELETE | `/api/players/:id/block` | Bloquear/desbloquear |
+| POST | `/api/players/:id/report` | `{ reason }` |
+| GET | `/api/friends` | Amigos + pedidos recebidos/enviados |
+| POST | `/api/friends/request` | `{ userId }` |
+| POST | `/api/friends/:id/accept` · `/decline` | Responder pedido |
+| POST | `/api/gifts` | `{ receiverId }` — 🪙 100 do sistema, 1/dia por jogador, máx. 5 envios/dia |
+| GET | `/api/gifts` | Presentes recebidos |
+| POST | `/api/gifts/:id/claim` | Credita na cidade da nuvem, uma única vez |
+
+## Notícias, suporte e notificações
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/news` | Notícias, manutenção e notas de atualização |
+| POST/GET | `/api/tickets` | Criar (`kind: support\|feedback\|bug`) e listar os meus |
+| GET | `/api/tickets/:id` | Detalhe + mensagens (dono ou admin) |
+| POST | `/api/tickets/:id/messages` | Responder |
+| GET | `/api/notifications` | Caixa de avisos |
+| POST | `/api/notifications/read` | Marcar tudo como lido |
+| GET/PUT | `/api/notifications/prefs` | Preferências (push Android: `false`, pendente Fase 4) |
+
+## Administração (papel `admin`, fora do jogo comum)
+
+`GET /api/admin/overview` · `GET /api/admin/metrics` · `GET /api/admin/users` ·
+`GET /api/admin/cities` · `GET/POST /api/admin/events` ·
+`POST /api/admin/events/:id/close` · `POST /api/admin/news` ·
+`GET /api/admin/missions` · `GET /api/admin/purchases` (vazio: sem compras reais) ·
+`GET /api/admin/reports` · `POST /api/admin/reports/:id/resolve` ·
+`GET /api/admin/tickets` · `GET /api/admin/audit` (auditoria + suspeitas).
+Responder ticket: `POST /api/tickets/:id/messages` com conta admin.
+
+## Fase 5.2 — alianças, marketplace, mensagens, ligas, diplomacia, comunidade
+
+Todas exigem login. Rodam no servidor local; para jogadores reais, só
+depois do deploy (Render + Neon, já autorizado, aguardando repositório).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/alliances` | Ranking de alianças + a minha + pedidos/convites pendentes |
+| POST | `/api/alliances` | Criar aliança `{ name, symbol, description }` (líder) |
+| GET | `/api/alliances/:id` | Detalhe; não-membro não vê missão nem IDs dos membros |
+| POST | `/api/alliances/:id/request` | Solicitar entrada |
+| POST | `/api/alliances/:id/invite` | Convidar `{ userId }` (líder/oficial) |
+| POST | `/api/alliances/requests/:id/accept` \| `/decline` | Aceitar/recusar pedido ou convite |
+| POST | `/api/alliances/:id/members/:userId/promote` \| `demote` \| `kick` \| `transfer` | Gestão de membros com permissões por papel |
+| POST | `/api/alliances/:id/leave` | Sair (líder sozinho dissolve; com membros, transfere antes) |
+| POST | `/api/alliances/:id/mission/claim` | Missão coletiva: recompensa por membro, idempotente |
+| POST | `/api/alliances/:id/diplomacy` | `{ otherAllianceId, relation: neutra\|aliada\|rival, treaty?: comercial }` |
+| GET | `/api/diplomacy` | Relações da minha aliança |
+| GET | `/api/marketplace` | Ofertas abertas, taxa (5%), limites e meu histórico |
+| POST | `/api/marketplace/offers` | Publicar `{ resource: raw\|goods, quantity, price }` com reserva (escrow) do estoque sincronizado |
+| POST | `/api/marketplace/offers/:id/buy` | Comprar em transação atômica (uma vez só) |
+| POST | `/api/marketplace/offers/:id/cancel` | Cancelar e devolver a reserva |
+| POST | `/api/messages` | Enviar `{ receiverId, body }` (só amigos, sem bloqueio) |
+| GET | `/api/messages/:userId` | Conversa com um amigo |
+| GET | `/api/leagues` | Temporada atual, divisões, pontuações e minha entrada |
+| POST | `/api/leagues/join` | Entrar na temporada aberta |
+| POST | `/api/leagues/claim` | Resgatar recompensa de temporada encerrada (uma vez) |
+| GET/POST | `/api/community/suggestions` | Listar/criar sugestões |
+| POST | `/api/community/suggestions/:id/vote` \| `/report` | Votar / denunciar com motivo |
+| POST | `/api/admin/seasons` · `/api/admin/seasons/:id/close` | Criar/encerrar temporada (promoção/rebaixamento) |
+| POST | `/api/admin/suggestions/:id/hide` | Moderar sugestão |
+| GET | `/api/admin/alliances` | Alianças + últimas transações do marketplace |
+
+## Fase 6 — operação contínua
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/satisfaction` | Pesquisa de satisfação `{ score: 1-5, comment? }` (comentário passa pelo filtro) |
+| GET | `/api/experiments/mine` | Experimentos ativos + minha variante determinística |
+| GET | `/api/me/punishments` | Minhas punições (advertência/silêncio/suspensão) e recursos |
+| POST | `/api/punishments/:id/appeal` | Recurso `{ text }` (um pendente por punição) |
+| GET | `/api/admin/ops` | Operação: ambiente, banco/tamanho, métricas, alertas, backups, limiares |
+| POST | `/api/admin/backup` · GET `/api/admin/backups` | Criar/listar backups lógicos com checksum |
+| POST | `/api/admin/alerts/:id/ack` | Reconhecer alerta |
+| GET | `/api/admin/economy` | Telemetria econômica dos saves sincronizados |
+| GET | `/api/admin/satisfaction` | Satisfação agregada (média, distribuição, comentários) |
+| GET/POST | `/api/admin/experiments` · PUT `/api/admin/experiments/:id` | Experimentos A/B (hipótese/métrica/resultado/decisão) |
+| GET/POST | `/api/admin/punishments` | Listar/aplicar punição proporcional |
+| POST | `/api/admin/punishments/:id/revoke` · `/appeal-accept` · `/appeal-reject` | Encerrar punição / decidir recurso |
+| GET | `/api/admin/suggestions` · POST `/api/admin/suggestions/:id/triage` | Triagem de sugestões |
+| GET | `/api/admin/cities/:userId/revisions` | Histórico de revisões do save |
+| POST | `/api/admin/cities/:userId/revisions/:revision/restore` | Restaurar revisão (gera nova revisão) |
+
+Mensagens, sugestões, tickets e comentários passam por filtro de conteúdo
+(links, linguagem, spam) — recusa `400 { code: "content_filter" }`.
+Silêncio ativo bloqueia mensagens/sugestões (`403 muted`); suspensão
+revoga sessões e bloqueia login (`403 suspended`).

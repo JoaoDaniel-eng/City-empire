@@ -1,0 +1,750 @@
+# CITY EMPIRE — DOCUMENTO MESTRE DE DESENVOLVIMENTO
+
+> Documento original enviado por Joao Daniel em 2026-12-13. Preservado na íntegra
+> como referência central do projeto (regra nº 2 do próprio documento).
+> O andamento de cada item é acompanhado em `docs/STATUS.md`.
+
+## 1. SUA MISSÃO
+
+Você será o responsável técnico pelo desenvolvimento de City Empire, um jogo mobile de construção e gerenciamento de cidades, com elementos de Idle Tycoon, simulação econômica e estratégia.
+
+Sua missão é transformar este projeto em um jogo real, funcional, expansível e profissional, começando por uma versão executável e evoluindo progressivamente até o lançamento público.
+
+Não quero apenas um protótipo visual, uma demonstração ou telas sem funcionalidade. Quero um projeto de software verdadeiro, com sistemas implementados, integrados, testados e documentados.
+
+Você terá autonomia para tomar decisões técnicas, escolher tecnologias e organizar a arquitetura, desde que preserve as características e os objetivos descritos neste documento.
+
+IMPORTANTE: este documento é a referência central do projeto. Não descarte funcionalidades, não simplifique sistemas importantes silenciosamente e não declare algo concluído sem comprovação.
+
+---
+
+## 2. IDENTIDADE DO JOGO
+
+Nome: City Empire
+Gênero: Mobile Idle Tycoon + City Builder + Simulação Econômica.
+Plataforma inicial: Android.
+Orientação: Vertical.
+Estilo visual: 2D cartoon moderno, colorido, detalhado e profissional.
+Câmera: Isométrica diagonal.
+Modo principal: Single-player com progressão offline.
+Modelo comercial: Free-to-play, com compras opcionais e monetização justa.
+
+O jogo deverá transmitir a sensação de construir uma pequena cidade e transformá-la gradualmente em um grande império econômico, tecnológico e urbano.
+
+A progressão deverá começar em uma cidade simples e evoluir até regiões modernas, megacidades e civilizações futuristas.
+
+### Identidade visual
+
+Desenvolva uma identidade visual própria, incluindo:
+
+- Logotipo e símbolo de City Empire.
+- Paleta de cores.
+- Tipografia.
+- Ícone de aplicativo Android.
+- Tela de abertura.
+- Interface consistente.
+- Elementos visuais próprios para edifícios, veículos, personagens e recursos.
+
+Evite aparência genérica de template ou interfaces provisórias.
+
+---
+
+## 3. EXPERIÊNCIA PRINCIPAL
+
+O ciclo central de gameplay será:
+
+1. Construir edifícios.
+2. Produzir recursos e gerar receitas.
+3. Coletar moedas.
+4. Atender às necessidades da população.
+5. Melhorar construções.
+6. Expandir o território.
+7. Desbloquear novas regiões.
+8. Contratar gestores.
+9. Desenvolver negócios e indústrias.
+10. Aumentar a influência e o tamanho do império.
+
+A cidade deverá continuar funcionando quando o jogador fechar o aplicativo.
+
+O progresso offline deverá respeitar limites configuráveis, evoluindo de aproximadamente 8 até 48 horas conforme a progressão.
+
+O jogo deverá permitir sessões rápidas, mas também oferecer sistemas profundos para jogadores que desejem administrar sua cidade por períodos maiores.
+
+---
+
+## 4. CONSTRUÇÃO E MAPA
+
+Implemente um sistema híbrido de construção:
+
+- O jogador desbloqueia terrenos.
+- Pode posicionar edifícios livremente dentro das áreas disponíveis.
+- Utiliza grade invisível flexível.
+- Possui alinhamento automático.
+- Não permite sobreposição indevida.
+- Permite rotação em quatro direções.
+- Permite movimentação e reorganização.
+- Permite demolição com reembolso parcial.
+- Permite armazenamento temporário de construções durante edições.
+- Oferece pré-visualização antes da construção.
+- Permite desfazer alterações quando tecnicamente viável.
+
+A construção deverá possuir temporizadores. Gemas poderão acelerar ou concluir construções.
+
+A quantidade de construções simultâneas será limitada por construtores, que poderão ser desbloqueados.
+
+### Território
+
+A cidade começa do zero, em um terreno vazio de tamanho médio.
+
+A prefeitura será o primeiro edifício e o centro administrativo.
+
+A prefeitura e a primeira residência serão gratuitas. O primeiro comércio será adquirido com moedas.
+
+A expansão territorial deverá exigir moedas e, em alguns casos, níveis específicos.
+
+### Regiões
+
+O jogo deverá possuir regiões progressivamente desbloqueáveis, incluindo:
+
+- Centro urbano.
+- Área residencial.
+- Área comercial.
+- Área industrial.
+- Regiões costeiras.
+- Regiões montanhosas.
+- Áreas turísticas.
+- Regiões especiais.
+
+O projeto deverá começar com quatro regiões iniciais planejadas.
+
+### Ruas e transporte
+
+Implemente ruas híbridas: algumas automáticas e outras construídas ou editadas pelo jogador.
+
+Tipos de vias:
+
+- Ruas comuns.
+- Avenidas.
+- Vias principais.
+
+O tráfego deverá apresentar carros, ônibus e caminhões, com impacto na mobilidade e na operação da cidade.
+
+O transporte público poderá incluir ônibus, linhas, rotas, paradas e terminais.
+
+---
+
+## 5. ECONOMIA E POPULAÇÃO
+
+A economia deverá combinar:
+
+- Produção automática de edifícios.
+- Receitas coletáveis.
+- Impostos.
+- Recompensas de missões.
+- Eventos.
+- Contratos comerciais.
+- Comércio entre regiões.
+- Importação e exportação.
+
+O sistema econômico deverá ser progressivo, evitando inflação descontrolada e custos impossíveis de acompanhar.
+
+### Moedas
+
+O jogo terá três moedas principais:
+
+1. Moedas: recurso econômico básico.
+2. Gemas: aceleração e itens especiais.
+3. Fichas de evento: recompensas de atividades temporárias.
+
+Pontos de prestígio serão um recurso separado.
+
+Valores iniciais planejados:
+
+- 5.000 moedas.
+- 100 gemas.
+
+Esses valores deverão ser configuráveis para balanceamento.
+
+### População
+
+A população crescerá por meio de residências, empregos e serviços.
+
+Existirão três classes sociais:
+
+- Baixa.
+- Média.
+- Alta.
+
+A população terá necessidades como:
+
+- Moradia.
+- Alimentação.
+- Saúde.
+- Educação.
+- Segurança.
+- Lazer.
+- Emprego.
+- Transporte.
+- Comércio.
+- Meio ambiente.
+
+Implemente migração, crescimento populacional, desemprego, vagas, salários e compatibilidade entre trabalhadores e empregos.
+
+A satisfação da população deverá influenciar o crescimento da cidade e sua produtividade.
+
+A simulação populacional deverá ser híbrida: apresentar moradores visíveis de forma simplificada, enquanto os cálculos internos serão abstraídos para preservar o desempenho.
+
+---
+
+## 6. EDIFÍCIOS E NEGÓCIOS
+
+Categorias principais:
+
+- Residenciais.
+- Comerciais.
+- Industriais.
+- Serviços públicos.
+- Lazer.
+- Infraestrutura.
+- Monumentos.
+
+Cada construção deverá possuir atributos próprios, como:
+
+- Custo.
+- Tempo de construção.
+- Rendimento.
+- Capacidade.
+- Nível.
+- Funcionários.
+- Produção.
+- Consumo de recursos.
+- Demanda.
+- Especialização.
+- Aparência evolutiva.
+
+Os edifícios poderão subir de nível e mudar visualmente.
+
+Implemente caminhos de especialização para determinadas construções.
+
+As raridades serão:
+
+- Comum.
+- Rara.
+- Épica.
+- Lendária.
+
+A aquisição poderá ocorrer por moedas, gemas, missões, eventos, níveis e recompensas.
+
+Construções essenciais não poderão ser exclusivas de pagamento.
+
+### Negócios
+
+Os negócios deverão possuir:
+
+- Equipe.
+- Produção.
+- Estoque.
+- Demanda.
+- Receita.
+- Despesas.
+- Melhorias.
+- Expansão.
+- Especialização.
+- Lucratividade.
+
+Implemente cadeias produtivas completas, depósitos, centros de distribuição, caminhões, rotas, frota e armazenamento especializado.
+
+O mercado deverá considerar oferta, demanda, preços e competição.
+
+---
+
+## 7. GESTORES
+
+O jogo possuirá gestores regionais e globais.
+
+Eles poderão ser contratados, recrutados por sorteio, obtidos por fragmentos, eventos e missões.
+
+Raridades:
+
+- Comum.
+- Incomum.
+- Rara.
+- Épica.
+- Lendária.
+
+Gestores poderão evoluir por XP, níveis, estrelas e fragmentos ou duplicatas.
+
+Cada gestor poderá possuir habilidades e bônus específicos.
+
+O jogador poderá administrar equipes, contratar, demitir, treinar, promover e definir especializações.
+
+Gestores deverão influenciar a economia, a produção, a logística e a administração da cidade.
+
+---
+
+## 8. SERVIÇOS PÚBLICOS E ADMINISTRAÇÃO
+
+Implemente sistemas de:
+
+- Saúde.
+- Educação.
+- Segurança.
+- Bombeiros.
+- Emergências.
+- Transporte.
+- Água e saneamento.
+- Energia.
+- Gestão de resíduos.
+- Meio ambiente.
+- Cultura.
+- Turismo.
+- Esportes.
+
+Os serviços deverão possuir capacidade, cobertura, funcionários, qualidade, manutenção e melhorias.
+
+A administração municipal deverá oferecer políticas relacionadas a:
+
+- Tributação.
+- Orçamento.
+- Educação.
+- Saúde.
+- Segurança.
+- Moradia.
+- Transporte.
+- Meio ambiente.
+- Incentivos econômicos.
+
+Decisões administrativas importantes deverão exigir confirmação.
+
+O jogo também deverá apresentar relatórios de finanças, população, produção, sociedade, ambiente e desenvolvimento.
+
+---
+
+## 9. TECNOLOGIA E EVOLUÇÃO
+
+A progressão deverá permitir a transformação gradual da cidade.
+
+Etapas planejadas:
+
+- Cidade inicial.
+- Cidade em desenvolvimento.
+- Cidade moderna.
+- Metrópole.
+- Megacidade.
+- Cidade tecnológica.
+- Civilização futurista.
+
+Inclua tecnologias industriais, inteligência artificial, robótica, biotecnologia, energia avançada, telecomunicações e exploração espacial.
+
+As tecnologias serão desbloqueadas principalmente por níveis e progressão, sem depender de uma árvore geral obrigatória de pesquisa.
+
+O conteúdo futurista deverá aparecer gradualmente, respeitando a evolução do jogador.
+
+---
+
+## 10. MISSÕES, EVENTOS E CONQUISTAS
+
+Implemente:
+
+- Missões diárias.
+- Missões semanais.
+- Campanhas permanentes.
+- Missões de longo prazo.
+- Conquistas.
+- Recompensas diárias.
+- Eventos temporários.
+- Eventos sazonais.
+- Competições.
+- Passe de temporada gratuito e premium.
+- Colecionáveis.
+
+Os eventos poderão oferecer edifícios, monumentos, veículos, personagens, skins e itens exclusivos.
+
+Itens antigos poderão retornar em ocasiões especiais.
+
+A progressão não deverá obrigar o jogador a pagar ou entrar diariamente para conseguir acompanhar o conteúdo principal.
+
+---
+
+## 11. PRESTÍGIO E ENDGAME
+
+Implemente um sistema de prestígio que permita reiniciar uma cidade em troca de pontos permanentes e melhorias.
+
+O endgame deverá incluir:
+
+- Megaprojetos.
+- Maravilhas.
+- Desafios econômicos.
+- Campanhas longas.
+- Expansões futuristas.
+- Coleções.
+- Registros históricos.
+- Gerações de governantes.
+- Monumentos permanentes.
+- Objetivos de longo prazo.
+
+A progressão deverá continuar interessante por meses ou anos.
+
+---
+
+## 12. SISTEMAS SOCIAIS E MULTIPLAYER
+
+O núcleo inicial será single-player.
+
+No futuro, deverão existir:
+
+- Visitas a cidades.
+- Presentes.
+- Amizades.
+- Alianças.
+- Missões coletivas.
+- Rankings.
+- Competições.
+- Ligas.
+- Torneios.
+- Comércio entre jogadores.
+- Marketplace.
+- Diplomacia.
+- Eventos compartilhados.
+- Perfis públicos.
+- Central comunitária.
+
+O multiplayer completo deverá ser desenvolvido somente depois que a economia individual e a infraestrutura online estiverem estáveis.
+
+Não permita que a competição destrua cidades ou roube o progresso dos jogadores.
+
+Inclua mecanismos de denúncia, bloqueio, moderação, proteção contra fraudes e privacidade.
+
+---
+
+## 13. MONETIZAÇÃO
+
+O jogo será gratuito, com compras opcionais.
+
+A monetização poderá incluir:
+
+- Pacotes de gemas.
+- VIP permanente.
+- Assinatura opcional.
+- Passe de temporada.
+- Cosméticos.
+- Edifícios especiais.
+- Aceleração.
+- Conveniência.
+- Ofertas diárias e semanais.
+- Anúncios voluntários recompensados.
+
+Não utilizar anúncios forçados ou interrupções constantes.
+
+Não criar pay-to-win abusivo.
+
+Todo conteúdo essencial deverá ser acessível sem pagamento.
+
+Compras reais deverão ser implementadas somente após o balanceamento da economia virtual, integração oficial com Google Play Billing, validação no servidor e testes de restauração.
+
+Nunca simule uma compra real como se estivesse integrada.
+
+---
+
+## 14. EXPERIÊNCIA, INTERFACE E ACESSIBILIDADE
+
+A interface deverá ser moderna, intuitiva e otimizada para celulares.
+
+Inclua:
+
+- Tela inicial.
+- Painel principal.
+- Menu de construção.
+- Menu de melhorias.
+- Painel econômico.
+- Painel populacional.
+- Painel de gestores.
+- Painel de missões.
+- Loja.
+- Relatórios.
+- Configurações.
+- Notificações.
+- Central de eventos.
+
+A câmera deverá permitir:
+
+- Arrastar o mapa.
+- Zoom por pinça.
+- Centralização.
+- Atalhos.
+- Seleção de construções.
+- Visualização de informações.
+- Edição de ruas.
+
+Inclua configurações de áudio, idioma, gráficos, animações, vibração, economia de bateria e acessibilidade.
+
+Idiomas de lançamento:
+
+- Português brasileiro.
+- Inglês.
+- Espanhol.
+
+A arquitetura deverá permitir adicionar novos idiomas.
+
+---
+
+## 15. FUNCIONAMENTO OFFLINE E ONLINE
+
+O jogo deverá funcionar offline para:
+
+- Construção.
+- Melhorias.
+- Gerenciamento local.
+- Produção.
+- Coleta de recursos.
+- Progressão individual.
+
+Recursos dependentes de servidor deverão exigir conexão, incluindo:
+
+- Eventos online.
+- Visitas.
+- Multiplayer.
+- Rankings compartilhados.
+- Compras.
+- Sincronização em nuvem.
+
+Quando a conexão retornar, o progresso local deverá ser sincronizado com mecanismos de resolução de conflitos.
+
+A arquitetura deverá prever contas, autenticação, banco de dados, APIs, servidores, backups e proteção contra adulteração.
+
+Não confie em dados enviados pelo cliente para validar compras ou recompensas importantes.
+
+---
+
+## 16. ARQUITETURA E QUALIDADE TÉCNICA
+
+Antes de programar, avalie as tecnologias e engines disponíveis.
+
+Escolha a engine mais adequada considerando:
+
+- Android.
+- Jogo 2D isométrico.
+- Interface mobile.
+- Desempenho.
+- Salvamento.
+- Expansão futura.
+- Facilidade de manutenção.
+- Ferramentas disponíveis no seu ambiente.
+
+Explique a escolha e suas limitações.
+
+Não presuma que ferramentas, APIs, integrações ou serviços estão disponíveis sem verificar.
+
+A arquitetura deverá ser:
+
+- Modular.
+- Escalável.
+- Organizada.
+- Documentada.
+- Orientada a dados.
+- Preparada para expansão.
+
+Edifícios, gestores, missões, eventos, veículos e recursos deverão utilizar configurações e dados estruturados sempre que possível.
+
+Implemente:
+
+- Salvamento persistente.
+- Histórico de versões.
+- Recuperação de dados.
+- Backups.
+- Tratamento de erros.
+- Logs.
+- Monitoramento.
+- Testes automatizados.
+- Testes de regressão.
+- Otimização adaptativa.
+- Compatibilidade com diferentes aparelhos.
+
+Utilize Git, branches, commits, tags e possibilidade de reversão.
+
+Todos os assets deverão ser próprios ou devidamente licenciados. Documente suas licenças.
+
+---
+
+## 17. PLANO DE DESENVOLVIMENTO
+
+Não tente implementar todos os sistemas simultaneamente.
+
+Desenvolva o projeto em fases, mantendo uma versão executável ao final de cada etapa.
+
+### FASE 0 — VIABILIDADE TÉCNICA
+
+Antes de começar:
+
+1. Avalie as ferramentas disponíveis.
+2. Escolha e justifique a engine.
+3. Defina a arquitetura.
+4. Identifique limitações técnicas.
+5. Avalie a viabilidade do jogo no Android.
+6. Planeje a estrutura de dados.
+7. Defina a estratégia de salvamento.
+8. Apresente o cronograma técnico.
+
+Não comece prometendo recursos que não consegue implementar.
+
+### FASE 1 — PROTÓTIPO FUNCIONAL
+
+Prioridade absoluta:
+
+- Tela inicial.
+- Mapa isométrico.
+- Prefeitura.
+- Residências.
+- Comércio.
+- Construção e posicionamento.
+- Moedas.
+- Produção automática.
+- Coleta de receitas.
+- Melhorias.
+- População básica.
+- Expansão territorial limitada.
+- Salvamento local.
+- Progresso offline básico.
+
+O jogador deverá conseguir construir uma pequena cidade, produzir moedas, coletar receitas, melhorar edifícios, expandir e salvar seu progresso.
+
+Essa etapa deverá resultar em um jogo realmente jogável.
+
+### FASE 2 — PRIMEIRA VERSÃO COMPLETA
+
+Expandir o protótipo com:
+
+- 40 a 60 edifícios planejados.
+- Quatro regiões iniciais.
+- Economia mais completa.
+- Gestores.
+- Missões.
+- Eventos locais.
+- Satisfação populacional.
+- Serviços públicos.
+- Transporte.
+- Especializações.
+- Relatórios.
+- Interface refinada.
+- Balanceamento de progressão.
+
+### FASE 3 — BETA ONLINE
+
+Adicionar gradualmente:
+
+- Contas.
+- Autenticação.
+- Sincronização em nuvem.
+- Servidores.
+- Eventos online.
+- Rankings.
+- Segurança.
+- Compras de teste.
+- Monitoramento.
+- Testes de compatibilidade.
+
+### FASE 4 — LANÇAMENTO 1.0
+
+Preparar:
+
+- Balanceamento.
+- Correção de bugs.
+- Performance.
+- Acessibilidade.
+- Idiomas.
+- Monetização validada.
+- Política de privacidade.
+- Adequação à LGPD.
+- Testes em aparelhos reais.
+- APK/AAB.
+- Preparação para publicação na Google Play.
+
+Só considere o jogo pronto quando os sistemas essenciais estiverem funcionando e testados.
+
+### FASE 5 — EXPANSÕES
+
+Após estabilizar a versão pública:
+
+- Multiplayer.
+- Alianças.
+- Marketplace.
+- Múltiplas cidades.
+- Economia mundial.
+- Diplomacia.
+- Política avançada.
+- Geração procedural.
+- Editor de mapas.
+- Editor de cenários.
+- Civilizações futuristas.
+- Exploração espacial.
+
+---
+
+## 18. REGRAS OBRIGATÓRIAS DE DESENVOLVIMENTO
+
+1. Desenvolva em etapas pequenas, integradas e executáveis.
+2. Preserve o GDD como referência central.
+3. Mantenha uma lista de funcionalidades implementadas, pendentes e modificadas.
+4. Não substitua sistemas completos por telas decorativas.
+5. Não declare funcionalidades concluídas sem testes.
+6. Registre erros, causas, correções e resultados.
+7. Avalie impactos antes de alterar funcionalidades existentes.
+8. Execute testes de regressão após mudanças relevantes.
+9. Desenvolva identidade visual e funcionalidade em conjunto.
+10. Mantenha documentação atualizada.
+11. Entregue código e recursos reais, não apenas descrições.
+12. Não invente resultados de testes.
+13. Não esconda limitações técnicas.
+14. Não remova funcionalidades sem justificar e registrar.
+15. Caso uma funcionalidade seja inviável, explique o motivo, os impactos e apresente uma alternativa funcional.
+16. Mantenha o projeto executável ao final de cada fase.
+17. Priorize estabilidade, desempenho e qualidade.
+18. Não implemente compras, multiplayer ou sistemas online complexos antes de suas respectivas fases.
+
+Uma funcionalidade só poderá ser considerada concluída quando estiver implementada, integrada, testada, persistente, documentada e validada, com segurança quando aplicável.
+
+---
+
+## 19. ENTREGA DO PROJETO
+
+Ao longo do desenvolvimento, entregue:
+
+- Código-fonte completo.
+- Estrutura organizada do projeto.
+- Assets utilizados.
+- Configurações.
+- Documentação técnica.
+- Instruções de execução.
+- Dependências.
+- Relatórios de testes.
+- Registro de bugs.
+- Histórico de alterações.
+- Instruções de compilação Android.
+- APK ou AAB quando a etapa permitir.
+
+O projeto deverá permanecer acessível e executável, sem depender de uma sessão temporária do ambiente de desenvolvimento.
+
+Prepare a arquitetura para futuras versões em tablets e PC, sem atrasar o lançamento Android.
+
+---
+
+## 20. PRIMEIRA RESPOSTA ESPERADA
+
+Não comece simplesmente gerando telas ou código sem planejamento.
+
+Sua primeira resposta deverá apresentar:
+
+1. Confirmação de entendimento do City Empire.
+2. Análise de viabilidade técnica.
+3. Engine recomendada e justificativa.
+4. Arquitetura proposta.
+5. Principais riscos e limitações.
+6. Organização das fases.
+7. Estrutura inicial de pastas e módulos.
+8. Plano de execução da Fase 0 e da Fase 1.
+
+Depois dessa análise, comece a desenvolver a Fase 0 e avance para a Fase 1 quando as decisões técnicas estiverem fundamentadas.
+
+Se precisar adaptar algo, apresente a justificativa e preserve o objetivo original.
+
+OBJETIVO FINAL: transformar City Empire em um jogo mobile de verdade, com identidade própria, construção de cidades, economia profunda, população dinâmica, progressão de longo prazo e possibilidade de expansão para um grande simulador de civilizações.

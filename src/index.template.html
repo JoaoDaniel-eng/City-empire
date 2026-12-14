@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1971c2">
+<title>City Empire — Construa seu império</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <button class="pill city-pill" id="hud-city" aria-label="Prefeitura">🏛️ <span id="hud-city-name">Nova Aurora</span> <small>Nv. <span id="hud-level">1</span></small></button>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btn-online" aria-label="Online">🌐</button>
+    <button class="icon-btn" id="btn-sound" aria-label="Som">🔊</button>
+    <button class="icon-btn" id="btn-settings" aria-label="Configurações">⚙️</button>
+    <div class="hud-row">
+      <div class="pill">🪙 <span id="hud-coins">5.000</span></div>
+      <div class="pill">💎 <span id="hud-gems">100</span></div>
+      <div class="pill">👥 <span id="hud-pop">0/0</span></div>
+      <div class="pill">😊 <span id="hud-satisfaction">50%</span></div>
+      <div class="pill">📈 <span id="hud-rate">0/min</span></div>
+    </div>
+  </div>
+
+  <div id="zoom">
+    <button id="zoom-in" aria-label="Aproximar">+</button>
+    <button id="zoom-out" aria-label="Afastar">−</button>
+    <button id="btn-center" aria-label="Centralizar">◎</button>
+  </div>
+
+  <div id="tutorial">
+    <button id="tutorial-close" aria-label="Fechar tutorial">✕</button>
+    <b id="tutorial-title">👋 Marta, sua assessora</b>
+    <p id="tutorial-text"></p>
+  </div>
+
+  <div id="placebar">
+    <p id="place-text"></p>
+    <div class="row">
+      <button class="act-btn" id="place-cancel" style="flex:1" data-i18n="cancel">✕ Cancelar</button>
+      <button class="act-btn" id="place-rotate" style="flex:1" data-i18n="rotate">🔄 Girar</button>
+      <button class="act-btn primary" id="place-confirm" style="flex:2">✅ Construir</button>
+    </div>
+  </div>
+
+  <div id="bottombar">
+    <button class="big-btn" id="btn-build" data-i18n="build">🏗️ Construir</button>
+    <button class="big-btn purple" id="btn-upgrades" data-i18n="upgrade">⬆️ Melhorar</button>
+    <button class="big-btn blue" id="btn-missions"><span data-i18n="missions">🎯 Missões</span><span class="badge" id="mission-badge" style="display:none">0</span></button>
+    <button class="big-btn teal" id="btn-reports" data-i18n="reports">📊 Relatórios</button>
+    <button class="big-btn green" id="btn-expand" data-i18n="expand">🗺️ Expandir</button>
+  </div>
+
+  <div class="sheet" id="sheet-build">
+    <button class="close">✕</button>
+    <h2 data-i18n="buildTitle">🏗️ Construir</h2>
+    <p class="sub" data-i18n="buildSub">46 edifícios em 7 categorias. 🔒 = desbloqueia com o nível da cidade.</p>
+    <input id="build-search" type="search" placeholder="🔎 Buscar edifício…" data-i18n-placeholder="searchBuilding" autocomplete="off">
+    <div class="tabs" id="build-tabs"></div>
+    <div class="build-grid" id="build-grid"></div>
+  </div>
+
+  <div class="sheet" id="sheet-missions">
+    <button class="close">✕</button>
+    <h2 data-i18n="missionsTitle">🎯 Missões e conquistas</h2>
+    <p class="sub" data-i18n="missionsSub">Permanentes, diárias, semanais, conquistas e o evento local da estação.</p>
+    <div id="mission-list"></div>
+  </div>
+
+  <div class="sheet" id="sheet-building">
+    <button class="close">✕</button>
+    <h2 id="panel-title">Edifício</h2>
+    <p class="stat-rows" id="panel-stats"></p>
+    <div id="panel-spec"></div>
+    <div class="panel-actions">
+      <button class="act-btn primary" id="panel-collect" data-i18n="collect">🪙 Coletar</button>
+      <button class="act-btn" id="panel-upgrade" data-i18n="upgrade">⬆️ Melhorar</button>
+      <button class="act-btn" id="panel-speed" style="display:none" data-i18n="speedUp">💎 Acelerar</button>
+      <button class="act-btn" id="panel-move" data-i18n="move">↔️ Mover</button>
+      <button class="act-btn" id="panel-rotate" data-i18n="rotate">🔄 Girar</button>
+      <button class="act-btn danger" id="panel-demolish" data-i18n="demolish">🧨 Demolir</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet-city">
+    <button class="close">✕</button>
+    <h2 data-i18n="cityHall">🏛️ Prefeitura</h2>
+    <p class="sub" data-i18n="cityHallSub">Dados da sua cidade e administração.</p>
+    <label class="field-label" for="city-name-input" data-i18n="cityName">Nome da cidade</label>
+    <div class="row-flex">
+      <input id="city-name-input" maxlength="24" autocomplete="off">
+      <button class="act-btn primary" id="city-name-save" data-i18n="save">Salvar</button>
+    </div>
+    <p class="stat-rows" id="city-stats" style="margin-top:12px"></p>
+    <div class="panel-actions">
+      <button class="act-btn" id="city-expand" data-i18n="expandTerritory">🗺️ Expandir território</button>
+      <button class="act-btn" id="city-ledger" data-i18n="ledger">🧾 Histórico econômico</button>
+      <button class="act-btn" id="city-upgrades" data-i18n="upgrades">⬆️ Melhorias</button>
+      <button class="act-btn" id="city-finance" data-i18n="finance">💰 Financeiro</button>
+      <button class="act-btn" id="city-managers" data-i18n="managers">🧑‍💼 Gestores</button>
+      <button class="act-btn" id="city-regions" data-i18n="regions">🗺️ Regiões</button>
+      <button class="act-btn" id="city-reports" data-i18n="reports">📊 Relatórios</button>
+      <button class="act-btn" id="city-settings" data-i18n="settings">⚙️ Configurações</button>
+      <button class="act-btn" id="city-empire">👑 Império (cidades)</button>
+      <button class="act-btn" id="city-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet-empire">
+    <button class="close">✕</button>
+    <h2>👑 Painel do Império</h2>
+    <p class="sub">Até 4 cidades, tesouro compartilhado, comércio interno, políticas e era futurista.</p>
+    <div id="empire-body"></div>
+  </div>
+
+  <div class="sheet" id="sheet-upgrades">
+    <button class="close">✕</button>
+    <h2 data-i18n="upgradesTitle">⬆️ Melhorias</h2>
+    <p class="sub" data-i18n="upgradesSub">Edifícios que podem subir de nível agora (mais baratos primeiro).</p>
+    <div id="upgrade-list"></div>
+  </div>
+
+  <div class="sheet" id="sheet-ledger">
+    <button class="close">✕</button>
+    <h2 data-i18n="ledgerTitle">🧾 Histórico econômico</h2>
+    <p class="sub" data-i18n="ledgerSub">Últimas movimentações de moedas e gemas.</p>
+    <div id="ledger-list"></div>
+  </div>
+
+  <div class="modal-back" id="modal-offline">
+    <div class="modal">
+      <div class="big-emoji">🌙</div>
+      <h2 data-i18n="offlineTitle">Enquanto você estava fora…</h2>
+      <p id="offline-text"></p>
+      <div class="gain" id="offline-gain">+🪙 0</div>
+      <button class="big-btn" id="offline-ok" data-i18n="offlineOk">Coletar e jogar ▶️</button>
+    </div>
+  </div>
+
+  <div class="modal-back" id="modal-expand">
+    <div class="modal">
+      <div class="big-emoji">🗺️</div>
+      <h2 data-i18n="expandTitle">Expandir território</h2>
+      <p id="expand-text"></p>
+      <button class="big-btn green" id="expand-confirm" data-i18n="expandConfirm">Expandir ✅</button>
+      <button class="ghost-btn" id="expand-cancel" data-i18n="notNow">Agora não</button>
+    </div>
+  </div>
+
+  <div class="modal-back" id="modal-settings">
+    <div class="modal settings-modal" style="text-align:left">
+      <div class="big-emoji" style="text-align:center">⚙️</div>
+      <h2 style="text-align:center" data-i18n="settingsTitle">Configurações</h2>
+      <p id="settings-text" style="line-height:1.8"></p>
+      <div id="settings-controls"></div>
+      <p class="online-note" data-i18n="shopUnavailable" style="margin-top:12px"></p>
+      <button class="big-btn blue" id="settings-close" data-i18n="back">Voltar</button>
+      <button class="ghost-btn" id="settings-reset" style="color:#c92a2a" data-i18n="deleteCity">🗑️ Apagar cidade e recomeçar</button>
+    </div>
+  </div>
+
+  <div class="modal-back" id="modal-intro">
+    <div class="modal intro-modal">
+      <div class="guide-avatar" aria-hidden="true"><span class="guide-face">👩🏽‍💼</span><span class="guide-badge">🏛️</span></div>
+      <h2 id="intro-title">Bem-vindo, prefeito!</h2>
+      <p class="guide-name" id="intro-guide">Marta, sua assessora</p>
+      <p id="intro-text"></p>
+      <div class="intro-dots" id="intro-dots"></div>
+      <button class="big-btn" id="intro-next">Continuar ▶️</button>
+      <button class="ghost-btn" id="intro-skip">Pular introdução</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet-report">
+    <button class="close">✕</button>
+    <h2 id="report-title">📊 Relatórios</h2>
+    <p class="sub" id="report-sub"></p>
+    <div id="report-body"></div>
+  </div>
+
+  <div class="modal-back" id="modal-crisis">
+    <div class="modal">
+      <div class="big-emoji" id="crisis-emoji">⚠️</div>
+      <h2 id="crisis-title">Crise</h2>
+      <p id="crisis-desc"></p>
+      <div id="crisis-options"></div>
+    </div>
+  </div>
+
+
+  <div class="sheet" id="sheet-online">
+    <button class="close">✕</button>
+    <h2>🌐 Online <small class="beta-tag">beta fechado</small></h2>
+    <p class="sub" id="online-status">Verificando servidor…</p>
+    <div id="online-body"></div>
+  </div>
+
+  <div class="modal-back" id="modal-conflict">
+    <div class="modal" style="text-align:left">
+      <div class="big-emoji" style="text-align:center">☁️</div>
+      <h2 style="text-align:center">Qual cidade vale?</h2>
+      <p>A cidade na nuvem mudou desde a última sincronização. Nada foi sobrescrito — escolha qual versão manter:</p>
+      <p class="stat-rows" id="conflict-local" style="margin-top:10px"></p>
+      <p class="stat-rows" id="conflict-cloud"></p>
+      <button class="big-btn" id="conflict-keep-local">Manter a deste aparelho ⬆️</button>
+      <button class="big-btn blue" id="conflict-use-cloud">Usar a da nuvem ⬇️</button>
+      <button class="ghost-btn" id="conflict-later">Decidir depois</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="title">
+    <div class="skyline">🏠🏛️🏢</div>
+    <h1>CITY<br><span>EMPIRE</span></h1>
+    <p class="tag" data-i18n="tagline">Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️</p>
+    <p class="title-city" id="title-city" style="display:none"></p>
+    <button class="big-btn" id="btn-play">▶️ Jogar</button>
+    <div class="title-row">
+      <button class="ghost-btn" id="btn-new" data-i18n="newCity">✨ Nova cidade</button>
+      <button class="ghost-btn" id="btn-title-settings" data-i18n="settings">⚙️ Configurações</button>
+      <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
+    </div>
+    <div class="version" data-i18n="version">1.1.1-beta · império e alianças · offline sempre funciona · nuvem opcional</div>
+  </div>
+</div>
+<script>/*__JS__*/</script>
+</body>
+</html>

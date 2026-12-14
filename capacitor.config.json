@@ -1,0 +1,11 @@
+{
+  "appId": "com.cityempire.game",
+  "appName": "City Empire",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

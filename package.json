@@ -1,0 +1,31 @@
+{
+  "description": "City Empire — Idle Tycoon + City Builder (1.1.1-beta: império + operação contínua, publicação pendente)",
+  "name": "city-empire",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/serve.mjs",
+    "server": "node server/server.mjs",
+    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs",
+    "test:sim": "node --test tests/sim.test.mjs",
+    "test:server": "node --test tests/server.test.mjs",
+    "test:postgres": "node --test tests/postgres.test.mjs",
+    "balance": "node tools/balance-sim.mjs",
+    "assets": "node tools/make-assets.mjs",
+    "test:phase5": "node --test tests/phase5.test.mjs",
+    "test:phase6": "node --test tests/phase6.test.mjs",
+    "backup": "node tools/backup.mjs",
+    "restore": "node tools/backup.mjs --restore"
+  },
+  "type": "module",
+  "version": "1.1.1-beta",
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.14"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

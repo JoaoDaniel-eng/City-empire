@@ -1,1 +1,133 @@
-# City-empire
+# 🏙️ City Empire
+
+Jogo mobile **Idle Tycoon + City Builder + simulação econômica**: construa uma
+cidadezinha isométrica, colete moedas, cuide da população, melhore edifícios,
+expanda o território e transforme tudo em um império.
+
+Documento mestre (GDD): [`docs/GDD.md`](docs/GDD.md) ·
+Viabilidade (Fase 0): [`docs/FASE0-VIABILIDADE.md`](docs/FASE0-VIABILIDADE.md) ·
+Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
+Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
+Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
+
+## Como jogar agora (Fase 6 — 1.1.1-beta, não publicada)
+
+**No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
+arquivo só (~325 KB, sem internet, sem instalar). O progresso fica salvo no
+aparelho (navegador) e a cidade continua produzindo enquanto você está fora
+(teto de 8h nesta fase).
+
+**Online (beta):** com o backend no ar, o botão **🌐 Online (beta)** abre
+conta de convidado automática, sincronização em nuvem, eventos, rankings,
+amigos/visitas/presentes, alianças, marketplace, mensagens, ligas,
+diplomacia, comunidade, notícias, suporte e avisos. O **império** (até 4
+cidades, comércio interno, cenários, era futurista e programa espacial)
+funciona 100% offline em Prefeitura → 👑 Império. Sem servidor, essa área
+mostra indisponibilidade clara e o jogo offline continua completo — nada é
+simulado. Deploy (Render gratuito + Neon Postgres): [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+**No computador / para desenvolver:**
+
+```bash
+npm install        # pg (só o servidor usa; o jogo não tem dependências)
+npm run build      # regenera city-empire.html + index.html a partir de src/
+npm start          # só o jogo estático: http://localhost:8321
+ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
+                   # jogo + API + admin: http://localhost:8322  (/admin, /health)
+npm test           # 109 testes: simulação + backend + Postgres + Fases 4–6
+npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
+```
+
+Requer Node.js 24. Sem `DATABASE_URL`, o servidor usa SQLite local; com
+`DATABASE_URL` (Neon), usa Postgres — mesmo schema e comportamento.
+
+### Como se joga
+
+1. **Construir** 🏗️ → Prefeitura (grátis) → primeira Residência (grátis) →
+   Mercado (com moedas). Toque no terreno para posicionar, use **🔄 Girar**
+   para mudar a frente do edifício e confirme.
+2. Edifícios produzem moedas sozinhos; toque no balão **$** para coletar.
+3. Toque num edifício para **melhorar, mover, girar, demolir** (reembolso de
+   50%) ou **acelerar** a construção com gemas. O botão **⬆️ Melhorar** lista
+   tudo que pode subir de nível.
+4. Residências trazem moradores (eles chegam aos poucos); comércio/indústria
+   trazem empregos; parque/escola/posto sobem a satisfação; a usina evita
+   apagões.
+5. Toque no nome da cidade (HUD) para abrir a **Prefeitura** 🏛️: renomear a
+   cidade, ver população/empregos/produção e o **histórico econômico** 🧾.
+6. Cumpra **Missões** 🎯 (permanentes, diárias, semanais, conquistas e o
+   evento local da estação), **Expanda** 🗺️ o território (8×8 → 12×12 → 16×16)
+   e arraste/pince o mapa para navegar (a câmera tem limites).
+7. **Fase 2:** são **46 edifícios** em 7 categorias (abas + busca no menu
+   Construir; 🔒 desbloqueia com o nível da cidade) e **4 regiões** — construir
+   na região certa rende +25%. Expanda e desbloqueie as regiões em
+   **Relatórios → Regiões**.
+8. A economia agora tem impostos, salários e manutenção: veja o **Painel
+   financeiro** em 📊 **Relatórios**, junto com população/necessidades,
+   produção e estoques da cadeia (fazenda → fábrica → comércio), serviços
+   públicos, gestores e desenvolvimento.
+9. Recrute **gestores** 🧑‍💼 (bônus reais, raridades, fragmentos/estrelas),
+   especialize edifícios no nível 3 e decida o que fazer nas crises ocasionais.
+
+## Arquitetura
+
+Web-first em JavaScript + Canvas 2D, modular e orientada a dados:
+
+- `src/data/buildings.js` — 46 edifícios, regiões, gestores, crises, missões, eventos e balanceamento (configuração)
+- `src/core/sim.js` — simulação/economia pura, sem DOM (testável)
+- `src/ui/render.js` — mapa isométrico desenhado em Canvas (zero assets)
+- `src/ui/app.js` — HUD, menus, toque/pinça, tutorial, sons, save
+- `src/core/online.js` + `src/ui/online-ui.js` — cliente e painel Online (beta)
+- `server/` — backend Fase 3: `app.mjs` (API), `db.mjs` (SQLite/Postgres),
+  `auth.mjs`, `validate.mjs`, `admin.html`/`admin.js` (painel separado)
+- `tests/` — 67 testes automatizados (simulação, backend, Postgres)
+- `tools/` — build do arquivo único, servidor local, screenshots headless
+- `docs/API.md` · `docs/DEPLOY.md` · `docs/SEGURANCA.md` ·
+  `docs/PRIVACIDADE.md` · `docs/BETA.md`
+
+O `city-empire.html` é gerado dos mesmos módulos testados — não é uma cópia
+manual que pode divergir.
+
+## Android (Capacitor) — plano e limitações atuais
+
+O núcleo web foi escolhido para ser empacotado com **Capacitor** sem reescrever
+a lógica:
+
+```bash
+npm install @capacitor/core @capacitor/cli @capacitor/android
+npx cap init "City Empire" com.cityempire.app --web-dir=.
+npx cap add android
+npx cap sync
+# abrir no Android Studio e gerar APK/AAB assinado
+```
+
+**Limitações atuais (honestas):**
+
+- O ambiente de desenvolvimento atual **não tem Java/Android SDK**, então
+  nenhum APK/AAB foi gerado ainda — isso é trabalho da Fase 4, com SDK
+  instalado e testes em aparelho real.
+- O save local (`localStorage`) continua sendo a base offline; a nuvem da
+  Fase 3 é opcional e o backend está pronto para Render + Neon gratuitos,
+  mas o deploy público ainda não foi executado nesta entrega.
+- Não há compras nem anúncios — por decisão do GDD, só na Fase 4, com
+  validação no servidor. Login com Google, recuperação por e-mail e push
+  Android também aguardam configuração (a UI diz isso, sem fingir).
+- Ícone oficial do app, idiomas EN/ES e publicação na Google Play também são
+  Fase 4.
+
+## Licenças
+
+Código e arte (desenhada por código em Canvas) são próprios do projeto.
+Nenhum asset de terceiros é utilizado.
+
+## Operação (Fase 6)
+
+Estrutura pronta para o dia do deploy — monitoramento com alertas,
+backup/restauração testados, moderação com apelação, telemetria
+econômica, experimentos A/B e calendário de conteúdo, tudo no painel
+`/admin` e documentado em [`docs/OPERACAO.md`](docs/OPERACAO.md),
+[`docs/RECUPERACAO.md`](docs/RECUPERACAO.md),
+[`docs/RELEASES.md`](docs/RELEASES.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)
+e [`docs/MANUAL-ADMIN.md`](docs/MANUAL-ADMIN.md). O jogo ainda **não foi
+deployado** (aguarda o repositório GitHub), então não há operação em
+produção nem jogadores reais.

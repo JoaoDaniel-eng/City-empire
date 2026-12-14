@@ -1,0 +1,36 @@
+# City Empire — backend Fase 3 (beta fechado) no Render, plano GRATUITO
+# Banco: Neon Postgres via DATABASE_URL (o disco do plano gratuito é efêmero,
+# por isso NÃO usamos SQLite em produção). Passo a passo em docs/DEPLOY.md.
+# Observação do plano gratuito: o serviço "dorme" sem uso e a primeira
+# requisição pode demorar dezenas de segundos para acordar.
+services:
+  - type: web
+    name: city-empire
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm install && npm run build
+    startCommand: npm run server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false # connection string do Neon (preencher no painel; nunca no código)
+      - key: ADMIN_EMAIL
+        sync: false # e-mail do admin inicial (preencher no painel)
+      - key: ADMIN_PASSWORD
+        sync: false # senha do admin inicial (preencher no painel; remover depois do 1º boot)
+      - key: CORS_ORIGIN
+        sync: false # opcional: só se o jogo for servido de outro domínio
+      # Fase 6 — operação contínua (valores seguros, sem segredos)
+      - key: APP_ENV
+        value: production
+      - key: BACKUP_INTERVAL_MS
+        value: "21600000" # backup lógico a cada 6h (disco efêmero: exportar p/ fora!)
+      - key: BACKUP_RETENTION
+        value: "14"
+      - key: SAVE_REVISIONS_KEEP
+        value: "10"
+      - key: ALERT_WEBHOOK_URL
+        sync: false # opcional: POST JSON quando um alerta dispara

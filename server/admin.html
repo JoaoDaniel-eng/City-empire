@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Empire — Administração (operação)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f1f5f9; color: #1e293b; }
+  header { background: #1e3a5f; color: #fff; padding: 14px 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: #eff6ff; border-radius: 10px; padding: 12px; }
+  .stat b { font-size: 22px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+  input, select, textarea { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; margin: 4px 0 10px; box-sizing: border-box; }
+  button { background: #1971c2; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; font-weight: 600; }
+  button.ghost { background: #e2e8f0; color: #1e293b; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .muted { color: #64748b; font-size: 13px; }
+  .error { color: #c92a2a; }
+  h2 { font-size: 16px; margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏙️ City Empire — Administração</h1>
+  <span id="who" class="muted" style="color:#bfdbfe"></span>
+  <span style="flex:1"></span>
+  <button class="ghost" id="btn-refresh" style="display:none">Atualizar</button>
+  <button class="ghost" id="btn-logout" style="display:none">Sair</button>
+</header>
+<main>
+  <section class="card" id="login-card">
+    <h2>Login administrativo</h2>
+    <p class="muted">Acesso restrito. O admin inicial é criado pelas variáveis de ambiente
+    <code>ADMIN_EMAIL</code> e <code>ADMIN_PASSWORD</code> no primeiro boot do servidor.</p>
+    <label>E-mail <input id="login-email" type="email" autocomplete="username"></label>
+    <label>Senha <input id="login-password" type="password" autocomplete="current-password"></label>
+    <button id="btn-login">Entrar</button>
+    <p class="error" id="login-error"></p>
+  </section>
+
+  <div id="panel" style="display:none">
+    <section class="card"><h2>Visão geral</h2><div class="grid" id="overview"></div>
+      <p class="muted" id="metrics"></p></section>
+
+    <section class="card"><h2>Eventos online</h2><div id="events"></div>
+      <h3 style="font-size:14px">Criar evento</h3>
+      <label>Título <input id="ev-title"></label>
+      <label>Descrição <input id="ev-desc"></label>
+      <div class="row">
+        <label style="flex:1">Métrica <select id="ev-metric">
+          <option value="collected">Moedas coletadas</option><option value="built">Edifícios construídos</option>
+          <option value="upgraded">Melhorias</option><option value="goodsProduced">Produtos produzidos</option>
+          <option value="population">População</option></select></label>
+        <label style="flex:1">Meta <input id="ev-target" type="number" value="1000"></label>
+        <label style="flex:1">Recompensa (moedas) <input id="ev-coins" type="number" value="1000"></label>
+        <label style="flex:1">Gemas <input id="ev-gems" type="number" value="5"></label>
+        <label style="flex:1">Fichas <input id="ev-tokens" type="number" value="20"></label>
+        <label style="flex:1">Duração (dias) <input id="ev-days" type="number" value="7"></label>
+      </div>
+      <button id="btn-event-create">Criar evento</button> <span class="muted" id="ev-msg"></span>
+    </section>
+
+    <section class="card"><h2>Publicar notícia / aviso</h2>
+      <label>Tipo <select id="news-kind"><option value="news">Notícia</option>
+        <option value="update">Nota de atualização</option><option value="maintenance">Manutenção</option></select></label>
+      <label>Título <input id="news-title"></label>
+      <label>Texto <textarea id="news-body" rows="3"></textarea></label>
+      <button id="btn-news-create">Publicar</button> <span class="muted" id="news-msg"></span>
+    </section>
+
+    <section class="card"><h2>Contas</h2><div id="users"></div></section>
+    <section class="card"><h2>Cidades</h2><div id="cities"></div></section>
+    <section class="card"><h2>Denúncias</h2><div id="reports"></div></section>
+    <section class="card"><h2>Tickets de suporte / feedback</h2><div id="tickets"></div>
+      <div id="ticket-detail"></div></section>
+    <section class="card"><h2>Missões (catálogo)</h2><div id="missions" class="muted"></div></section>
+    <section class="card"><h2>Compras</h2><div id="purchases" class="muted"></div></section>
+    <section class="card"><h2>🛠️ Operação (Fase 6)</h2>
+      <p class="muted" id="ops-disclaimer"></p>
+      <div class="grid" id="ops-stats"></div>
+      <p class="muted" id="ops-metrics"></p>
+      <h3 style="font-size:14px">Alertas</h3><div id="ops-alerts"></div>
+      <h3 style="font-size:14px">Backups</h3><div id="ops-backups"></div>
+      <div class="row"><button id="btn-backup">Fazer backup agora</button>
+      <span class="muted" id="backup-msg"></span></div>
+      <h3 style="font-size:14px">Telemetria econômica</h3><div id="ops-economy" class="muted"></div>
+      <h3 style="font-size:14px">Satisfação dos jogadores</h3><div id="ops-satisfaction" class="muted"></div>
+      <h3 style="font-size:14px">Experimentos A/B</h3><div id="ops-experiments"></div>
+    </section>
+    <section class="card"><h2>Moderação</h2>
+      <div id="punishments"></div>
+      <h3 style="font-size:14px">Aplicar punição proporcional</h3>
+      <div class="row">
+        <label style="flex:1">ID do jogador <input id="pun-user" type="number"></label>
+        <label style="flex:1">Tipo <select id="pun-kind">
+          <option value="warning">Advertência</option><option value="mute">Silêncio temporário</option>
+          <option value="suspend">Suspensão temporária</option></select></label>
+        <label style="flex:1">Horas <input id="pun-hours" type="number" value="24"></label>
+      </div>
+      <label>Motivo (registrado e mostrado ao jogador) <input id="pun-reason"></label>
+      <button id="btn-punish">Aplicar</button> <span class="muted" id="pun-msg"></span>
+      <h3 style="font-size:14px">Sugestões da comunidade (triagem)</h3><div id="suggestions-admin"></div>
+    </section>
+    <section class="card"><h2>Auditoria e suspeitas</h2><div id="audit"></div></section>
+  </div>
+</main>
+<script src="/admin.js"></script>
+</body>
+</html>

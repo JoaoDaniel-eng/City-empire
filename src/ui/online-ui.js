@@ -1,0 +1,849 @@
+// City Empire — interface Online (Fase 3, beta fechado)
+// Fala com o backend real via cliente puro (src/core/online.js). Sem servidor,
+// mostra indisponibilidade clara; o jogo offline nunca é bloqueado.
+import { createOnlineClient, defaultApiUrl, decideSync, summarizeSave } from '../core/online.js';
+
+const onlineClient = createOnlineClient({ getApiUrl: () => defaultApiUrl(window.location) });
+let onlineHealth = { ok: false, state: 'unknown' };
+let onlineTab = 'conta';
+let onlineConflict = null;
+let onlineAutoGuestTried = false;
+
+function onlineEsc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function onlineSummaryText(summary, revision) {
+  if (!summary) return 'Nenhuma cidade.';
+  return `🏙️ <b>${onlineEsc(summary.cityName)}</b>${summary.level ? ` · Nv. ${summary.level}` : ''}` +
+    ` · 🪙 ${fmt(summary.coins || 0)} · 💎 ${fmt(summary.gems || 0)}` +
+    ` · 🏠 ${summary.buildings ?? '?'} edifícios · 👥 ${fmt(summary.population || 0)}` +
+    (revision ? ` · revisão ${revision}` : '');
+}
+function onlineStatusText() {
+  const user = onlineClient.session.user;
+  if (onlineHealth.state === 'unconfigured') {
+    return '⚪ Servidor não configurado neste aparelho. O jogo offline funciona normalmente; informe a URL do servidor abaixo para usar a nuvem.';
+  }
+  if (!onlineHealth.ok) {
+    return '🔴 Servidor indisponível agora. Sua cidade local está segura e o jogo offline continua normalmente.';
+  }
+  const who = user ? (user.isGuest ? `convidado (${onlineEsc(user.displayName)})` : onlineEsc(user.email || user.displayName)) : 'sem conta';
+  return `🟢 Servidor online (beta ${onlineEsc(onlineHealth.version || '')}) · ${who} · revisão conhecida: ${onlineClient.session.revision || 0}`;
+}
+function onlineRenderStatus() { $('online-status').innerHTML = onlineStatusText(); }
+
+async function onlineRefreshHealth() {
+  onlineHealth = await onlineClient.health();
+  onlineRenderStatus();
+  return onlineHealth;
+}
+
+async function onlineSyncNow(forceBaseRevision) {
+  if (!onlineClient.session.token) { toast('Entre como convidado ou com sua conta para sincronizar.'); return null; }
+  save();
+  const saveObj = JSON.parse(serializeState(state, Date.now()));
+  const base = forceBaseRevision !== undefined ? forceBaseRevision : (onlineClient.session.revision || 0);
+  const result = await onlineClient.push(saveObj, base);
+  if (result.ok) {
+    toast(`☁️ Cidade sincronizada (revisão ${result.data.revision}).`);
+    onlineRenderStatus();
+    return result;
+  }
+  if (result.status === 409 && result.data && result.data.code === 'sync_conflict') {
+    await onlineShowConflict(result.data);
+    return result;
+  }
+  toast(result.error || 'Não foi possível sincronizar agora.');
+  return result;
+}
+
+async function onlineShowConflict(conflictInfo) {
+  const pulled = await onlineClient.pull();
+  if (!pulled.ok || !pulled.data.hasCity) { toast('Conflito de sincronização, mas não consegui baixar a versão da nuvem.'); return; }
+  onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+  $('conflict-local').innerHTML = `📱 <b>Neste aparelho:</b><br>${onlineSummaryText(summarizeSave(state), onlineClient.session.revision)}`;
+  $('conflict-cloud').innerHTML = `☁️ <b>Na nuvem:</b><br>${onlineSummaryText(pulled.data.summary, pulled.data.revision)}`;
+  $('modal-conflict').classList.add('open');
+}
+
+async function onlineUseCloud() {
+  if (!onlineConflict) return;
+  const loaded = deserializeState(JSON.stringify(onlineConflict.serverSave), Date.now());
+  if (loaded.recovered) { toast('A cidade da nuvem veio incompatível; nada foi alterado.'); return; }
+  state = loaded.state;
+  const off = applyOffline(state, Date.now());
+  onlineClient.setRevision(onlineConflict.serverRevision);
+  onlineConflict = null;
+  $('modal-conflict').classList.remove('open');
+  save(); updateHUD(); centerCamera();
+  toast(off.coins > 0 ? `☁️ Cidade da nuvem carregada (+🪙 ${fmt(off.coins)} do tempo fora).` : '☁️ Cidade da nuvem carregada.');
+  onlineRender();
+}
+
+async function onlineSyncOnOpen() {
+  if (!onlineClient.session.token) return;
+  const health = await onlineRefreshHealth();
+  if (!health.ok) return;
+  const me = await onlineClient.me();
+  if (!me.ok) { onlineRenderStatus(); return; }
+  onlineClient.session.user = me.data.user;
+  const pulled = await onlineClient.pull();
+  if (!pulled.ok) return;
+  const decision = decideSync({
+    knownRevision: onlineClient.session.revision || 0,
+    serverRevision: pulled.data.revision || 0,
+    hasServerCity: !!pulled.data.hasCity,
+  });
+  if (decision === 'conflict') {
+    toast('☁️ A cidade na nuvem mudou. Abra o painel Online para escolher qual versão vale.');
+    onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+    return;
+  }
+  await onlineSyncNow();
+}
+
+function onlineTabsHtml() {
+  const tabs = [['conta', '👤 Conta'], ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
+    ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
+    ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
+    ['noticias', '📰 Notícias'], ['suporte', '🛟 Suporte'], ['avisos', '🔔 Avisos']];
+  return `<div class="online-tabs">${tabs.map(([id, label]) =>
+    `<button data-online-tab="${id}" class="${onlineTab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+}
+
+function onlineUnavailableHtml() {
+  return `<div class="online-card"><h3>Servidor indisponível</h3>
+    <p>Esta área precisa do backend do City Empire rodando. Nada aqui é simulado:
+    sem servidor, contas, nuvem, eventos online, amigos e rankings ficam indisponíveis —
+    e o jogo offline continua completo.</p>
+    <label class="field-label" for="online-api-url">URL do servidor (ex.: https://seu-servico.onrender.com)</label>
+    <input class="online-input" id="online-api-url" placeholder="https://…" value="${onlineEsc(onlineClient.session.apiUrl || '')}">
+    <div class="online-row"><button class="act-btn primary" id="online-save-url">Salvar e testar conexão</button></div>
+    <p class="online-note" id="online-url-msg"></p></div>`;
+}
+
+function onlineBindUrlForm() {
+  const btn = $('online-save-url');
+  if (!btn) return;
+  btn.onclick = async () => {
+    onlineClient.setApiUrl($('online-api-url').value);
+    const health = await onlineRefreshHealth();
+    $('online-url-msg').textContent = health.ok ? 'Conectado! ✅' : 'Ainda não consegui conectar nesse endereço.';
+    if (health.ok) onlineRender();
+  };
+}
+
+async function onlineRender() {
+  onlineRenderStatus();
+  const body = $('online-body');
+  if (!onlineHealth.ok) {
+    body.innerHTML = onlineUnavailableHtml();
+    onlineBindUrlForm();
+    return;
+  }
+  // Modo convidado automático: abrir o painel sem conta cria o convidado,
+  // sem obrigar cadastro. Vincular a um e-mail depois preserva o progresso.
+  if (!onlineClient.session.token && !onlineAutoGuestTried) {
+    onlineAutoGuestTried = true;
+    const guest = await onlineClient.guest();
+    if (guest.ok) toast('👋 Você entrou como convidado. Vincule um e-mail quando quiser.');
+    onlineRenderStatus();
+  }
+  body.innerHTML = onlineTabsHtml() + '<div id="online-tab-body"><p class="online-note">Carregando…</p></div>';
+  body.querySelectorAll('[data-online-tab]').forEach((btn) => {
+    btn.onclick = () => { onlineTab = btn.dataset.onlineTab; onlineRender(); };
+  });
+  const renderers = {
+    conta: onlineRenderAccount, eventos: onlineRenderEvents, rankings: onlineRenderRankings,
+    amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
+    mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
+    noticias: onlineRenderNews, suporte: onlineRenderSupport,
+    avisos: onlineRenderNotifications,
+  };
+  await (renderers[onlineTab] || onlineRenderAccount)();
+}
+
+function onlineTabBody(html) { const el = $('online-tab-body'); if (el) el.innerHTML = html; return el; }
+function onlineErrorHtml(result) {
+  return `<div class="online-card"><p class="online-error">${onlineEsc(result.error || 'Algo deu errado.')}</p></div>`;
+}
+
+async function onlineRenderAccount() {
+  const user = onlineClient.session.user;
+  const localSummary = summarizeSave(state);
+  let html = `<div class="online-card"><h3>☁️ Sincronização</h3>
+    <p>${onlineSummaryText(localSummary, onlineClient.session.revision)}</p>
+    <div class="online-row">
+      <button class="act-btn primary" id="online-sync-now">☁️ Sincronizar agora</button>
+      <button class="act-btn" id="online-pull">⬇️ Baixar da nuvem</button>
+    </div>
+    <p class="online-note">Sincroniza sozinho ao abrir e ao fechar quando você está conectado.
+    Se a nuvem tiver uma versão diferente, você escolhe qual vale — nada é sobrescrito em silêncio.</p></div>`;
+
+  if (!user) {
+    html += `<div class="online-card"><h3>Entrar</h3>
+      <div class="online-row"><button class="act-btn primary" id="online-guest">👋 Continuar como convidado</button></div>
+      <label class="field-label">E-mail</label><input class="online-input" id="online-email" type="email" autocomplete="email">
+      <label class="field-label">Senha</label><input class="online-input" id="online-password" type="password" autocomplete="current-password">
+      <label class="field-label">Nome de prefeito (cadastro)</label><input class="online-input" id="online-name" autocomplete="nickname">
+      <label class="online-check"><input type="checkbox" id="online-consent"> Aceito a política de privacidade (coleta mínima: e-mail, nome e sua cidade)</label>
+      <div class="online-row">
+        <button class="act-btn primary" id="online-login">Entrar</button>
+        <button class="act-btn" id="online-register">Criar conta</button>
+      </div>
+      <div class="online-row"><button class="act-btn" disabled title="Falta configurar o OAuth do Google no servidor">Entrar com Google (em breve)</button></div>
+      <p class="online-note">Login com Google ainda não está configurado no servidor — por isso o botão está
+      desabilitado em vez de fingir funcionar. Recuperação por e-mail também aguarda SMTP;
+      no cadastro você recebe um <b>código de recuperação</b> para guardar.</p>
+      <h3 style="margin-top:14px">Recuperar com código</h3>
+      <label class="field-label">Código de recuperação</label><input class="online-input" id="online-recovery-code">
+      <label class="field-label">Nova senha</label><input class="online-input" id="online-new-password" type="password">
+      <div class="online-row"><button class="act-btn" id="online-recover">Recuperar conta</button></div>
+      <p id="online-account-msg"></p></div>`;
+    onlineTabBody(html);
+    onlineBindSyncButtons();
+    $('online-guest').onclick = async () => {
+      const r = await onlineClient.guest($('online-name').value || undefined);
+      toast(r.ok ? '👋 Convidado conectado.' : r.error);
+      onlineRender();
+    };
+    $('online-login').onclick = async () => {
+      const r = await onlineClient.login({ email: $('online-email').value, password: $('online-password').value });
+      if (!r.ok) { $('online-account-msg').innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`; return; }
+      toast('✅ Login feito.'); await onlineSyncOnOpen(); onlineRender();
+    };
+    $('online-register').onclick = async () => {
+      const r = await onlineClient.register({ email: $('online-email').value, password: $('online-password').value,
+        displayName: $('online-name').value, consent: $('online-consent').checked });
+      if (!r.ok) { $('online-account-msg').innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`; return; }
+      $('online-account-msg').innerHTML = `<span class="online-ok">Conta criada! Guarde seu código de recuperação: <b>${onlineEsc(r.data.recoveryCode)}</b></span>`;
+      await onlineSyncNow();
+    };
+    $('online-recover').onclick = async () => {
+      const r = await onlineClient.recover({ email: $('online-email').value,
+        recoveryCode: $('online-recovery-code').value, newPassword: $('online-new-password').value });
+      if (!r.ok) { $('online-account-msg').innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`; return; }
+      $('online-account-msg').innerHTML = `<span class="online-ok">Senha alterada. Novo código: <b>${onlineEsc(r.data.recoveryCode)}</b></span>`;
+    };
+    return;
+  }
+
+  html += `<div class="online-card"><h3>👤 ${onlineEsc(user.displayName)}</h3>
+    <p>${user.isGuest ? 'Conta de convidado — vincule um e-mail para não perder o acesso.' : onlineEsc(user.email || '')}</p>
+    <label class="field-label">Nome de prefeito</label>
+    <input class="online-input" id="online-display-name" value="${onlineEsc(user.displayName)}">
+    <label class="online-check"><input type="checkbox" id="online-public" ${user.publicProfile ? 'checked' : ''}>
+      Perfil e cidade públicos (busca, visitas e rankings)</label>
+    <div class="online-row"><button class="act-btn" id="online-save-profile">Salvar perfil</button></div>
+    ${user.isGuest ? `
+    <h3 style="margin-top:14px">Vincular e-mail (preserva o progresso)</h3>
+    <label class="field-label">E-mail</label><input class="online-input" id="online-link-email" type="email">
+    <label class="field-label">Senha</label><input class="online-input" id="online-link-password" type="password">
+    <label class="online-check"><input type="checkbox" id="online-link-consent"> Aceito a política de privacidade</label>
+    <div class="online-row"><button class="act-btn primary" id="online-link">Vincular conta</button></div>` : ''}
+    <p id="online-account-msg"></p>
+    <div class="online-row">
+      <button class="act-btn" id="online-export">⬇️ Exportar meus dados</button>
+      <button class="act-btn" id="online-logout">Sair</button>
+    </div>
+    <h3 style="margin-top:14px">Excluir conta</h3>
+    <p class="online-note">Apaga conta, cidade na nuvem e dados pessoais do servidor. A cidade deste aparelho continua.</p>
+    ${user.isGuest
+      ? '<label class="field-label">Digite EXCLUIR para confirmar</label><input class="online-input" id="online-delete-confirm">'
+      : '<label class="field-label">Sua senha</label><input class="online-input" id="online-delete-password" type="password">'}
+    <div class="online-row"><button class="act-btn danger" id="online-delete">🗑️ Excluir minha conta</button></div>
+    </div>
+    <div class="online-card"><h3>Servidor</h3>
+    <label class="field-label">URL da API</label>
+    <input class="online-input" id="online-api-url" value="${onlineEsc(onlineClient.session.apiUrl || onlineClient.apiUrl)}">
+    <div class="online-row"><button class="act-btn" id="online-save-url">Salvar e testar</button></div>
+    <p class="online-note" id="online-url-msg"></p></div>`;
+  onlineTabBody(html);
+  onlineBindSyncButtons();
+  onlineBindUrlForm();
+  $('online-save-profile').onclick = async () => {
+    const r = await onlineClient.updateProfile({ displayName: $('online-display-name').value,
+      publicProfile: $('online-public').checked });
+    if (r.ok) { onlineClient.session.user = r.data.user; toast('Perfil salvo.'); } else toast(r.error);
+    onlineRenderStatus();
+  };
+  const linkBtn = $('online-link');
+  if (linkBtn) linkBtn.onclick = async () => {
+    const r = await onlineClient.link({ email: $('online-link-email').value,
+      password: $('online-link-password').value, consent: $('online-link-consent').checked });
+    if (!r.ok) { $('online-account-msg').innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`; return; }
+    $('online-account-msg').innerHTML = `<span class="online-ok">Conta vinculada, progresso preservado! Código de recuperação: <b>${onlineEsc(r.data.recoveryCode)}</b></span>`;
+    onlineRenderStatus();
+  };
+  $('online-logout').onclick = async () => { await onlineClient.logout(); toast('Você saiu. A cidade local continua aqui.'); onlineRender(); };
+  $('online-export').onclick = async () => {
+    const r = await onlineClient.exportData();
+    if (!r.ok) { toast(r.error); return; }
+    const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'city-empire-meus-dados.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('online-delete').onclick = async () => {
+    const payload = user.isGuest
+      ? { confirm: $('online-delete-confirm').value }
+      : { password: $('online-delete-password').value };
+    const r = await onlineClient.deleteAccount(payload);
+    if (!r.ok) { $('online-account-msg').innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`; return; }
+    onlineClient.clearSession();
+    toast('Conta excluída do servidor. Sua cidade local continua neste aparelho.');
+    onlineRender();
+  };
+}
+
+function onlineBindSyncButtons() {
+  const syncBtn = $('online-sync-now');
+  if (syncBtn) syncBtn.onclick = async () => { await onlineSyncNow(); onlineRender(); };
+  const pullBtn = $('online-pull');
+  if (pullBtn) pullBtn.onclick = async () => {
+    const pulled = await onlineClient.pull();
+    if (!pulled.ok) { toast(pulled.error); return; }
+    if (!pulled.data.hasCity) { toast('Ainda não há cidade na nuvem. Sincronize para enviar a sua.'); return; }
+    onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+    $('conflict-local').innerHTML = `📱 <b>Neste aparelho:</b><br>${onlineSummaryText(summarizeSave(state), onlineClient.session.revision)}`;
+    $('conflict-cloud').innerHTML = `☁️ <b>Na nuvem:</b><br>${onlineSummaryText(pulled.data.summary, pulled.data.revision)}`;
+    $('modal-conflict').classList.add('open');
+  };
+}
+
+async function onlineRenderEvents() {
+  const r = await onlineClient.events();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  const cards = r.data.events.map((e) => {
+    const mine = e.mine;
+    return `<div class="online-card"><h3>🎉 ${onlineEsc(e.title)}</h3>
+      <p>${onlineEsc(e.description)}</p>
+      <p>Objetivo: <b>${fmt(e.target)}</b> (${onlineEsc(e.metric)}) · Recompensa: 🪙 ${fmt(e.reward.coins)} · 💎 ${e.reward.gems} · 🎟️ ${e.reward.tokens}</p>
+      <p class="online-note">${e.status === 'active' ? `Termina em ${new Date(e.endsAt).toLocaleString('pt-BR')} (relógio do servidor)`
+        : e.status === 'upcoming' ? `Começa em ${new Date(e.startsAt).toLocaleString('pt-BR')}` : 'Encerrado'}</p>
+      ${mine ? `<p>Seu progresso: <b>${fmt(mine.progress)} / ${fmt(mine.target)}</b>${mine.claimed ? ' · ✅ recompensa resgatada' : ''}</p>` : ''}
+      <div class="online-row">
+        ${e.status === 'active' && !mine ? `<button class="act-btn primary" data-join-event="${e.id}">Participar</button>` : ''}
+        ${mine && mine.done && !mine.claimed ? `<button class="act-btn primary" data-claim-event="${e.id}">Resgatar recompensa</button>` : ''}
+        <button class="act-btn" data-event-ranking="${e.id}">Ranking do evento</button>
+      </div><div id="event-ranking-${e.id}"></div></div>`;
+  }).join('');
+  onlineTabBody(cards || '<div class="online-card"><p>Nenhum evento no calendário agora.</p></div>');
+  document.querySelectorAll('[data-join-event]').forEach((btn) => {
+    btn.onclick = async () => {
+      const res = await onlineClient.joinEvent(btn.dataset.joinEvent);
+      toast(res.ok ? 'Você entrou no evento! Sincronize para atualizar o progresso.' : res.error);
+      onlineRender();
+    };
+  });
+  document.querySelectorAll('[data-claim-event]').forEach((btn) => {
+    btn.onclick = async () => {
+      const res = await onlineClient.claimEvent(btn.dataset.claimEvent);
+      if (res.ok) {
+        toast('🎁 Recompensa creditada na nuvem. Baixando sua cidade atualizada…');
+        const pulled = await onlineClient.pull();
+        if (pulled.ok && pulled.data.hasCity) {
+          onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+          await onlineUseCloud();
+        }
+      } else toast(res.error);
+      onlineRender();
+    };
+  });
+  document.querySelectorAll('[data-event-ranking]').forEach((btn) => {
+    btn.onclick = async () => {
+      const res = await onlineClient.eventRanking(btn.dataset.eventRanking);
+      const box = $(`event-ranking-${btn.dataset.eventRanking}`);
+      if (!res.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(res.error)}</p>`; return; }
+      box.innerHTML = res.data.ranking.length
+        ? `<ul>${res.data.ranking.map((row, i) => `<li>${i + 1}. ${onlineEsc(row.displayName)} — ${fmt(row.progress)}</li>`).join('')}</ul>`
+        : '<p class="online-note">Ninguém participando ainda.</p>';
+    };
+  });
+}
+
+async function onlineRenderRankings() {
+  const kinds = [['level', 'Nível'], ['population', 'População'], ['development', 'Desenvolvimento'],
+    ['economy', 'Economia'], ['achievements', 'Conquistas']];
+  onlineTabBody(`<div class="online-card"><h3>🏆 Rankings</h3>
+    <p class="online-note">Calculados pelo servidor a partir das cidades sincronizadas e validadas. Perfis privados não aparecem.</p>
+    <div class="online-row">${kinds.map(([k, label]) => `<button class="act-btn" data-ranking="${k}">${label}</button>`).join('')}</div>
+    <div id="ranking-body" style="margin-top:10px"></div></div>`);
+  const show = async (kind) => {
+    const r = await onlineClient.ranking(kind);
+    const box = $('ranking-body');
+    if (!r.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(r.error)}</p>`; return; }
+    box.innerHTML = r.data.ranking.length
+      ? `<ul>${r.data.ranking.map((row, i) => `<li>${i + 1}. <b>${onlineEsc(row.cityName)}</b> (${onlineEsc(row.displayName)}) — ${fmt(row.value)}</li>`).join('')}</ul>`
+      : '<p class="online-note">Nenhuma cidade sincronizada ainda.</p>';
+  };
+  document.querySelectorAll('[data-ranking]').forEach((btn) => { btn.onclick = () => show(btn.dataset.ranking); });
+  show('level');
+}
+
+async function onlineRenderFriends() {
+  const [friendsRes, giftsRes] = await Promise.all([onlineClient.friends(), onlineClient.gifts()]);
+  if (!friendsRes.ok) { onlineTabBody(onlineErrorHtml(friendsRes)); return; }
+  const f = friendsRes.data;
+  const personLine = (p, actions) => `<li><b>${onlineEsc(p.displayName)}</b>${p.cityName ? ` · 🏙️ ${onlineEsc(p.cityName)} Nv. ${p.level}` : ''}
+    <div class="online-row">${actions}</div></li>`;
+  let html = `<div class="online-card"><h3>🔎 Buscar prefeito</h3>
+    <input class="online-input" id="online-search" placeholder="Nome do prefeito ou da cidade">
+    <div class="online-row"><button class="act-btn primary" id="online-search-btn">Buscar</button></div>
+    <div id="online-search-results"></div></div>`;
+  if (f.incoming.length) {
+    html += `<div class="online-card"><h3>Pedidos recebidos</h3><ul>${f.incoming.map((p) =>
+      personLine(p, `<button class="act-btn primary" data-accept="${p.id}">Aceitar</button>
+        <button class="act-btn" data-decline="${p.id}">Recusar</button>`)).join('')}</ul></div>`;
+  }
+  html += `<div class="online-card"><h3>👥 Amigos (${f.friends.length})</h3>
+    ${f.friends.length ? `<ul>${f.friends.map((p) => personLine(p,
+      `<button class="act-btn" data-visit="${p.userId}">👀 Visitar cidade</button>
+       <button class="act-btn" data-gift="${p.userId}">🎁 Presentear (🪙 100)</button>
+       <button class="act-btn" data-block="${p.userId}">Bloquear</button>
+       <button class="act-btn" data-report="${p.userId}">Denunciar</button>`)).join('')}</ul>`
+      : '<p>Você ainda não tem amigos. Busque um prefeito acima!</p>'}
+    <div id="online-visit"></div></div>`;
+  if (giftsRes.ok && giftsRes.data.gifts.length) {
+    html += `<div class="online-card"><h3>🎁 Presentes recebidos</h3><ul>${giftsRes.data.gifts.map((g) =>
+      `<li>${onlineEsc(g.fromName)} te enviou 🪙 ${g.coins} ${g.claimedAt ? '· ✅ resgatado'
+        : `<div class="online-row"><button class="act-btn primary" data-claim-gift="${g.id}">Resgatar</button></div>`}</li>`).join('')}</ul></div>`;
+  }
+  onlineTabBody(html);
+  $('online-search-btn').onclick = async () => {
+    const r = await onlineClient.searchPlayers($('online-search').value);
+    const box = $('online-search-results');
+    if (!r.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(r.error)}</p>`; return; }
+    box.innerHTML = r.data.players.length ? `<ul>${r.data.players.map((p) =>
+      `<li><b>${onlineEsc(p.displayName)}</b>${p.cityName ? ` · 🏙️ ${onlineEsc(p.cityName)} Nv. ${p.level} · 👥 ${fmt(p.population || 0)}` : ''}
+       <div class="online-row">
+         <button class="act-btn primary" data-add-friend="${p.userId}">Adicionar amigo</button>
+         <button class="act-btn" data-visit="${p.userId}">👀 Visitar</button>
+       </div></li>`).join('')}</ul>` : '<p class="online-note">Nenhum prefeito encontrado.</p>';
+    onlineBindSocialButtons();
+  };
+  onlineBindSocialButtons();
+}
+
+function onlineBindSocialButtons() {
+  document.querySelectorAll('[data-accept]').forEach((b) => { b.onclick = async () => { await onlineClient.friendRespond(b.dataset.accept, true); onlineRender(); }; });
+  document.querySelectorAll('[data-decline]').forEach((b) => { b.onclick = async () => { await onlineClient.friendRespond(b.dataset.decline, false); onlineRender(); }; });
+  document.querySelectorAll('[data-add-friend]').forEach((b) => {
+    b.onclick = async () => { const r = await onlineClient.friendRequest(Number(b.dataset.addFriend)); toast(r.ok ? 'Pedido enviado!' : r.error); };
+  });
+  document.querySelectorAll('[data-gift]').forEach((b) => {
+    b.onclick = async () => { const r = await onlineClient.sendGift(Number(b.dataset.gift)); toast(r.ok ? '🎁 Presente enviado!' : r.error); };
+  });
+  document.querySelectorAll('[data-block]').forEach((b) => {
+    b.onclick = async () => { if (confirm('Bloquear este jogador? Vocês deixam de se ver e a amizade é desfeita.')) { await onlineClient.blockPlayer(b.dataset.block); onlineRender(); } };
+  });
+  document.querySelectorAll('[data-report]').forEach((b) => {
+    b.onclick = async () => {
+      const reason = prompt('Motivo da denúncia:');
+      if (!reason) return;
+      const r = await onlineClient.reportPlayer(b.dataset.report, reason);
+      toast(r.ok ? 'Denúncia registrada para análise.' : r.error);
+    };
+  });
+  document.querySelectorAll('[data-claim-gift]').forEach((b) => {
+    b.onclick = async () => {
+      const r = await onlineClient.claimGift(b.dataset.claimGift);
+      if (!r.ok) { toast(r.error); return; }
+      toast('🎁 Presente creditado na nuvem. Baixando sua cidade…');
+      const pulled = await onlineClient.pull();
+      if (pulled.ok && pulled.data.hasCity) {
+        onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+        await onlineUseCloud();
+      }
+      onlineRender();
+    };
+  });
+  document.querySelectorAll('[data-visit]').forEach((b) => {
+    b.onclick = async () => {
+      const r = await onlineClient.visitCity(b.dataset.visit);
+      const box = $('online-visit') || $('online-search-results');
+      if (!r.ok) { toast(r.error); return; }
+      const city = r.data.city;
+      const counts = {};
+      for (const building of city.buildings) counts[building.type] = (counts[building.type] || 0) + 1;
+      const top = Object.entries(counts).sort((a, z) => z[1] - a[1]).slice(0, 8)
+        .map(([type, n]) => `${onlineEsc((BUILDINGS[type] && BUILDINGS[type].name) || type)} ×${n}`).join(' · ');
+      box.innerHTML = `<div class="online-card"><h3>👀 ${onlineEsc(r.data.player.cityName)} (somente leitura)</h3>
+        <p>Prefeito: ${onlineEsc(r.data.player.displayName)} · Nv. ${r.data.player.level} · 👥 ${fmt(r.data.player.population || 0)}</p>
+        <p>${city.buildings.length} edifícios em território ${city.gridSize}×${city.gridSize}</p>
+        <p class="online-note">${top}</p>
+        <p class="online-note">Visitar nunca altera a cidade do outro jogador.</p></div>`;
+    };
+  });
+}
+
+async function onlineRenderNews() {
+  const r = await onlineClient.news();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  const icons = { news: '📰', maintenance: '🛠️', update: '✨' };
+  onlineTabBody(r.data.news.length ? r.data.news.map((n) =>
+    `<div class="online-card"><h3>${icons[n.kind] || '📰'} ${onlineEsc(n.title)}</h3>
+     <p>${onlineEsc(n.body)}</p>
+     <p class="online-note">${new Date(n.publishedAt).toLocaleString('pt-BR')}</p></div>`).join('')
+    : '<div class="online-card"><p>Nenhuma notícia ainda.</p></div>');
+}
+
+async function onlineRenderSupport() {
+  const r = await onlineClient.tickets();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  let html = `<div class="online-card"><h3>🛟 Suporte e feedback do beta</h3>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="ticket-kind">
+      <option value="support">Suporte</option><option value="feedback">Feedback do beta</option>
+      <option value="bug">Reportar erro</option></select>
+    <label class="field-label">Assunto</label><input class="online-input" id="ticket-subject">
+    <label class="field-label">Mensagem</label><textarea class="online-input" id="ticket-body" rows="4"></textarea>
+    <div class="online-row"><button class="act-btn primary" id="ticket-create">Enviar</button></div>
+    <p id="ticket-msg"></p></div>`;
+  html += `<div class="online-card"><h3>⭐ Pesquisa de satisfação</h3>
+    <p class="online-note">Como está sua experiência com o City Empire? Sua nota ajuda a priorizar melhorias.</p>
+    <div class="online-row" id="satisfaction-stars">${[1,2,3,4,5].map((n) =>
+      `<button class="act-btn" data-satisfaction="${n}">${'⭐'.repeat(n)}</button>`).join('')}</div>
+    <label class="field-label">Comentário (opcional)</label>
+    <input class="online-input" id="satisfaction-comment" maxlength="500">
+    <p class="online-note" id="satisfaction-msg"></p></div>`;
+  html += `<div class="online-card"><h3>Meus tickets</h3>${r.data.tickets.length
+    ? `<ul>${r.data.tickets.map((t) => `<li><b>${onlineEsc(t.subject)}</b> · ${onlineEsc(t.kind)} · ${onlineEsc(t.status)}
+        <div class="online-row"><button class="act-btn" data-open-ticket="${t.id}">Abrir</button></div></li>`).join('')}</ul>`
+    : '<p>Nenhum ticket ainda.</p>'}<div id="ticket-detail"></div></div>`;
+  onlineTabBody(html);
+  document.querySelectorAll('[data-satisfaction]').forEach((btn) => {
+    btn.onclick = async () => {
+      const res = await onlineClient.sendSatisfaction({
+        score: Number(btn.dataset.satisfaction),
+        comment: $('satisfaction-comment').value });
+      $('satisfaction-msg').textContent = res.ok
+        ? 'Obrigado pela avaliação! ⭐' : res.error;
+    };
+  });
+  $('ticket-create').onclick = async () => {
+    const res = await onlineClient.createTicket({ kind: $('ticket-kind').value,
+      subject: $('ticket-subject').value, body: $('ticket-body').value });
+    if (!res.ok) { $('ticket-msg').innerHTML = `<span class="online-error">${onlineEsc(res.error)}</span>`; return; }
+    toast('Ticket enviado. Obrigado pelo feedback!'); onlineRender();
+  };
+  document.querySelectorAll('[data-open-ticket]').forEach((btn) => {
+    btn.onclick = async () => {
+      const res = await onlineClient.ticket(btn.dataset.openTicket);
+      const box = $('ticket-detail');
+      if (!res.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(res.error)}</p>`; return; }
+      box.innerHTML = `<h3>${onlineEsc(res.data.ticket.subject)}</h3>` +
+        res.data.messages.map((m) => `<p><b>${onlineEsc(m.author)}${m.authorRole === 'admin' ? ' (equipe)' : ''}:</b> ${onlineEsc(m.body)}</p>`).join('') +
+        `<textarea class="online-input" id="ticket-reply" rows="3" placeholder="Responder…"></textarea>
+         <div class="online-row"><button class="act-btn primary" id="ticket-reply-btn">Responder</button></div>`;
+      $('ticket-reply-btn').onclick = async () => {
+        await onlineClient.replyTicket(btn.dataset.openTicket, $('ticket-reply').value);
+        btn.click();
+      };
+    };
+  });
+}
+
+async function onlineRenderNotifications() {
+  const [notifRes, prefsRes] = await Promise.all([onlineClient.notifications(), onlineClient.notifPrefs()]);
+  if (!notifRes.ok) { onlineTabBody(onlineErrorHtml(notifRes)); return; }
+  const prefs = prefsRes.ok ? prefsRes.data.prefs : {};
+  const prefLine = (key, label) => `<label class="online-check">
+    <input type="checkbox" data-notif-pref="${key}" ${prefs[key] ? 'checked' : ''}> ${label}</label>`;
+  let html = `<div class="online-card"><h3>🔔 Preferências</h3>
+    ${prefLine('construction', 'Construções concluídas')}
+    ${prefLine('production', 'Produção disponível')}
+    ${prefLine('events', 'Eventos')}
+    ${prefLine('rewards', 'Recompensas e presentes')}
+    ${prefLine('news', 'Notícias e avisos')}
+    <p class="online-note">${onlineEsc(prefsRes.ok ? prefsRes.data.pushNotice : '')}</p></div>`;
+  html += `<div class="online-card"><h3>Caixa de avisos</h3>${notifRes.data.notifications.length
+    ? `<ul>${notifRes.data.notifications.map((n) => `<li>${n.readAt ? '' : '🆕 '}<b>${onlineEsc(n.title)}</b><br>${onlineEsc(n.body)}
+        <br><span class="online-note">${new Date(n.createdAt).toLocaleString('pt-BR')}</span></li>`).join('')}</ul>
+       <div class="online-row"><button class="act-btn" id="notif-read">Marcar tudo como lido</button></div>`
+    : '<p>Nenhum aviso ainda.</p>'}</div>`;
+  onlineTabBody(html);
+  document.querySelectorAll('[data-notif-pref]').forEach((box) => {
+    box.onchange = async () => {
+      const next = {};
+      document.querySelectorAll('[data-notif-pref]').forEach((b) => { next[b.dataset.notifPref] = b.checked; });
+      await onlineClient.saveNotifPrefs(next);
+      toast('Preferências salvas.');
+    };
+  });
+  const readBtn = $('notif-read');
+  if (readBtn) readBtn.onclick = async () => { await onlineClient.markNotificationsRead(); onlineRender(); };
+}
+
+async function onlineOpenPanel() {
+  openSheet('sheet-online');
+  await onlineRefreshHealth();
+  await onlineRender();
+}
+
+// ---------- Ligação com a interface existente ----------
+$('btn-online').onclick = () => { sfx.pop(); onlineOpenPanel(); };
+const cityOnlineBtn = $('city-online');
+if (cityOnlineBtn) cityOnlineBtn.onclick = () => { sfx.pop(); onlineOpenPanel(); };
+const titleOnlineBtn = $('btn-title-online');
+if (titleOnlineBtn) titleOnlineBtn.onclick = () => { sfx.pop(); onlineOpenPanel(); };
+$('conflict-use-cloud').onclick = () => onlineUseCloud();
+$('conflict-keep-local').onclick = async () => {
+  if (!onlineConflict) return;
+  const base = onlineConflict.serverRevision;
+  onlineConflict = null;
+  $('modal-conflict').classList.remove('open');
+  await onlineSyncNow(base);
+  onlineRender();
+};
+$('conflict-later').onclick = () => $('modal-conflict').classList.remove('open');
+
+// Sincronização automática: ao abrir (se logado) e ao fechar/ocultar.
+if (!new URLSearchParams(location.search).has('demo')) {
+  onlineSyncOnOpen().catch(() => { /* offline: jogo local segue normal */ });
+  const onlinePushOnClose = () => {
+    if (!onlineClient.session.token || !onlineHealth.ok) return;
+    save();
+    const saveObj = JSON.parse(serializeState(state, Date.now()));
+    onlineClient.push(saveObj, onlineClient.session.revision || 0, { keepalive: true }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onlinePushOnClose(); });
+  window.addEventListener('beforeunload', onlinePushOnClose);
+}
+
+// ---------- Fase 5.2: alianças, marketplace, mensagens, ligas, comunidade ----------
+async function onlineRenderAlliances() {
+  const r = await onlineClient.alliances();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  const mine = r.data.mine;
+  const myInvites = (r.data.requests || []).filter((q) => q.kind === 'invite');
+  const pendingForMine = (r.data.requests || []).filter((q) => q.kind === 'request');
+  let html = '';
+  if (mine) {
+    const role = mine.myRole;
+    html += `<div class="online-card"><h3>${onlineEsc(mine.symbol)} ${onlineEsc(mine.name)} · Nv. ${mine.level}</h3>
+      <p>${onlineEsc(mine.description || '')}<br>Seu papel: <b>${onlineEsc(role)}</b> · membros ${mine.memberCount} · pontos ${fmt(mine.score)}</p>
+      <div class="section-title">Membros</div><ul>${mine.members.map((m) => `<li><b>${onlineEsc(m.displayName)}</b> · ${onlineEsc(m.role)}${m.cityName ? ` · 🏙️ ${onlineEsc(m.cityName)}` : ''}
+        ${role !== 'member' && m.userId !== onlineClient.session.user.id ? `<div class="online-row">
+          <button class="act-btn" data-alliance-promote="${m.userId}">Promover</button>
+          <button class="act-btn" data-alliance-demote="${m.userId}">Rebaixar</button>
+          <button class="act-btn" data-alliance-kick="${m.userId}">Expulsar</button>
+          ${role === 'leader' ? `<button class="act-btn" data-alliance-transfer="${m.userId}">Transferir liderança</button>` : ''}
+        </div>` : ''}</li>`).join('')}</ul>
+      ${pendingForMine.length ? `<div class="section-title">Pedidos de entrada</div><ul>${pendingForMine.map((q) => `<li>${onlineEsc(q.userName)}
+        <div class="online-row"><button class="act-btn primary" data-alliance-accept="${q.id}">Aceitar</button>
+        <button class="act-btn" data-alliance-decline="${q.id}">Recusar</button></div></li>`).join('')}</ul>` : ''}
+      ${mine.mission ? `<div class="section-title">🎯 Missão coletiva</div>
+      <p>Coletar moedas em conjunto: <b>${fmt(mine.mission.progress)}/${fmt(mine.mission.target)}</b> ${mine.mission.claimed ? '· ✅ recompensa resgatada' : mine.mission.done ? '· pronta!' : ''}<br>
+      Recompensa: 🪙 ${fmt(mine.mission.rewardCoinsEach)} para cada membro.</p>
+      <div class="online-row"><button class="act-btn primary" id="alliance-mission-claim" ${mine.mission.done && !mine.mission.claimed && role !== 'member' ? '' : 'disabled'}>Resgatar recompensa da missão</button></div>` : ''}
+      <label class="field-label">Convidar jogador (ID — veja em Amigos/busca)</label>
+      <input class="online-input" id="alliance-invite-id" type="number" placeholder="ID do jogador">
+      <div class="online-row"><button class="act-btn" id="alliance-invite">Convidar</button>
+      <button class="act-btn" id="alliance-leave">Sair da aliança</button></div>
+      <div class="section-title">🤝 Diplomacia</div>
+      <label class="field-label">ID da outra aliança</label><input class="online-input" id="diplomacy-target" type="number">
+      <label class="field-label">Relação</label><select class="online-input" id="diplomacy-relation">
+        <option value="aliada|comercial">Aliada + tratado comercial (taxa do marketplace pela metade)</option>
+        <option value="aliada|">Aliada</option><option value="neutra|">Neutra</option>
+        <option value="rival|">Rival (sem destruição de progresso)</option></select>
+      <div class="online-row"><button class="act-btn" id="diplomacy-set">Definir relação</button></div>
+      <div id="diplomacy-list"></div></div>`;
+  } else {
+    html += `<div class="online-card"><h3>🛡️ Criar aliança</h3>
+      <label class="field-label">Nome</label><input class="online-input" id="alliance-name" maxlength="40">
+      <label class="field-label">Símbolo</label><input class="online-input" id="alliance-symbol" maxlength="4" value="🛡️">
+      <label class="field-label">Descrição</label><input class="online-input" id="alliance-desc" maxlength="200">
+      <div class="online-row"><button class="act-btn primary" id="alliance-create">Criar aliança</button></div></div>`;
+    if (myInvites.length) {
+      html += `<div class="online-card"><h3>✉️ Convites recebidos</h3><ul>${myInvites.map((q) =>
+        `<li><b>${onlineEsc(q.allianceName)}</b><div class="online-row">
+        <button class="act-btn primary" data-alliance-accept="${q.id}">Aceitar</button>
+        <button class="act-btn" data-alliance-decline="${q.id}">Recusar</button></div></li>`).join('')}</ul></div>`;
+    }
+  }
+  html += `<div class="online-card"><h3>🏆 Ranking de alianças</h3>
+    ${r.data.alliances.length ? `<ul>${r.data.alliances.map((a, i) => `<li>${i + 1}. ${onlineEsc(a.symbol)} <b>${onlineEsc(a.name)}</b> · Nv. ${a.level} · ${a.memberCount} membros · ${fmt(a.score)} pts
+      ${mine ? '' : `<div class="online-row"><button class="act-btn primary" data-alliance-join="${a.id}">Solicitar entrada</button></div>`}</li>`).join('')}</ul>`
+    : '<p>Nenhuma aliança ainda. Crie a primeira!</p>'}</div>`;
+  onlineTabBody(html);
+  const bind = (selector, fn) => document.querySelectorAll(selector).forEach((b) => { b.onclick = () => fn(b); });
+  const act = async (promise, okMsg) => {
+    const res = await promise;
+    toast(res.ok ? okMsg : res.error);
+    if (res.ok) onlineRender();
+  };
+  const create = $('alliance-create');
+  if (create) create.onclick = () => act(onlineClient.createAlliance({
+    name: $('alliance-name').value, symbol: $('alliance-symbol').value, description: $('alliance-desc').value,
+  }), 'Aliança criada! 🛡️');
+  bind('[data-alliance-join]', (b) => act(onlineClient.allianceAction(b.dataset.allianceJoin, 'request'), 'Pedido enviado!'));
+  bind('[data-alliance-accept]', (b) => act(onlineClient.api(`/api/alliances/requests/${b.dataset.allianceAccept}/accept`, { method: 'POST', body: {} }), 'Aceito!'));
+  bind('[data-alliance-decline]', (b) => act(onlineClient.api(`/api/alliances/requests/${b.dataset.allianceDecline}/decline`, { method: 'POST', body: {} }), 'Recusado.'));
+  if (!mine) return;
+  bind('[data-alliance-promote]', (b) => act(onlineClient.allianceAction(mine.id, `members/${b.dataset.alliancePromote}/promote`), 'Promovido!'));
+  bind('[data-alliance-demote]', (b) => act(onlineClient.allianceAction(mine.id, `members/${b.dataset.allianceDemote}/demote`), 'Rebaixado.'));
+  bind('[data-alliance-kick]', (b) => { if (confirm('Expulsar este membro?')) act(onlineClient.allianceAction(mine.id, `members/${b.dataset.allianceKick}/kick`), 'Membro expulso.'); });
+  bind('[data-alliance-transfer]', (b) => { if (confirm('Transferir a liderança? Você vira oficial.')) act(onlineClient.allianceAction(mine.id, `members/${b.dataset.allianceTransfer}/transfer`), 'Liderança transferida.'); });
+  $('alliance-invite').onclick = () => act(onlineClient.allianceAction(mine.id, 'invite', { userId: Number($('alliance-invite-id').value) }), 'Convite enviado!');
+  $('alliance-leave').onclick = () => { if (confirm('Sair da aliança?')) act(onlineClient.allianceAction(mine.id, 'leave'), 'Você saiu da aliança.'); };
+  const claim = $('alliance-mission-claim');
+  if (claim) claim.onclick = () => act(onlineClient.allianceAction(mine.id, 'mission/claim',
+    { idempotencyKey: `alliance-mission-${mine.id}` }), 'Recompensa creditada na nuvem! Baixe a cidade para ver.');
+  $('diplomacy-set').onclick = () => {
+    const [relation, treaty] = $('diplomacy-relation').value.split('|');
+    act(onlineClient.allianceAction(mine.id, 'diplomacy', {
+      otherAllianceId: Number($('diplomacy-target').value), relation, treaty: treaty || undefined,
+    }), 'Relação diplomática definida.');
+  };
+  const dip = await onlineClient.diplomacy();
+  const box = $('diplomacy-list');
+  if (box && dip.ok) {
+    box.innerHTML = dip.data.relations.length
+      ? `<ul>${dip.data.relations.map((x) => `<li><b>${onlineEsc(x.otherName)}</b> · ${onlineEsc(x.relation)}${x.treaty ? ' · tratado comercial' : ''}</li>`).join('')}</ul>`
+      : '<p class="online-note">Nenhuma relação diplomática ainda.</p>';
+  }
+}
+
+async function onlineRenderMarket() {
+  const r = await onlineClient.marketplace();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  const names = { raw: '🪵 Matéria-prima', goods: '📦 Produtos' };
+  onlineTabBody(`<div class="online-card"><h3>🏪 Marketplace entre jogadores</h3>
+    <p class="online-note">Negocia o estoque da sua cidade <b>sincronizada e validada</b> no servidor.
+    Taxa comercial de ${Math.round(r.data.taxRate * 100)}% (metade com tratado comercial). Ao publicar, o recurso sai do estoque (reserva);
+    cancelar devolve. Depois de comprar/vender, baixe a cidade da nuvem para ver o saldo.</p>
+    <label class="field-label">Recurso</label><select class="online-input" id="market-resource">
+      <option value="goods">📦 Produtos</option><option value="raw">🪵 Matéria-prima</option></select>
+    <label class="field-label">Quantidade</label><input class="online-input" id="market-qty" type="number" value="50">
+    <label class="field-label">Preço total (moedas)</label><input class="online-input" id="market-price" type="number" value="300">
+    <div class="online-row"><button class="act-btn primary" id="market-create">Publicar oferta</button></div></div>
+    <div class="online-card"><h3>Ofertas abertas</h3>
+    ${r.data.offers.length ? `<ul>${r.data.offers.map((o) => `<li>${names[o.resource]} ×${fmt(o.quantity)} por <b>🪙 ${fmt(o.price)}</b> · ${onlineEsc(o.sellerName)}
+      <div class="online-row">${o.sellerId === onlineClient.session.user.id
+        ? `<button class="act-btn" data-market-cancel="${o.id}">Cancelar oferta</button>`
+        : `<button class="act-btn primary" data-market-buy="${o.id}">Comprar</button>`}</div></li>`).join('')}</ul>`
+    : '<p>Nenhuma oferta aberta agora.</p>'}</div>
+    <div class="online-card"><h3>🧾 Seu histórico</h3>
+    ${r.data.history.length ? `<ul>${r.data.history.map((h) => `<li>${names[h.resource]} ×${fmt(h.quantity)} · 🪙 ${fmt(h.price)} · taxa 🪙 ${fmt(h.tax)} · ${h.buyerId === onlineClient.session.user.id ? 'compra' : 'venda'}</li>`).join('')}</ul>`
+    : '<p>Nenhuma negociação ainda.</p>'}</div>`);
+  $('market-create').onclick = async () => {
+    await onlineSyncNow();
+    const res = await onlineClient.createOffer({
+      resource: $('market-resource').value, quantity: Number($('market-qty').value), price: Number($('market-price').value),
+    });
+    toast(res.ok ? 'Oferta publicada! 🏪' : res.error);
+    if (res.ok) onlineRender();
+  };
+  document.querySelectorAll('[data-market-buy]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm('Comprar esta oferta? O valor sai do tesouro sincronizado.')) return;
+      const res = await onlineClient.buyOffer(b.dataset.marketBuy);
+      toast(res.ok ? 'Compra concluída! Baixe a cidade da nuvem. 🎉' : res.error);
+      if (res.ok) onlineRender();
+    };
+  });
+  document.querySelectorAll('[data-market-cancel]').forEach((b) => {
+    b.onclick = async () => {
+      const res = await onlineClient.cancelOffer(b.dataset.marketCancel);
+      toast(res.ok ? 'Oferta cancelada e estoque devolvido.' : res.error);
+      if (res.ok) onlineRender();
+    };
+  });
+}
+
+async function onlineRenderMessages() {
+  const friends = await onlineClient.friends();
+  if (!friends.ok) { onlineTabBody(onlineErrorHtml(friends)); return; }
+  const friendList = friends.data.friends;
+  onlineTabBody(`<div class="online-card"><h3>✉️ Mensagens entre amigos</h3>
+    <label class="field-label">Amigo</label><select class="online-input" id="message-to">
+      ${friendList.map((f) => `<option value="${f.userId}">${onlineEsc(f.displayName)}</option>`).join('')}</select>
+    <div class="online-row"><button class="act-btn" id="message-load" ${friendList.length ? '' : 'disabled'}>Ver conversa</button></div>
+    <div id="message-thread"><p class="online-note">${friendList.length ? 'Escolha um amigo e toque em Ver conversa.' : 'Adicione amigos na aba Amigos para conversar.'}</p></div>
+    <label class="field-label">Mensagem</label><input class="online-input" id="message-body" maxlength="500" placeholder="Olá, prefeito!">
+    <div class="online-row"><button class="act-btn primary" id="message-send" ${friendList.length ? '' : 'disabled'}>Enviar</button></div></div>`);
+  const loadThread = async () => {
+    const otherId = Number($('message-to').value);
+    const res = await onlineClient.messages(otherId);
+    const box = $('message-thread');
+    if (!res.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(res.error)}</p>`; return; }
+    box.innerHTML = res.data.messages.length
+      ? `<ul>${res.data.messages.map((m) => `<li>${m.senderId === onlineClient.session.user.id ? '<b>Você</b>' : '<b>Amigo</b>'}: ${onlineEsc(m.body)}</li>`).join('')}</ul>`
+      : '<p class="online-note">Nenhuma mensagem nesta conversa ainda.</p>';
+  };
+  const load = $('message-load');
+  if (load) load.onclick = loadThread;
+  const send = $('message-send');
+  if (send) send.onclick = async () => {
+    const res = await onlineClient.sendMessage(Number($('message-to').value), $('message-body').value);
+    toast(res.ok ? 'Mensagem enviada! ✉️' : res.error);
+    if (res.ok) { $('message-body').value = ''; loadThread(); }
+  };
+  if (friendList.length) loadThread();
+}
+
+async function onlineRenderLeagues() {
+  const r = await onlineClient.leagues();
+  if (!r.ok) { onlineTabBody(onlineErrorHtml(r)); return; }
+  const s = r.data.season;
+  onlineTabBody(`<div class="online-card"><h3>🏅 Ligas por temporada</h3>
+    ${s ? `<p><b>${onlineEsc(s.name)}</b> · termina em ${new Date(s.endsAt).toLocaleDateString('pt-BR')}${s.closed ? ' · encerrada' : ''}</p>
+    ${r.data.mine ? `<p>Sua divisão: <b>${r.data.mine.division}</b> · pontos na temporada: <b>${fmt(r.data.mine.score)}</b></p>`
+      : '<div class="online-row"><button class="act-btn primary" id="league-join">Entrar na liga</button></div>'}
+    ${r.data.entries.length ? `<ul>${r.data.entries.map((e, i) => `<li>${i + 1}. <b>${onlineEsc(e.displayName)}</b> · divisão ${e.division} · ${fmt(e.score)} pts</li>`).join('')}</ul>` : '<p>Ninguém na liga ainda.</p>'}`
+    : '<p>Nenhuma temporada ativa.</p>'}
+    ${s && s.closed && r.data.mine && !r.data.mine.rewardClaimedAt
+      ? '<div class="online-row"><button class="act-btn primary" id="league-claim">Resgatar recompensa da temporada</button></div>' : ''}
+    <p class="online-note">Pontos vêm do progresso validado no servidor. Ao encerrar a temporada, os melhores sobem de divisão e os últimos descem — sem destruir cidades nem roubar progresso.</p></div>
+    <div class="online-card"><h3>💡 Central comunitária</h3>
+    <label class="field-label">Título da sugestão</label><input class="online-input" id="suggestion-title" maxlength="80">
+    <label class="field-label">Categoria</label>
+    <select class="online-input" id="suggestion-category">
+      <option value="gameplay">Jogabilidade</option><option value="economia">Economia</option>
+      <option value="interface">Interface</option><option value="conteudo">Conteúdo novo</option>
+      <option value="social">Social</option><option value="bug">Erro</option>
+      <option value="outra">Outra</option></select>
+    <label class="field-label">Detalhes</label><input class="online-input" id="suggestion-body" maxlength="500">
+    <div class="online-row"><button class="act-btn primary" id="suggestion-create">Enviar sugestão</button></div>
+    <div id="suggestion-list"><p class="online-note">Carregando sugestões…</p></div></div>`);
+  const join = $('league-join');
+  if (join) join.onclick = async () => {
+    const res = await onlineClient.joinLeague();
+    toast(res.ok ? 'Você entrou na liga! 🏅' : res.error);
+    if (res.ok) onlineRender();
+  };
+  const leagueClaim = $('league-claim');
+  if (leagueClaim) leagueClaim.onclick = async () => {
+    const res = await onlineClient.claimLeague();
+    toast(res.ok ? `Recompensa de 🪙 ${fmt(res.data.rewardCoins)} creditada na nuvem!` : res.error);
+    if (res.ok) onlineRender();
+  };
+  $('suggestion-create').onclick = async () => {
+    const res = await onlineClient.createSuggestion({ title: $('suggestion-title').value, body: $('suggestion-body').value, category: $('suggestion-category').value });
+    toast(res.ok ? 'Sugestão enviada! 💡' : res.error);
+    if (res.ok) onlineRender();
+  };
+  const sug = await onlineClient.suggestions();
+  const box = $('suggestion-list');
+  if (box) {
+    box.innerHTML = sug.ok && sug.data.suggestions.length
+      ? `<ul>${sug.data.suggestions.map((x) => `<li><b>${onlineEsc(x.title)}</b> · ${onlineEsc(x.authorName)} · 👍 ${x.votes} · ${onlineEsc(x.category || 'outra')} · ${onlineEsc(x.triage || 'nova')}<br>${onlineEsc(x.body)}
+        <div class="online-row"><button class="act-btn" data-suggestion-vote="${x.id}">Votar</button>
+        <button class="act-btn" data-suggestion-report="${x.id}">Denunciar</button></div></li>`).join('')}</ul>`
+      : '<p>Nenhuma sugestão ainda. Seja o primeiro!</p>';
+    box.querySelectorAll('[data-suggestion-vote]').forEach((b) => {
+      b.onclick = async () => { const res = await onlineClient.voteSuggestion(b.dataset.suggestionVote); toast(res.ok ? 'Voto registrado!' : res.error); if (res.ok) onlineRender(); };
+    });
+    box.querySelectorAll('[data-suggestion-report]').forEach((b) => {
+      b.onclick = async () => {
+        const reason = prompt('Motivo da denúncia:');
+        if (!reason) return;
+        const res = await onlineClient.api(`/api/community/suggestions/${b.dataset.suggestionReport}/report`, { method: 'POST', body: { reason } });
+        toast(res.ok ? 'Denúncia registrada para moderação.' : res.error);
+      };
+    });
+  }
+}
