@@ -89,6 +89,12 @@ import {
   markExpansionRoute, setCartographySharing20, shareCartography20,
   claimOpportunity20,
 } from '../core/expansion.js';
+import {
+  postPanel, buildPostInstitution, cultureActionPost, investPost,
+  cancelPostInvestment, createPostRegion, updatePostRegion,
+  setPostPlanetaryAi, acceptPostRecommendation,
+  dismissPostRecommendation, respondPostChallenge,
+} from '../core/postplanetary.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1842,6 +1848,7 @@ const WORLD_TABS = [
   ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
   ['sociedade17', '👥 Sociedade & cultura'], ['futuro18', '🚀 Futuro'],
   ['universo19', '🌌 Universo'], ['expansao20', '🗺️ Expansão cósmica'],
+  ['posplanetaria21', '🌌 Pós-planetária'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -3473,6 +3480,276 @@ function renderExpansion20(body, now) {
       : 'Compartilhamento ligado por opt-in.');
 }
 
+// Fase 21: civilização pós-planetária (aba vertical no Painel Global).
+function post21MapSvg(p) {
+  const stars = Array.from({ length: 70 }, (_, i) => {
+    const x = ((i * 41) % 100); const y = ((i * 59) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#e7f5ff" opacity="0.75"/>`;
+  }).join('');
+  const off = p.nodes.filter((n) => n.kind !== 'origem');
+  const pos = (node, i) => {
+    const angle = (i / Math.max(1, off.length)) * Math.PI * 2;
+    const radius = 14 + Math.min(30, node.distance * 0.32);
+    return { x: 50 + Math.cos(angle) * radius * 1.25,
+      y: 52 + Math.sin(angle) * radius };
+  };
+  const lines = off.map((node, i) => {
+    const q = pos(node, i);
+    const color = node.originDependence >= 50 ? '#ffa94d'
+      : node.originDependence >= 25 ? '#ffd43b' : '#69db7c';
+    return `<line x1="50" y1="52" x2="${q.x}" y2="${q.y}" stroke="${color}" stroke-width="0.6" stroke-dasharray="1.8 1.2" opacity="0.9"><title>${escHtml(node.name)} · dependência da origem ${node.originDependence}% · latência ${node.latency}</title></line>`;
+  }).join('');
+  const bodies = off.map((node, i) => {
+    const q = pos(node, i);
+    return `<g><circle cx="${q.x}" cy="${q.y}" r="4.4" fill="#1b2a4a"
+      stroke="${node.culture.tension >= 45 ? '#ff8787' : '#b197fc'}" stroke-width="0.9"/>
+      <text x="${q.x}" y="${q.y + 1.6}" font-size="4" text-anchor="middle">${node.name.split(' ')[0]}</text>
+      <text x="${q.x}" y="${q.y + 8.6}" font-size="2.5" text-anchor="middle" fill="#e7f5ff" font-weight="bold">${escHtml(node.name.slice(2, 26))}</text>
+      <text x="${q.x}" y="${q.y + 11.8}" font-size="2.1" text-anchor="middle" fill="#d0bfff">👥 ${fmt(node.pop)} · autossuf. ${Math.round(node.selfSufficiency)}%</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 104" style="width:100%;height:auto;background:linear-gradient(#070b1f,#1b1040 60%,#2b1a5e);border-radius:14px" role="img" aria-label="Mapa da sociedade pós-planetária distribuída">
+    ${stars}${lines}
+    <g><circle cx="50" cy="52" r="4.8" fill="#1b2a4a" stroke="#ffd43b" stroke-width="1.2"/>
+    <text x="50" y="53.6" font-size="4" text-anchor="middle">🌍</text>
+    <text x="50" y="61" font-size="2.7" text-anchor="middle" fill="#e7f5ff" font-weight="bold">Origem</text></g>
+    ${bodies}
+  </svg>
+  <p class="online-note">Mapa da sociedade distribuída: distância do centro ≈ distância real do nó;
+  linha verde = baixa dependência da origem, laranja = alta; anel vermelho = tensão cultural alta.</p>`;
+}
+function renderPost21(body, now) {
+  const p = postPanel(state, now);
+  const st = p.stage;
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  let html = `<p class="stat-rows">🌌 <b>Civilização pós-planetária</b>
+    · dia ${fmt(p.day)} · <b>${escHtml(st.current.name)}</b> (${st.score} pts)
+    · classificação F14: ${escHtml(st.classification.current.name)}</p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    ${p.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${post21MapSvg(p)}
+    <div class="section-title">♾️ Estágio civilizacional (capacidades reais)</div>
+    <p class="stat-rows">${escHtml(st.formula)}<br>
+    ${st.caps.map((c) => `⛔ ${escHtml(c)}`).join('<br>')}
+    ${st.next ? `<br>Próximo: <b>${escHtml(st.next.name)}</b> — nota ${st.next.minScore} (faltam ${st.scoreMissing} pts)${st.missing.length ? ` · marcos faltando: ${st.missing.map((m) => `${escHtml(m.key)} ${m.have}/${m.need}`).join(', ')}` : ''}<br><span class="online-note">Desbloqueia: ${escHtml(st.next.unlocks)}</span>` : '<br>Estágio máximo alcançado.'}</p>`
+    + Object.entries(st.capacities).map(([key, value]) =>
+      needBar(`${st.capacityLabels[key]} (peso ${st.weights[key]}%)`, value)).join('')
+    + `<p class="stat-rows">${p.stages.map((s) => `${s.index <= st.index ? '✅' : '🔒'} ${escHtml(s.name)} <span class="online-note">(${s.minScore} pts)</span>`).join('<br>')}</p>
+    <div class="section-title">📊 Relatório pós-planetário</div>
+    <p class="stat-rows">Nós <b>${rep.nodes}</b> · população total 👥 <b>${fmt(rep.totalPopulation)}</b>
+    · fora da origem 👥 <b>${fmt(rep.offWorldPopulation)}</b> (${rep.distributedSharePct}%)
+    · dependência da origem <b>${rep.originDependence}%</b><br>
+    Produtividade <b>${rep.productivity}/100</b> · eficiência <b>${rep.efficiency}/100</b>
+    · instituições <b>${rep.institutions}</b> · governos regionais <b>${rep.regions}</b>
+    · investimentos ativos <b>${rep.activeInvestments}</b><br>
+    Receitas 🪙 ${fmt(rep.revenue)} · custos 🪙 ${fmt(rep.costs)}
+    · líquido 🪙 <b>${fmt(rep.netReturn)}</b><br>
+    <span class="online-note">${escHtml(rep.note)}</span></p>
+    <div class="section-title">👥 Sociedade distribuída</div>
+    <p class="stat-rows">Autossuficiência média <b>${p.society.selfSufficiency}/100</b>
+    · satisfação ${p.society.satisfaction} · educação ${p.society.education}
+    · desigualdade ${p.society.inequality} · tensão cultural ${p.society.culturalTension}
+    · latência média ${p.society.avgLatency} · identidades ${p.society.identities}<br>
+    <span class="online-note">${escHtml(p.society.note)}</span></p>`;
+  for (const node of p.nodes) {
+    const institutionButtons = Object.entries(p.institutionKinds)
+      .map(([kind, def]) => `<button class="act-btn" data-post21-inst="${enc(node.id)}|${kind}" ${st.index >= def.stageMin ? '' : 'disabled'}>${escHtml(def.name)} · 🪙 ${fmt(def.coins)}</button>`).join('');
+    const cultureButtons = node.kind === 'origem' ? ''
+      : Object.entries(p.cultureActions)
+        .map(([action, def]) => `<button class="act-btn" data-post21-culture="${enc(node.id)}|${action}" ${st.index >= 1 ? '' : 'disabled'}>${escHtml(def.name)} · 🪙 ${fmt(def.coins)}</button>`).join('');
+    html += worldCard(escHtml(node.name),
+      `👥 ${fmt(node.pop)} · distância ${node.distance} · latência ${node.latency}`
+      + ` · autossuficiência ${node.selfSufficiency}% · dependência da origem ${node.originDependence}%<br>`
+      + `Satisfação ${Math.round(node.satisfaction)} · educação ${Math.round(node.education)}`
+      + ` · autonomia ${Math.round(node.autonomy)} · eficiência administrativa ${node.adminEfficiency}%`
+      + ` · instituições ${node.institutions}<br>`
+      + `🎭 Identidade (${escHtml(node.culture.label)}): ${escHtml(node.culture.traits.tradicao)}; `
+      + `${escHtml(node.culture.traits.arquitetura)}; ${escHtml(node.culture.traits.arte)}; `
+      + `filosofia: ${escHtml(node.culture.traits.filosofia)}<br>`
+      + `Divergência ${node.culture.divergence} · integração ${node.culture.integration}`
+      + ` · tensão ${node.culture.tension} · patrimônio ${node.culture.heritage}`
+      + `${node.note ? `<br><span class="online-note">${escHtml(node.note)}</span>` : ''}`,
+      institutionButtons + cultureButtons)
+      + needBar('Autossuficiência', node.selfSufficiency);
+  }
+  html += `<div class="section-title">🤖 IA civilizacional (você no controle)</div>
+    <p class="stat-rows">Estado: <b>${p.ai.enabled ? 'ligada' : 'desligada'}</b>
+    · modelo <b>${escHtml(p.ai.models[p.ai.model].name)}</b>
+    · teto diário 🪙 ${fmt(p.ai.dailyCap)} · reserva 🪙 ${fmt(p.ai.reserveCoins)}
+    · gasto hoje 🪙 ${fmt(p.ai.spentWindow.spent)}<br>
+    <span class="online-note">${escHtml(p.ai.models[p.ai.model].desc)}
+    Nunca gasta gemas, nunca decide estratégia, histórico auditável abaixo.</span></p>
+    <div class="panel-actions">
+      <button class="act-btn primary" id="post21-ai-toggle">${p.ai.enabled ? 'Desligar IA' : 'Ligar IA'}</button>
+      ${Object.entries(p.ai.models).map(([model, def]) => `<button class="act-btn" data-post21-ai-model="${model}" ${st.index >= def.stageMin ? '' : 'disabled'}>${escHtml(def.name)}${p.ai.model === model ? ' ✓' : ''}</button>`).join('')}
+    </div>
+    <p class="stat-rows">Domínios: ${Object.entries(p.ai.domains).map(([id, label]) => `<button class="act-btn" data-post21-ai-domain="${id}">${escHtml(label)} ${p.ai.domains[id] ? '✓' : '✗'}</button>`).join(' ')}</p>`;
+  if (p.recommendations.length) {
+    html += `<div class="section-title">🧠 Recomendações explicadas</div>`
+      + p.recommendations.map((rec) => worldCard(
+        `${escHtml(p.ai.domains[rec.domain])} — ${escHtml(rec.title)}`,
+        `Causa: ${escHtml(rec.cause)}<br>Esperado: ${escHtml(rec.expected)}<br>Custo 🪙 ${fmt(rec.cost)}`,
+        `<button class="act-btn primary" data-post21-rec-accept="${enc(rec.id)}">Aceitar e executar</button>`
+        + `<button class="act-btn" data-post21-rec-dismiss="${enc(rec.id)}">Dispensar</button>`)).join('');
+  }
+  if (p.ai.history.length) {
+    html += `<div class="section-title">🧾 Histórico da IA (auditoria)</div>`
+      + [...p.ai.history].reverse().slice(0, 10)
+        .map((h) => `<p class="stat-rows">Dia ${fmt(h.day)} — ${escHtml(h.text)}${h.cost ? ` (🪙 ${fmt(h.cost)})` : ''}</p>`).join('');
+  }
+  html += `<div class="section-title">🏛️ Governos regionais e delegação</div>`;
+  const assigned = new Set(p.regions.flatMap((r) => r.nodeIds));
+  const unassigned = p.nodes.filter((n) => n.kind !== 'origem'
+    && !assigned.has(n.id));
+  html += `<div class="panel-actions"><button class="act-btn primary" id="post21-region-create" ${st.index >= 2 && unassigned.length ? '' : 'disabled'}>Criar governo regional (nós livres: ${unassigned.length}) · 🪙 200.000</button></div>
+    <p class="online-note">Cria uma região com os nós fora da origem ainda sem governo; depois ajuste política, orçamento, especialidade e delegação com teto/auditoria. Descentralização sem sobreposição.</p>`;
+  for (const region of p.regions) {
+    html += worldCard(`🏛️ ${escHtml(region.name)}`,
+      `Nós: ${region.nodes.map(escHtml).join(', ')} · 👥 ${fmt(region.population)}<br>`
+      + `Orçamento independente ${region.budgetShare}% · política ${escHtml(region.policyName)}`
+      + ` · gestor: ${escHtml(region.specialtyName)}<br>`
+      + `Satisfação ${region.satisfaction} · educação ${region.education}`
+      + ` · autossuficiência ${region.selfSufficiency}% · dependência ${region.originDependence}%`
+      + ` · tensão ${region.culturalTension} · latência ${region.avgLatency}<br>`
+      + `Delegação: ${region.delegateEnabled ? `ligada, teto mensal 🪙 ${fmt(region.delegateLimit)} (gasto 🪙 ${fmt(region.delegateSpentWindow.spent)})` : 'desligada'}`,
+      Object.entries(p.regionPolicies).map(([policy, def]) =>
+        `<button class="act-btn" data-post21-region-policy="${enc(region.id)}|${policy}">${escHtml(def.name)}${region.policy === policy ? ' ✓' : ''}</button>`).join('')
+      + `<button class="act-btn" data-post21-region-delegate="${enc(region.id)}">${region.delegateEnabled ? 'Desligar delegação' : 'Ligar delegação (teto 🪙 50.000/mês)'}</button>`)
+      + [...region.audit].reverse().slice(0, 4)
+        .map((a) => `<p class="stat-rows">🧾 Dia ${fmt(a.day)} — ${escHtml(a.text)}${a.cost ? ` (🪙 ${fmt(a.cost)})` : ''}</p>`).join('');
+  }
+  html += `<div class="section-title">📈 Economia avançada e investimentos</div>
+    <p class="stat-rows">Produtividade <b>${p.economy.productivity}/100</b>
+    · eficiência <b>${p.economy.efficiency}/100</b>
+    · participação automatizada ${p.economy.automatedSharePct}%
+    · produção em habitats ${fmt(p.economy.habitatProduction)}/dia<br>
+    Recursos raros em estoque ${fmt(p.economy.rareResources)}
+    · serviços científicos nível ${p.economy.scientificServices}
+    · energia ${fmt(p.economy.energyProduction)}/dia (saldo ${fmt(p.economy.energyBalance)})
+    · comércio de alta tecnologia acumulado 🪙 ${fmt(p.economy.highTechTrade)}<br>
+    <span class="online-note">${escHtml(p.economy.note)}</span></p>
+    <div class="panel-actions">${Object.entries(p.investmentKinds)
+      .map(([kind, def]) => `<button class="act-btn" data-post21-invest="${kind}" ${st.index >= def.stageMin ? '' : 'disabled'}>${escHtml(def.name)} · 🪙 ${fmt(def.minCoins)} · ${def.days}d · +${def.returnPct}%</button>`).join('')}</div>`;
+  if (p.investments.length) {
+    html += [...p.investments].reverse().slice(0, 8).map((inv) => worldCard(
+      escHtml(inv.name),
+      `Principal 🪙 ${fmt(inv.principal)} · início dia ${fmt(inv.startedDay)}`
+      + ` · maturidade dia ${fmt(inv.maturesDay)} · estado ${escHtml(inv.status)}`
+      + `${inv.payout ? ` · pago 🪙 ${fmt(inv.payout)}` : ''}`,
+      inv.status === 'active'
+        ? `<button class="act-btn" data-post21-invest-cancel="${enc(inv.id)}">Cancelar (reembolso 90%)</button>` : '')).join('');
+  }
+  html += `<div class="section-title">⚠️ Desafios avançados (causas e respostas)</div>`;
+  for (const challenge of p.challenges) {
+    html += worldCard(`${escHtml(challenge.name)} — ${challenge.value}/100 (${escHtml(challenge.level)})`,
+      `${escHtml(challenge.desc)}<br>Causa: ${escHtml(challenge.cause)}`
+      + `${challenge.activeResponse ? `<br>Resposta ativa: −${challenge.activeResponse.reduction} até o dia ${fmt(challenge.activeResponse.untilDay)}. Trade-off: ${escHtml(challenge.activeResponse.tradeoff)}` : ''}`,
+      challenge.responses.map((r) =>
+        `<button class="act-btn" data-post21-challenge="${challenge.id}|${r.id}" ${st.index >= 1 && !challenge.activeResponse ? '' : 'disabled'}>${escHtml(r.name)} · 🪙 ${fmt(r.coins)} · −${r.reduction}/${r.days}d</button>`).join(''))
+      + needBar(challenge.name, challenge.value);
+  }
+  html += `<div class="section-title">🏳️ Civilizações simuladas nos mesmos estágios</div>
+    <p class="online-note">Simuladas e rotuladas, mesma fórmula/tetos, sem vantagem injusta. ~Zero jogadores reais hoje; cooperação/ranking reais ficam na aba Online → Pós-planetária (opt-in).</p>`
+    + p.npcStages.map((npc) => worldCard(
+      `${escHtml(npc.name)} (simulada)`,
+      `${escHtml(npc.stage)} · ${npc.score} pts · colônias ${npc.colonies}`
+      + `${npc.personality ? ` · personalidade ${escHtml(npc.personality)}` : ''}`,
+      '') + needBar('Nota pós-planetária', npc.score)).join('');
+  if (p.series.length) {
+    html += `<div class="section-title">📈 Série mensal</div>`
+      + p.series.slice(0, 8).map((s) => `<p class="stat-rows">Dia ${fmt(s.day)} — nota ${s.score} · estágio ${s.stage} · produtividade ${s.productivity} · eficiência ${s.efficiency} · dependência ${s.dependence}% · tensão ${s.tension}</p>`).join('');
+  }
+  if (p.history.length) {
+    html += `<div class="section-title">📜 Histórico pós-planetário</div>`
+      + p.history.slice(0, 15).map((h) => `<p class="stat-rows">Dia ${fmt(h.day)} — <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.body)}</span></p>`).join('');
+  }
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  body.querySelectorAll('[data-post21-inst]').forEach((btn) => {
+    btn.onclick = () => {
+      const [nodeId, kind] = btn.dataset.post21Inst.split('|');
+      worldAct(buildPostInstitution(state, kind, dec(nodeId), Date.now()),
+        'Instituição interestelar construída/ampliada.');
+    };
+  });
+  body.querySelectorAll('[data-post21-culture]').forEach((btn) => {
+    btn.onclick = () => {
+      const [nodeId, action] = btn.dataset.post21Culture.split('|');
+      worldAct(cultureActionPost(state, action, dec(nodeId), Date.now()),
+        'Ação cultural interestelar realizada.');
+    };
+  });
+  const aiToggle = $('post21-ai-toggle');
+  if (aiToggle) aiToggle.onclick = () => worldAct(
+    setPostPlanetaryAi(state, { enabled: !p.ai.enabled }, Date.now()),
+    p.ai.enabled ? 'IA civilizacional desligada.' : 'IA civilizacional ligada.');
+  body.querySelectorAll('[data-post21-ai-model]').forEach((btn) => {
+    btn.onclick = () => worldAct(setPostPlanetaryAi(state,
+      { model: btn.dataset.post21AiModel }, Date.now()),
+    'Modelo de IA atualizado.');
+  });
+  body.querySelectorAll('[data-post21-ai-domain]').forEach((btn) => {
+    btn.onclick = () => {
+      const domain = btn.dataset.post21AiDomain;
+      worldAct(setPostPlanetaryAi(state,
+        { domains: { [domain]: !p.ai.domains[domain] } }, Date.now()),
+      'Domínio da IA atualizado.');
+    };
+  });
+  body.querySelectorAll('[data-post21-rec-accept]').forEach((btn) => {
+    btn.onclick = () => worldAct(acceptPostRecommendation(state,
+      dec(btn.dataset.post21RecAccept), Date.now()),
+    'Recomendação executada com sua aprovação.');
+  });
+  body.querySelectorAll('[data-post21-rec-dismiss]').forEach((btn) => {
+    btn.onclick = () => worldAct(dismissPostRecommendation(state,
+      dec(btn.dataset.post21RecDismiss), Date.now()),
+    'Recomendação dispensada.');
+  });
+  const regionCreate = $('post21-region-create');
+  if (regionCreate) regionCreate.onclick = () => worldAct(
+    createPostRegion(state, { nodeIds: unassigned.map((n) => n.id) },
+      Date.now()), 'Governo regional criado.');
+  body.querySelectorAll('[data-post21-region-policy]').forEach((btn) => {
+    btn.onclick = () => {
+      const [regionId, policy] = btn.dataset.post21RegionPolicy.split('|');
+      worldAct(updatePostRegion(state, dec(regionId), { policy },
+        Date.now()), 'Política regional atualizada.');
+    };
+  });
+  body.querySelectorAll('[data-post21-region-delegate]').forEach((btn) => {
+    btn.onclick = () => {
+      const region = p.regions.find(
+        (r) => r.id === dec(btn.dataset.post21RegionDelegate));
+      worldAct(updatePostRegion(state, region.id,
+        { delegateEnabled: !region.delegateEnabled,
+          delegateLimit: 50000 }, Date.now()),
+      'Delegação regional atualizada.');
+    };
+  });
+  body.querySelectorAll('[data-post21-invest]').forEach((btn) => {
+    btn.onclick = () => {
+      const def = p.investmentKinds[btn.dataset.post21Invest];
+      worldAct(investPost(state, btn.dataset.post21Invest,
+        def.minCoins, 'origem', Date.now()),
+      'Investimento interestelar iniciado.');
+    };
+  });
+  body.querySelectorAll('[data-post21-invest-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(cancelPostInvestment(state,
+      dec(btn.dataset.post21InvestCancel), Date.now()),
+    'Investimento cancelado com reembolso de 90%.');
+  });
+  body.querySelectorAll('[data-post21-challenge]').forEach((btn) => {
+    btn.onclick = () => {
+      const [challengeId, responseId] = btn.dataset.post21Challenge.split('|');
+      worldAct(respondPostChallenge(state, challengeId, responseId,
+        Date.now()), 'Resposta ao desafio aplicada (trade-off declarado).');
+    };
+  });
+}
+
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -3493,6 +3770,7 @@ function renderWorld() {
   if (worldTab === 'futuro18') { renderFuture18(body, now); return; }
   if (worldTab === 'universo19') { renderUniverse19(body, now); return; }
   if (worldTab === 'expansao20') { renderExpansion20(body, now); return; }
+  if (worldTab === 'posplanetaria21') { renderPost21(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

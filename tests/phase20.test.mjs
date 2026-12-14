@@ -487,9 +487,9 @@ async function coinsOf(token) {
 }
 
 test('F20 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.15.0-beta');
-  assert.equal(BETA_VERSION, '1.15.0-beta');
-  assert.equal(SCHEMA_VERSION, 16);
+  assert.equal(CLIENT_VERSION, '1.16.0-beta');
+  assert.equal(BETA_VERSION, '1.16.0-beta');
+  assert.equal(SCHEMA_VERSION, 17);
   assert.equal(EXP_REGIONS_SERVER.length, 8);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -501,8 +501,8 @@ test('F20 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana20@exemplo.com');
   userB = await register('bia20@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.15.0-beta');
-  assert.equal(health.data.schemaVersion, 16);
+  assert.equal(health.data.version, '1.16.0-beta');
+  assert.equal(health.data.schemaVersion, 17);
   const version = await api('/api/version');
   assert.equal(version.data.features.cosmicExpansion, true);
   const report = await api('/api/expansion/report');
@@ -632,13 +632,13 @@ test('F20 backup v16 inclui tabelas exp_* e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 16);
+  assert.equal(backup.schemaVersion, 17);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 16);
+  assert.equal(Number(migrations[0].v), 17);
   const claims = await fresh.all('SELECT COUNT(*) AS n FROM exp_claims');
   assert.ok(Number(claims[0].n) >= 2);
   await fresh.close();

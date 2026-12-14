@@ -14,7 +14,7 @@ export const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.15.0-beta · Expansão cósmica integrada · PWA instalável · nuvem opcional',
+    version: '1.16.0-beta · Civilização pós-planetária · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -80,7 +80,7 @@ export const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.15.0-beta · Integrated cosmic expansion · installable PWA · cloud optional',
+    version: '1.16.0-beta · Post-planetary civilization · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -146,7 +146,7 @@ export const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.15.0-beta · Expansión cósmica integrada · PWA instalable · nube opcional',
+    version: '1.16.0-beta · Civilización posplanetaria · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -332,6 +332,11 @@ export const MISSION_I18N = {
   a_exp_territorio: ['🏝️ New territory', 'Found 1 colony in a new interstellar region', '🏝️ Territorio nuevo', 'Funda 1 colonia en una región interestelar nueva'],
   a_exp_rede: ['🛰️ Interstellar network', 'Have 3 hubs and 3 routes in the cosmic expansion', '🛰️ Red interestelar', 'Ten 3 centros y 3 rutas en la expansión cósmica'],
   a_exp_mediacao: ['⚖️ Regulated competition', 'Mediate 1 dispute over a cosmic opportunity', '⚖️ Competencia regulada', 'Media 1 disputa por una oportunidad cósmica'],
+  a_post_estagio: ['🌌 Post-planetary civilization', 'Reach the post-planetary stage (index 3)', '🌌 Civilización posplanetaria', 'Alcanza la etapa posplanetaria (índice 3)'],
+  a_post_instituicoes: ['🌐 Interstellar society', 'Build 4 interstellar institutions', '🌐 Sociedad interestelar', 'Construye 4 instituciones interestelares'],
+  a_post_regioes: ['🏛️ Distributed government', 'Create 2 post-planetary regional governments', '🏛️ Gobierno distribuido', 'Crea 2 gobiernos regionales posplanetarios'],
+  a_post_investimento: ['📈 Interstellar investor', 'Mature 2 interstellar investments', '📈 Inversor interestelar', 'Madura 2 inversiones interestelares'],
+  a_post_cultura: ['🎭 Identities of many worlds', 'Do 3 interstellar cultural actions', '🎭 Identidades de muchos mundos', 'Haz 3 acciones culturales interestelares'],
 };
 
 let currentLanguage = 'pt-BR';

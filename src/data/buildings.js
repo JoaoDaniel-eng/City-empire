@@ -241,6 +241,12 @@ export const ACHIEVEMENTS = [
   { id: 'a_exp_territorio', title: '🏙️ Território interestelar', desc: 'Funde 1 território numa região nova', metric: 'exp20Colonies', target: 1, rewardCoins: 120000, rewardGems: 90 },
   { id: 'a_exp_rede', title: '🛰️ Rede interestelar', desc: 'Abra 4 rotas da rede de transporte interestelar', metric: 'exp20Routes', target: 4, rewardCoins: 80000, rewardGems: 60 },
   { id: 'a_exp_mediacao', title: '⚖️ Mediador cósmico', desc: 'Medie 2 competições por oportunidades', metric: 'exp20Mediations', target: 2, rewardCoins: 70000, rewardGems: 55 },
+  // Fase 21: civilizações ultraavançadas e pós-planetárias
+  { id: 'a_post_estagio', title: '🌌 Civilização pós-planetária', desc: 'Alcance o estágio pós-planetário (índice 3)', metric: 'post21Stage', target: 3, rewardCoins: 150000, rewardGems: 100 },
+  { id: 'a_post_instituicoes', title: '🌐 Sociedade interestelar', desc: 'Construa 4 instituições interestelares', metric: 'post21Institutions', target: 4, rewardCoins: 100000, rewardGems: 70 },
+  { id: 'a_post_regioes', title: '🏛️ Governo distribuído', desc: 'Crie 2 governos regionais pós-planetários', metric: 'post21Regions', target: 2, rewardCoins: 110000, rewardGems: 75 },
+  { id: 'a_post_investimento', title: '📈 Investidor interestelar', desc: 'Amadureça 2 investimentos interestelares', metric: 'post21Investments', target: 2, rewardCoins: 120000, rewardGems: 80 },
+  { id: 'a_post_cultura', title: '🎭 Identidades de muitos mundos', desc: 'Faça 3 ações culturais interestelares', metric: 'post21Culture', target: 3, rewardCoins: 90000, rewardGems: 65 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

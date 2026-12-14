@@ -511,3 +511,32 @@ respostas.
 | POST | `/api/expansion/claims/:id/contribute` | Contribuir moedas em escrow, idempotente |
 | POST | `/api/expansion/claims/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow |
 | GET | `/api/admin/expansion/summary` | (admin) Resumo da expansão e contagens |
+
+## Fase 21 — civilizações ultraavançadas e pós-planetárias
+
+As 6 civilizações simuladas rotuladas evoluem nos mesmos estágios
+pós-planetários do cliente (mesma fórmula ponderada e mesmos tetos
+por marcos, sem vantagem injusta), com colônias simuladas crescendo
+só quando tecnologia/recursos do mundo sustentam; `/api/world` expõe
+a visão em `postplanetary`. Cooperação entre jogadores reais são
+projetos conjuntos (instituto científico, rede cultural,
+investimento interestelar, patrimônio, governança distribuída) com
+escrow da cidade sincronizada, idempotência, conclusão concedendo
+prestígio não comprável a todos os contribuintes e
+expiração/cancelamento devolvendo 90% do escrow (10% de custo
+administrativo declarado). Ranking e estágio só aparecem com opt-in
+(privacidade padrão); o estágio declarado é lido do save
+sincronizado, nunca de alegação do cliente. Feature flag:
+`postPlanetary`. ~Zero jogadores reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/postplanetary` | (público) Estágios, civilizações simuladas, histórico e contadores |
+| GET | `/api/postplanetary/report` | (público) Mesmo relatório pós-planetário do servidor |
+| GET | `/api/postplanetary/civilizations/:id` | (público) Detalhe de uma civilização simulada (capacidades/tetos/estágio) |
+| GET | `/api/postplanetary/overview` | Meu prestígio/opt-ins/estágio do save, projetos conjuntos, ranking opt-in |
+| POST | `/api/postplanetary/privacy` | Opt-in de ranking e compartilhamento |
+| POST | `/api/postplanetary/projects` | Criar projeto conjunto (tipo/título/moedas/meta em escrow), idempotente |
+| POST | `/api/postplanetary/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui e dá prestígio |
+| POST | `/api/postplanetary/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow |
+| GET | `/api/admin/postplanetary/summary` | (admin) Resumo pós-planetário e contagens |

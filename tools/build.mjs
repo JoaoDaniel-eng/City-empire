@@ -29,6 +29,7 @@ const js = [
   'src/core/future.js',
   'src/core/universe.js',
   'src/core/expansion.js',
+  'src/core/postplanetary.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

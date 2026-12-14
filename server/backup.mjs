@@ -67,6 +67,9 @@ export const BACKUP_TABLES = [
   // Fase 20 (expansão cósmica; reivindicações antes das contribuições)
   'exp_settings', 'exp_profiles', 'exp_charts', 'exp_claims',
   'exp_contributions', 'exp_history',
+  // Fase 21 (pós-planetária; projetos antes das contribuições)
+  'pp_settings', 'pp_profiles', 'pp_projects', 'pp_contributions',
+  'pp_history',
 ];
 
 function checksumOf(tables) {

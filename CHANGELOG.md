@@ -1,5 +1,48 @@
 # City Empire — Histórico de alterações
 
+## 1.16.0-beta — Fase 21, civilizações ultraavançadas e pós-planetárias (14/12/2026)
+- **Novos estágios civilizacionais** (multiplanetária distribuída →
+  rede civilizacional pós-planetária) por **capacidades reais**
+  (mundos/sistemas, megaconstruções, rede interestelar, energia,
+  economia automatizada, sociedade distribuída, ciência), com
+  fórmula ponderada, tetos por marcos reais e desbloqueios reais —
+  sobre a classificação da Fase 14, sem duplicar.
+- **Sociedade pós-planetária distribuída**: população por nó (origem,
+  colônias planetárias, habitats/cidades orbitais, colônias autônomas
+  e territórios), autossuficiência e dependência da origem caindo com
+  autonomia/rotas/instituições/automação/energia; distância e
+  comunicação afetam latência, administração e relações.
+- **Economia avançada**: indústria automatizada, produção em
+  habitats, recursos raros, serviços científicos, infraestrutura
+  energética, comércio de alta tecnologia e **investimentos
+  interestelares** com prazo/teto de retorno; produtividade e
+  eficiência medidas; produção consome insumos reais (conservação,
+  sem inflação descontrolada).
+- **IA civilizacional determinística** em 3 modelos escolhíveis
+  (assistiva, administrativa, autônoma limitada) em 8 domínios, com
+  recomendações explicadas, teto diário, reserva, histórico
+  auditável e desligar imediato — nunca decide estratégia sozinha,
+  nunca gasta gemas; jogador no controle.
+- **Estruturas sociais interestelares** (comunidades, redes culturais,
+  institutos científicos, educação avançada, representação,
+  organização supraterritorial) e **cultura/identidade por nó**
+  (tradições, arquitetura, arte, filosofia, patrimônio) divergindo ao
+  longo do tempo, com integração/tensão administrável.
+- **Administração de civilização gigantesca**: governos regionais sem
+  sobreposição, orçamentos independentes normalizados, políticas
+  regionais, gestores especializados, indicadores comparativos e
+  delegação com teto mensal e auditoria.
+- **Desafios avançados** (complexidade administrativa, dependência
+  tecnológica, desigualdade regional, concentração econômica,
+  segurança de infraestrutura, sustentabilidade, integração
+  cultural) com indicadores, causas e respostas com trade-offs
+  declarados, sem punição desproporcional.
+- **Civilizações simuladas rotuladas** evoluem nos mesmos estágios e
+  tetos, sem vantagem injusta; no servidor, **projetos conjuntos**
+  entre jogadores com escrow/idempotência, prestígio não comprável e
+  ranking/estágio só com opt-in (schema v17 aditivo). ~Zero jogadores
+  reais, declarado na UI. Offline no teto de 8h, saves preservados.
+
 ## 1.15.0-beta — Fase 20, expansão cósmica integrada (14/12/2026)
 - **Universo explorável maior**: 8 novas regiões interestelares
   fictícias (corredor comercial, aglomerado Aurora, cinturão da

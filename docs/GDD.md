@@ -966,3 +966,52 @@ offline no teto de 8h e multiplayer autoritativo. Determinístico
 por regras, agregado, sem API externa; ~zero jogadores reais
 declarado; saves preservados (campo e schema aditivos). Detalhes,
 evidências e limitações honestas em `docs/FASE20.md`.
+
+## Registro — Fase 21 (1.16.0-beta, 14/12/2026)
+
+Civilizações ultraavançadas e pós-planetárias sobre a classificação
+civilizacional (Fase 14), colônias/habitats/cidades orbitais (Fases
+13/14), regiões/hubs/rotas (Fase 20), sociedade/cultura (Fase 17),
+IA/automação por regras (Fases 8/14/18), governança (Fases 14/19) e
+civilizações simuladas (Fases 9/15/19), sem duplicar sistemas: novos
+estágios civilizacionais por capacidades reais (múltiplos
+planetas/sistemas, redes interestelares, megaconstruções,
+infraestrutura cósmica e economia automatizada) com fórmula/tetos
+transparentes e desbloqueios reais; sociedade pós-planetária
+distribuída (população por nó, habitats artificiais, cidades
+orbitais, colônias autônomas, redes de abastecimento, governos
+distribuídos e identidades culturais interestelares), com
+dependência do planeta de origem caindo conforme capacidades reais;
+economia avançada (indústrias automatizadas, produção em habitats,
+recursos raros, serviços científicos, infraestrutura energética,
+comércio de alta tecnologia, investimentos interestelares,
+produtividade/eficiência e conservação sem inflação descontrolada);
+IA civilizacional determinística em modelos escolhíveis
+(assistiva/administrativa/autônoma limitada) para
+governo/economia/infraestrutura/produção/logística/pesquisa/
+educação/território, com recomendações explicadas,
+limites/tetos/reserva/histórico/desligar — nunca decidindo estratégia
+sozinha nem gastando gemas, jogador no controle estratégico;
+estruturas sociais interestelares (comunidades, redes culturais,
+instituições científicas, educação avançada, representação e
+organizações supraterritoriais) com distância/comunicação afetando
+relações e administração; cultura/identidade avançadas ao longo do
+tempo (tradições, arquitetura, arte, monumentos, festivais,
+filosofias e patrimônio), com diferenças reais entre
+colônias/sistemas e integração/tensão administrável; administração
+de civilizações gigantescas (governos regionais, descentralização,
+orçamentos independentes, gestores especializados, indicadores
+comparativos, políticas regionais e delegação com limites e
+auditoria); desafios avançados (complexidade administrativa,
+dependência tecnológica, desigualdade regional, concentração
+econômica, segurança de infraestrutura, sustentabilidade e
+integração cultural) com indicadores, causas e respostas com
+trade-offs, sem punição desproporcional; civilizações simuladas
+rotuladas evoluindo nos mesmos estágios sob as mesmas regras, sem
+vantagem injusta, com consulta pública; integração total, UI
+vertical, servidor autoritativo onde cooperação/ranking/opt-in
+exigem, agregados por ciclos, desempenho medido e offline no teto
+de 8h. Determinístico por regras, sem API paga; conflitos apenas
+abstratos; nada destrói progresso; ~zero jogadores reais declarado;
+saves preservados (campo e schema aditivos). Detalhes, evidências e
+limitações honestas em `docs/FASE21.md`.

@@ -60,6 +60,8 @@ import { ensureHumanState, tickHuman, humanView } from './human.mjs';
 import { ensureFutureState, tickFuture, futureView } from './future.mjs';
 import { ensureUniverseState, tickUniverse, universeView } from './universe.mjs';
 import { ensureExpansionState, tickExpansion, expansionView } from './expansion.mjs';
+import { ensurePostPlanetaryState, tickPostPlanetary, postPlanetaryView }
+  from './postplanetary.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -361,6 +363,8 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   ensureUniverseState(state);
   // Fase 20: expansão cósmica (regiões/interesse simulado, aditivo).
   ensureExpansionState(state);
+  // Fase 21: estágios pós-planetários das civilizações simuladas (aditivo).
+  ensurePostPlanetaryState(state);
   return state;
 }
 
@@ -818,6 +822,9 @@ function tickDay(state, history) {
   // Fase 20: regiões interestelares e expedições simuladas rotuladas —
   // agregado e determinístico, sem tocar progresso de jogadores.
   tickExpansion(state, history);
+  // Fase 21: civilizações simuladas nos estágios pós-planetários —
+  // agregado e determinístico, mesmos tetos do jogador.
+  tickPostPlanetary(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1063,6 +1070,24 @@ export function validateWorldState(state) {
       bad('expansion20.history acima do teto');
     }
   }
+  // Fase 21 (quando presente): estágios/colônias dentro das faixas.
+  if (state.postplanetary21 && state.postplanetary21.civs) {
+    for (const [civId, rec] of Object.entries(state.postplanetary21.civs)) {
+      if (!(rec.score >= 0 && rec.score <= 100)) {
+        bad(`postplanetary21.${civId}.score fora de 0..100`);
+      }
+      if (!(rec.stageIndex >= 0 && rec.stageIndex <= 6)) {
+        bad(`postplanetary21.${civId}.stageIndex fora de 0..6`);
+      }
+      if (!(rec.colonies >= 0 && rec.colonies <= 6)) {
+        bad(`postplanetary21.${civId}.colonies fora de 0..6`);
+      }
+    }
+    if (Array.isArray(state.postplanetary21.history)
+        && state.postplanetary21.history.length > 200) {
+      bad('postplanetary21.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1118,6 +1143,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     universe: universeView(state),
     // Fase 20: expansão cósmica (regiões, interesse simulado, história).
     expansion: expansionView(state),
+    // Fase 21: estágios pós-planetários das civilizações simuladas.
+    postplanetary: postPlanetaryView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1155,6 +1182,7 @@ export function createWorldService(db, options = {}) {
     ensureFutureState(state); // migração aditiva Fase 18
     ensureUniverseState(state); // migração aditiva Fase 19
     ensureExpansionState(state); // migração aditiva Fase 20
+    ensurePostPlanetaryState(state); // migração aditiva Fase 21
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

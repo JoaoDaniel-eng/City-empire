@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 const MIGRATIONS = [
   `
@@ -1538,6 +1538,55 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_exp_charts_shared ON exp_charts(shared, region_id);
   CREATE INDEX IF NOT EXISTS idx_exp_history_created ON exp_history(id);
   `,
+  // Fase 21: civilizações ultraavançadas/pós-planetárias (projetos
+  // conjuntos com escrow, prestígio não comprável, ranking/estágio só
+  // com opt-in). Migração apenas ADITIVA: tabelas pp_* novas; o estado
+  // das civilizações simuladas vive no world_state (campo aditivo).
+  `
+  CREATE TABLE IF NOT EXISTS pp_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS pp_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    share_opt_in INTEGER NOT NULL DEFAULT 0,
+    declared_stage INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS pp_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS pp_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES pp_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS pp_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_pp_projects_owner ON pp_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_pp_contributions_project ON pp_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_pp_history_created ON pp_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1576,7 +1625,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 19 (universo vivo): tabelas com id gerado pelo banco
   'uni_programs', 'uni_contributions', 'uni_votes', 'uni_history',
   // Fase 20 (expansão cósmica): tabelas com id gerado pelo banco
-  'exp_charts', 'exp_claims', 'exp_contributions', 'exp_history']);
+  'exp_charts', 'exp_claims', 'exp_contributions', 'exp_history',
+  // Fase 21 (pós-planetária): tabelas com id gerado pelo banco
+  'pp_projects', 'pp_contributions', 'pp_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

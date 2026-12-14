@@ -119,6 +119,7 @@ function onlineTabsHtml() {
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
     ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
     ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'], ['expansao', '🗺️ Expansão'],
+    ['posplanetaria', '🌌 Pós-planetária'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -176,7 +177,7 @@ async function onlineRender() {
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
     ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
     futuro: onlineRenderFuture18, universo: onlineRenderUniverse19,
-    expansao: onlineRenderExpansion20,
+    expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3544,5 +3545,116 @@ async function onlineRenderExpansion20() {
     btn.onclick = () => act(onlineClient.api(
       `/api/expansion/claims/${btn.dataset.exp20Cancel}/cancel`,
       { method: 'POST', body: {} }), 'Regulação cancelada e escrow devolvido (90%).');
+  });
+}
+
+// Fase 21: cooperação pós-planetária no servidor (projetos conjuntos
+// com escrow, ranking/estágio opt-in, NPCs simulados rotulados).
+async function onlineRenderPost21() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/postplanetary/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌌 Este servidor ainda não tem a civilização pós-planetária (Fase 21). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar da cooperação pós-planetária.'
+        : '🌌 Servidor indisponível agora. A civilização pós-planetária offline continua no Painel Global 🌍 (aba 🌌 Pós-planetária).';
+    onlineTabBody(`<div class="online-card"><h3>🌌 Pós-planetária</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="post21-retry">Tentar de novo</button>
+      <button class="act-btn" id="post21-account">👤 Ir para a conta</button></div></div>`);
+    $('post21-retry').onclick = () => onlineRender();
+    $('post21-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const pp = d.postplanetary || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌌 Civilização pós-planetária (servidor)</h3>
+    <p>Projetos conjuntos entre jogadores reais com <b>escrow</b> e
+    prestígio não comprável; civilizações concorrentes são
+    <b>simuladas</b> rotuladas, nos mesmos estágios/tetos que você.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio pós-planetário: <b>${d.me.prestige}</b>
+    · estágio do save sincronizado: <b>${esc(d.me.declaredStageName)}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="post21-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(pp.regulation || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Civilizações simuladas por estágio</h3>`
+    + (pp.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — ${esc(civ.stage)} · ${civ.score} pts · colônias ${civ.colonies}
+      ${civ.caps && civ.caps.length ? `<br><span class="online-note">${civ.caps.map(esc).join(' ')}</span>` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🤝 Criar projeto conjunto (escrow 🪙 20.000 · meta 🪙 40.000)</h3>
+    <div class="online-row">${Object.entries(pp.projectKinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-post21-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Conclusão concede prestígio a todos os contribuintes; expiração/cancelamento devolve 90% do escrow (10% administrativo declarado). ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos conjuntos (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}
+        <br><span class="online-note">${esc(project.note)}</span></p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-post21-contribute="${project.id}">💰 Contribuir 🪙 10.000</button>
+          ${project.mine ? `<button class="act-btn" data-post21-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Histórico pós-planetário</h3>`
+    + ((pp.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking pós-planetário (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · ${esc(row.stage)}${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('post21-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/postplanetary/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-post21-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api('/api/postplanetary/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.post21Create, coins: 20000,
+          goalCoins: 40000,
+          idempotencyKey: makeIdempotencyKey('post21-project') },
+      }), 'Projeto conjunto criado em escrow. 🤝');
+    };
+  });
+  document.querySelectorAll('[data-post21-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/postplanetary/projects/${btn.dataset.post21Contribute}/contribute`,
+        { method: 'POST', body: { coins: 10000,
+          idempotencyKey: makeIdempotencyKey('post21-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  document.querySelectorAll('[data-post21-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/postplanetary/projects/${btn.dataset.post21Cancel}/cancel`,
+      { method: 'POST', body: {} }),
+    'Projeto cancelado e escrow devolvido (90%).');
   });
 }
