@@ -234,7 +234,32 @@ jogadores reais declarado em toda a UI.
 
 ## Produção (verificada em 14/12/2026)
 
-- _A preencher após o deploy._
+- Commits `f57db9a466535d459b517facd7b358326875899e` (37 arquivos
+  de código/docs/testes via snapshot-push) e
+  `b298926cfa0f243399f2d21b830cbdb436e5de41` (build
+  `index.html`/`city-empire.html`/`sw.js`/`manifest.webmanifest`);
+  snapshot dividido em dois, como nas fases anteriores (corpo
+  grande). Screenshots PNG ficam só no workspace (snapshot do
+  conector é UTF-8).
+- Deploy Render acompanhado: `/health` passou para **1.17.0-beta,
+  schema v18, Postgres**.
+- Jogo em `/` HTTP 200 (1.720.859 bytes, build 1.17.0-beta com a
+  camada de megaconstruções), `/sobre` HTTP 200, `/api/version` com
+  `cosmicMegastructures: true`, `/api/world` com `megastructures` e
+  `/api/megastructures/report` público com as 6 civilizações
+  simuladas rotuladas.
+- Conta descartável em produção: registro 201, sync 200, overview
+  200 (prestígio 0, estágio 3 e 1 estrutura lidos do save
+  sincronizado, ranking opt-in desligado por padrão), projeto
+  colaborativo criado 201 (escrow 500.000), contribuição 200
+  (escrow 750.000, share 100%), suspender 200, retomar 200,
+  cancelamento 200 com reembolso de 90% conferido no saldo
+  (+675.000), privacidade/ranking opt-in ligado, prestígio final 0
+  e **conta excluída** (200, `deleted: true`).
+- Resíduos declarados: o projeto cancelado (#1) e suas
+  contribuições/histórico permanecem como registro histórico no
+  banco; o perfil de megaconstruções da conta de teste foi apagado
+  pelo cleanup; nenhuma ação fora da conta descartável.
 
 ## Relação com o GDD
 
