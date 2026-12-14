@@ -207,12 +207,13 @@ declarado em toda a UI.
   conclusão/opt-in, cancelamento 90%, cleanup de conta, backup v17
   com tabelas `pp_*`, simulação longa sem NaN/negativo e
   desempenho).
-- Suíte completa: **417 testes**; sob contenção de CPU (arquivos em
-  paralelo numa VM de 1,5 CPU) os limiares de desempenho
-  pré-existentes das Fases 8/16/17 falharam e **passaram isolados**
-  (F8 21/21; F16/F17 30 anos servidor ≈ 20,5 s cada isolados).
-  Mesmo padrão registrado nas Fases 17–20; nenhum teste foi
-  enfraquecido. Asserções de versão/schema das fases anteriores
+- Suíte completa: **417 testes, 412 aprovados sob contenção de CPU**
+  (arquivos em paralelo numa VM de 1,5 CPU); as 5 falhas foram
+  limiares de desempenho pré-existentes (Fases 10/16/17) e um
+  `ECONNRESET` transitório (Fase 10) — **todos aprovados isolados**
+  (F10 escala/versão 2/2; F16 100 anos cliente 8,2 s; F16/F17 30
+  anos servidor ≈ 20,5 s cada; F8 21/21). Mesmo padrão registrado
+  nas Fases 17–20; nenhum teste foi enfraquecido. Asserções de versão/schema das fases anteriores
   atualizadas para 1.16.0-beta/v17, como nas fases anteriores.
 - Screenshots mobile 390×844 sem erros de console:
   `screenshots/fase21-posplanetaria-mobile.png` (mapa/estágio),
