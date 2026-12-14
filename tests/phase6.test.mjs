@@ -96,7 +96,7 @@ test('F6 health aprofundado: banco, schema v5 e ambiente', async () => {
   assert.equal(health.data.environment, 'test');
   assert.equal(health.data.database, 'sqlite');
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.3.0-beta');
+  assert.equal(version.data.version, '1.4.0-beta');
 });
 
 test('F6 filtro de mensagens: link, golpe e linguagem barrados; normal passa', async () => {

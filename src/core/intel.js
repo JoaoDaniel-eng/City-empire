@@ -56,6 +56,8 @@ const COMPETITOR_SEEDS = [
   { id: 'vale_verde', name: 'Vale Verde', emoji: '🌿', spec: 'verde', desc: 'Cidade jardim sustentável (cidade simulada).' },
   { id: 'nova_tecnica', name: 'Nova Técnica', emoji: '🤖', spec: 'tecnologica', desc: 'Cidade tecnológica em ascensão (cidade simulada).' },
   { id: 'alto_serra', name: 'Alto da Serra', emoji: '⛰️', spec: 'turistica', desc: 'Destino turístico de montanha (cidade simulada).' },
+  // Fase 9: sexta civilização simulada (capital Ilha Serena), mesmas regras-base.
+  { id: 'ilhas_livres', name: 'Ilha Serena', emoji: '🏝️', spec: 'maritima', desc: 'Capital insular de pesca e turismo (cidade simulada).' },
 ];
 function seedCompetitors(state, now) {
   return COMPETITOR_SEEDS.map((seed) => {
@@ -768,6 +770,7 @@ const SPEC_GROWTH = {
   verde: { investAt: 6000, housingPer: 16, jobsPer: 8, ratePerBuilding: 6, satTarget: 78 },
   tecnologica: { investAt: 7000, housingPer: 22, jobsPer: 13, ratePerBuilding: 11, satTarget: 70 },
   turistica: { investAt: 5500, housingPer: 15, jobsPer: 11, ratePerBuilding: 8, satTarget: 74 },
+  maritima: { investAt: 5200, housingPer: 17, jobsPer: 11, ratePerBuilding: 9, satTarget: 70 },
 };
 export function evolveCompetitors(state, minutes, now) {
   ensureIntel(state, now);

@@ -266,6 +266,7 @@ test('5.1 tema e especialização persistem e especialização dá bônus', () =
 test('5.1 futurista: IA/automação/satélite têm efeito mensurável', () => {
   const s = capital({ population: 1200 });
   s.gridSize = 16; s.regionsUnlocked = ['centro', 'residencial', 'comercial', 'industrial'];
+  s.world.eraIndex = 4; // Fase 9: catálogo futurista exige a era correspondente
   const base = computeStats(s, T0);
   const ia = placeBuilding(s, 'centro_ia', 0, 8, T0);
   assert.equal(ia.ok, true, ia.error);

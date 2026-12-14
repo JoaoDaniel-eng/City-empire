@@ -26,6 +26,18 @@ import {
   competitorRanking, acceptCompetitorOffer, declineCompetitorOffer,
   proposeAgreement, resolveIntelEvent, intelTransparency,
 } from '../core/intel.js';
+import {
+  WORLD_ERAS, WORLD_MODES, WORLD_BLOCS, WORLD_PRODUCTS, CULTURE_AREAS, CULTURE_FOCI,
+  SCIENCE_AREAS, RESEARCH_PROJECTS, SOCIAL_POLICIES, ENV_STANCES, MEGAPROJECTS,
+  SPACE_STAGES, HISTORY_KINDS, CIV_VALUE_OPTIONS, CIV_POLITICAL, CIV_ECON_SPEC,
+  CIV_TRADITIONS, CIV_ARCHITECTURES, CIV_LANGUAGES,
+  worldPanel, worldHistory, worldTradeQuote, advanceEra, setCivilizationIdentity,
+  setCultureFocus, investCulture, startResearch, setSocialPolicy, setEnvStance,
+  investEnvironment, setWorldMode, setWorldVisualTheme, openEmbassy, negotiateTreaty,
+  proposeAlliance, setSanctions, setCulturalExchange, resolveTerritorialDispute,
+  joinInternationalOrg, proposeOrgResolution, joinEconomicBloc, tradeWorld,
+  seekForeignInvestment, startMegaprojectStage, startSpaceStage,
+} from '../core/world.js';
 import { drawScene, isoToWorld, worldToTile, TILE_W, TILE_H } from './render.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
@@ -186,6 +198,28 @@ function demoState(now) {
     createTradeRoute(s, { fromCityId: capital.id, toCityId: porto.id, resource: 'goods', perMin: 5 }, now);
     switchCity(s, capital.id, now);
   }
+  // Fase 9 na demo: civilização na Era da Exploração Espacial (inferida dos
+  // prédios futuristas), com ciência/cultura/diplomacia reais p/ captura.
+  s.coins = 250000;
+  s.world.eraIndex = 6; // demo: Era da Exploração Espacial (prédios futuristas da captura)
+  setCivilizationIdentity(s, { name: 'Império de Nova Aurora',
+    values: ['inovacao', 'conhecimento'], political: 'republica',
+    econSpec: 'tecnologica', tradition: 'bibliotecas', architecture: 'futurista',
+    language: 'aurorano', currencyName: 'Aurora' }, now);
+  s.world.science.points = 900;
+  s.world.science.done = ['engenharia_1', 'medicina_1', 'computacao_1', 'robotica_1',
+    'ia_1', 'energia_1', 'materiais_1', 'espaco_1'];
+  setCultureFocus(s, ['universitaria', 'festivais'], now);
+  investCulture(s, 'artes', 4000, now);
+  investCulture(s, 'educacao', 4000, now);
+  openEmbassy(s, 'nova_tecnica', now);
+  s.world.diplomacy.nova_tecnica.relation = 55;
+  negotiateTreaty(s, 'nova_tecnica', 'cientifico', 0, now);
+  openEmbassy(s, 'porto_claro', now);
+  s.world.diplomacy.porto_claro.relation = 40;
+  negotiateTreaty(s, 'porto_claro', 'comercial', 0, now);
+  s.world.stocks = { tech: 120, alimentos: 300, espacial: 6 };
+  s.stock = { raw: 220, goods: 320 };
   s.coins = 12450;
   return s;
 }
@@ -821,6 +855,8 @@ $('city-reports').onclick = () => { sfx.pop(); renderReportsHome(); };
 $('city-empire').onclick = () => { sfx.pop(); renderEmpire(); openSheet('sheet-empire'); };
 $('btn-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
 $('city-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
+$('btn-world').onclick = () => { sfx.pop(); openWorld('resumo'); };
+$('city-world').onclick = () => { sfx.pop(); openWorld('resumo'); };
 $('hud-city').onclick = () => { sfx.pop(); renderCityPanel(); openSheet('sheet-city'); };
 $('city-name-save').onclick = () => {
   const r = renameCity(state, $('city-name-input').value);
@@ -944,7 +980,7 @@ function renderReportsHome() {
     ['🏭 Produção e estoques', 'production'], ['🛡️ Serviços públicos', 'services'],
     ['🧑‍💼 Gestores', 'managers'], ['🗺️ Regiões', 'regions'],
     ['🏙️ Desenvolvimento', 'development'], ['🧾 Histórico', 'ledger'],
-    ['🧠 Assistente do Prefeito', 'intel'],
+    ['🧠 Assistente do Prefeito', 'intel'], ['🌍 Painel Global', 'world'],
   ];
   openReport('📊 Central de relatórios', 'A situação da sua cidade, sem sobrecarregar a tela.',
     `<div class="report-grid">${items.map(([label, id]) =>
@@ -955,6 +991,7 @@ function renderReportsHome() {
 }
 function renderReport(kind) {
   if (kind === 'intel') { openIntel('assistente'); return; }
+  if (kind === 'world') { openWorld('resumo'); return; }
   const now = Date.now();
   const st = computeStats(state, now);
   if (kind === 'ledger') { renderLedger(); openSheet('sheet-ledger'); return; }
@@ -1745,6 +1782,507 @@ function checkIntelEvent() {
   openModal('modal-crisis');
 }
 
+
+// ---------- Fase 9: Painel Global (civilizações, eras e mundo) ----------
+let worldTab = 'resumo';
+let worldHistoryFilter = 'todas';
+let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direction: 'export' };
+const WORLD_TABS = [
+  ['resumo', '🌍 Resumo'], ['civilizacoes', '👑 Civilizações'],
+  ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
+  ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
+  ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
+  ['historia', '📜 História'],
+];
+function openWorld(tab) {
+  if (tab) worldTab = tab;
+  renderWorld();
+  openSheet('sheet-world');
+}
+function worldCard(title, body, actions) {
+  return `<div class="manager-card"><div class="head"><div><div class="name">${title}</div>`
+    + `<div class="desc">${body}</div></div></div>`
+    + `${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+}
+function worldAct(result, successMsg) {
+  if (result && result.ok) { sfx.build(); if (successMsg) toast(successMsg); }
+  else { sfx.error(); toast((result && result.error) || 'Não foi possível.'); }
+  save(); updateHUD(); renderWorld();
+}
+function worldMapSvg(panel) {
+  const relColor = (rel) => rel >= 40 ? '#2b8a3e' : rel >= 10 ? '#74c69d'
+    : rel > -10 ? '#fab005' : rel > -40 ? '#f08c00' : '#e03131';
+  const markers = panel.civs.map((civ) => {
+    const x = civ.mapX; const y = civ.mapY * 0.72;
+    return `<g><circle cx="${x}" cy="${y}" r="3.4" fill="${civ.color}" stroke="${relColor(civ.diplomacy.relation)}" stroke-width="1.4"/>`
+      + `<text x="${x}" y="${y + 1.2}" font-size="3.4" text-anchor="middle">${civ.emoji}</text>`
+      + `<text x="${x}" y="${y + 7}" font-size="3.1" text-anchor="middle" fill="#1b3a2a" font-weight="bold">${escHtml(civ.capital)}</text>`
+      + `<text x="${x}" y="${y + 10.4}" font-size="2.5" text-anchor="middle" fill="#456">(simulada) · relação ${Math.round(civ.diplomacy.relation)}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 74" style="width:100%;height:auto;background:linear-gradient(#a5d8ff,#d3f9d8);border-radius:14px" role="img" aria-label="Mapa mundial estilizado com as civilizações simuladas">
+    <ellipse cx="26" cy="26" rx="24" ry="15" fill="#8ce99a"/>
+    <ellipse cx="58" cy="20" rx="26" ry="13" fill="#69db7c"/>
+    <ellipse cx="76" cy="52" rx="22" ry="15" fill="#8ce99a"/>
+    <ellipse cx="34" cy="56" rx="20" ry="12" fill="#69db7c"/>
+    <path d="M8 44 Q30 36 50 44 T94 40" stroke="#4dabf7" stroke-width="2.4" fill="none" opacity="0.7"/>
+    <g><circle cx="48" cy="36" r="4" fill="#ffd43b" stroke="#e8590c" stroke-width="1.6"/>
+    <text x="48" y="37.4" font-size="4" text-anchor="middle">👑</text>
+    <text x="48" y="29.5" font-size="3.2" text-anchor="middle" fill="#7a3b00" font-weight="bold">Você 👑</text></g>
+    ${markers}
+  </svg>
+  <p class="online-note">Mapa estilizado: anel verde = relação boa, vermelho = guerra comercial abstrata. `
+  + `As civilizações marcadas <b>(simulada)</b> são simuladas offline — <b>não são jogadores reais</b>.</p>`;
+}
+function renderWorld() {
+  const now = Date.now();
+  accrue(state, now);
+  const panel = worldPanel(state, now);
+  const m = panel.metrics;
+  $('world-tabs').innerHTML = WORLD_TABS.map(([id, label]) =>
+    `<button class="tab ${worldTab === id ? 'active' : ''}" data-world-tab="${id}">${label}</button>`).join('');
+  document.querySelectorAll('[data-world-tab]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); worldTab = btn.dataset.worldTab; renderWorld(); };
+  });
+  const body = $('world-body');
+  if (worldTab === 'resumo') {
+    const next = panel.eraCheck.next;
+    body.innerHTML = `
+      <p class="stat-rows">👑 <b>${escHtml(panel.identity.name)}</b> · ${panel.era.emoji} <b>${escHtml(panel.era.name)}</b>
+      (${panel.era.index + 1}/9) · moeda: ${escHtml(panel.identity.currencyName)} 🪙<br>
+      ${escHtml(panel.era.desc)}<br><span class="online-note">Desbloqueios da era: ${escHtml(panel.era.unlocks)}</span></p>
+      ${worldMapSvg(panel)}
+      <div class="section-title">📊 Indicadores da sua civilização</div>
+      <p class="stat-rows">
+        👥 População do império: <b>${fmt(m.population)}</b> em ${m.cities} cidade(s) · 🏗️ ${m.buildings} edifícios · 💰 patrimônio 🪙 ${fmt(m.patrimony)}<br>
+        📈 IDH: <b>${m.idh}/100</b> · 🎭 cultura <b>${m.culture}/100</b> · 🧳 turismo cultural <b>${m.tourism}/100</b> · 😊 satisfação <b>${m.satisfaction}%</b><br>
+        🔬 Ciência: <b>${panel.science.done.length} projetos</b> · ${fmt(panel.science.points)} pontos (+${panel.science.ratePerHour}/h)<br>
+        🌿 Ambiente local <b>${m.environment}%</b> · biodiversidade global <b>${Math.round(panel.env.biodiversity)}%</b> · clima <b>+${panel.env.climate.toFixed(2)}°C</b> (simulado)<br>
+        🌐 Comércio mundial acumulado: <b>🪙 ${fmt(panel.market.tradeVolume)}</b> · exportações 🪙 ${fmt(panel.market.exports)} · importações 🪙 ${fmt(panel.market.imports)}
+        ${panel.market.crisis ? `<br>⚠️ <b>${escHtml(panel.market.crisis.name)}</b> em andamento (preços afetados, sem destruição).` : ''}
+      </p>
+      ${next ? `<div class="section-title">🌅 Próxima era: ${next.emoji} ${escHtml(next.name)}</div>
+      ${panel.eraCheck.conditions.map((c) => needBar(`${c.ok ? '✅' : '⏳'} ${c.label} (${fmt(c.current)}/${fmt(c.target)})`,
+        Math.min(100, (c.current / Math.max(1, c.target)) * 100))).join('')}
+      <p class="online-note">Era avança por condições combinadas — nunca só por tempo.</p>
+      <div class="panel-actions"><button class="act-btn primary" id="world-advance-era" ${panel.eraCheck.ready ? '' : 'disabled'}>
+        🎉 Celebrar transição para a ${escHtml(next.name)}</button></div>`
+      : '<p class="stat-rows">🌌 Era final alcançada: sua civilização é futurista avançada.</p>'}
+      <div class="section-title">🎯 Modo de simulação e legado</div>
+      <label class="field-label" for="world-mode">Modo (trocar não apaga progresso)</label>
+      <select id="world-mode" class="intel-select">${WORLD_MODES.map((mode) =>
+        `<option value="${mode.id}" ${panel.mode.mode.id === mode.id ? 'selected' : ''}>${mode.name} — ${mode.desc}</option>`).join('')}</select>
+      <p class="stat-rows">🏆 Legado: <b>${panel.mode.legacyPoints} pontos</b><br>
+      ${panel.mode.goals.map((g) => `${g.done ? '✅' : '⏳'} ${escHtml(g.label)} (${fmt(g.current)}/${fmt(g.target)})`).join('<br>')}</p>
+      <div class="section-title">🎨 Identidade visual das eras</div>
+      <p class="stat-rows">A paleta do mapa muda gradualmente a cada era (céu, gramado, janelas; satélites na era espacial),
+      mantendo o cartoon moderno.</p>
+      <div class="panel-actions">
+        <button class="act-btn ${panel.visualTheme === 'era' ? 'primary' : ''}" data-world-visual="era">🌅 Tema da era atual</button>
+        <button class="act-btn ${panel.visualTheme === 'classico' ? 'primary' : ''}" data-world-visual="classico">🎨 Tema clássico</button>
+      </div>
+      <div class="section-title">👥 Jogadores reais (servidor)</div>
+      <p class="stat-rows">Rankings de desenvolvimento e eventos mundiais do servidor já existem no painel
+      <b>🌐 Online</b> (opcional, com conta). Cooperação diplomática entre jogadores reais está
+      <b>planejada</b>: o backend atual não tem negociação segura entre contas, então não fingimos que ela existe.
+      Tudo nesta tela funciona offline contra civilizações simuladas.</p>
+      <div class="section-title">📰 Notícias do mundo simulado</div>
+      <p class="stat-rows">${panel.news.slice(0, 6).map((n) => escHtml(n.text)).join('<br>')
+        || 'Sem notícias ainda: alianças, crises e eras das civilizações simuladas aparecem aqui.'}</p>`;
+    const advance = $('world-advance-era');
+    if (advance) advance.onclick = () => {
+      const r = advanceEra(state, Date.now());
+      worldAct(r, r.ok ? `🎉 Nova era: ${r.era.name}!` : null);
+    };
+    $('world-mode').onchange = (e) => worldAct(setWorldMode(state, e.target.value, null, Date.now()),
+      'Modo de simulação atualizado (progresso preservado).');
+    body.querySelectorAll('[data-world-visual]').forEach((btn) => {
+      btn.onclick = () => worldAct(setWorldVisualTheme(state, btn.dataset.worldVisual, Date.now()),
+        'Tema visual atualizado.');
+    });
+    return;
+  }
+  if (worldTab === 'civilizacoes') {
+    const idn = panel.identity;
+    const select = (id, items, current) => `<select id="${id}" class="intel-select">${items.map((item) =>
+      `<option value="${item.id}" ${item.id === current ? 'selected' : ''}>${escHtml(item.name)}${item.desc ? ` — ${escHtml(item.desc)}` : ''}</option>`).join('')}</select>`;
+    body.innerHTML = `
+      <div class="section-title">👑 Identidade da sua civilização</div>
+      <p class="stat-rows">Diferenças funcionais e visuais com efeitos pequenos e trade-offs — sem vantagem injusta.</p>
+      <label class="field-label">Nome da civilização</label>
+      <input class="online-input" id="civ-name" maxlength="40" value="${escHtml(idn.name)}">
+      <label class="field-label">Valor principal</label>${select('civ-value-1', CIV_VALUE_OPTIONS, idn.values[0])}
+      <label class="field-label">Valor secundário</label>${select('civ-value-2', CIV_VALUE_OPTIONS, idn.values[1] || idn.values[0])}
+      <label class="field-label">Estrutura política</label>${select('civ-political', CIV_POLITICAL, idn.political)}
+      <label class="field-label">Especialização econômica</label>${select('civ-econ', CIV_ECON_SPEC, idn.econSpec)}
+      <label class="field-label">Tradição</label>${select('civ-tradition', CIV_TRADITIONS, idn.tradition)}
+      <label class="field-label">Arquitetura / tema</label>${select('civ-arch', CIV_ARCHITECTURES, idn.architecture)}
+      <label class="field-label">Idioma</label>${select('civ-language', CIV_LANGUAGES, idn.language)}
+      <label class="field-label">Nome da moeda</label>
+      <input class="online-input" id="civ-currency" maxlength="30" value="${escHtml(idn.currencyName)}">
+      <div class="panel-actions"><button class="act-btn primary" id="civ-save">💾 Salvar identidade</button></div>
+      <div class="section-title">🌍 Civilizações simuladas (não são jogadores reais)</div>
+      ${panel.civs.map((civ) => worldCard(
+        `${civ.emoji} ${escHtml(civ.name)} <small>(simulada)</small>`,
+        `<i>${escHtml(civ.history)}</i><br>
+         🏙️ Capital: <b>${escHtml(civ.capital)}</b> · 👥 ${fmt(civ.population)} · 🏗️ ${civ.buildings} edifícios · 😊 ${civ.satisfaction}%<br>
+         ${civ.era.emoji} ${escHtml(civ.era.name)} · 🔬 tecnologia ${civ.tech} · 🎭 cultura ${civ.culture} · 📈 IDH ${civ.idh} · 🌿 ambiente ${civ.env}<br>
+         🧭 Valores: ${civ.values.join(', ')} · especialização: ${escHtml(civ.econSpec)} · idioma: ${escHtml(civ.language)}<br>
+         🗺️ ${escHtml(civ.geography)}<br>
+         💱 Moeda ${escHtml(civ.currency.name)} ${civ.currency.symbol}: câmbio <b>${civ.exchangeRate}</b> (1 ${escHtml(civ.currency.name)} ≈ 🪙 ${civ.exchangeRate})<br>
+         🤝 Relação com você: <b>${Math.round(civ.diplomacy.relation)}</b> (${escHtml(civ.relationLabel)})
+         ${civ.crisis ? `<br>⚠️ Crise ${escHtml(civ.crisis.kind)} em andamento.` : ''}<br>
+         <span class="online-note">Relações dela: ${civ.relations.map((r) => `${escHtml(r.name)} ${r.value} (${escHtml(r.label)})`).join(' · ')}</span>`,
+        `<button data-world-goto-diplomacy="${civ.id}">🤝 Diplomacia</button>`)).join('')}`;
+    $('civ-save').onclick = () => {
+      const values = [...new Set([$('civ-value-1').value, $('civ-value-2').value])];
+      worldAct(setCivilizationIdentity(state, {
+        name: $('civ-name').value, values, political: $('civ-political').value,
+        econSpec: $('civ-econ').value, tradition: $('civ-tradition').value,
+        architecture: $('civ-arch').value, language: $('civ-language').value,
+        currencyName: $('civ-currency').value,
+      }, Date.now()), 'Identidade civilizacional salva! 👑');
+    };
+    body.querySelectorAll('[data-world-goto-diplomacy]').forEach((btn) => {
+      btn.onclick = () => { worldTab = 'diplomacia'; renderWorld(); };
+    });
+    return;
+  }
+  if (worldTab === 'eras') {
+    const active = panel.science.active
+      ? RESEARCH_PROJECTS.find((p) => p.id === panel.science.active.id) : null;
+    body.innerHTML = `
+      <div class="section-title">🌅 Linha das eras</div>
+      ${WORLD_ERAS.map((era, i) => worldCard(
+        `${i < panel.era.index ? '✅' : i === panel.era.index ? '📍' : '🔒'} ${era.emoji} ${escHtml(era.name)}`,
+        `${escHtml(era.desc)}<br><span class="online-note">Desbloqueios: ${escHtml(era.unlocks)}</span>`)).join('')}
+      <div class="section-title">🔬 Ciência e inovação</div>
+      <p class="stat-rows">Pontos de pesquisa: <b>${fmt(panel.science.points)}</b>
+      (+${panel.science.ratePerHour}/h de escolas, universidade, laboratórios e população) ·
+      projetos concluídos: <b>${panel.science.done.length}/${RESEARCH_PROJECTS.length}</b><br>
+      <span class="online-note">Conforme o GDD, a árvore não trava o básico: ela desbloqueia o avançado
+      (construções futuristas, políticas, megaprojetos e espaço) e acelera a civilização.</span>
+      ${active ? `<br>⏳ Em andamento: <b>${escHtml(active.name)}</b> — ${Math.floor(panel.science.active.progressHours)}/${active.hours}h de jogo.` : ''}</p>
+      ${SCIENCE_AREAS.map((area) => `
+        <div class="section-title">${area.name}</div>
+        ${RESEARCH_PROJECTS.filter((p) => p.area === area.id).map((p) => {
+          const done = panel.science.done.includes(p.id);
+          const isActive = active && active.id === p.id;
+          return worldCard(`${done ? '✅' : isActive ? '⏳' : '🔬'} ${escHtml(p.name)}`,
+            `${escHtml(p.effect)}<br>Custo: <b>${p.points} pontos</b> + 🪙 ${fmt(p.coins)} · tempo ${p.hours}h · `
+            + `era mínima: ${WORLD_ERAS[p.era].emoji} ${escHtml(WORLD_ERAS[p.era].name)}`
+            + `${p.requires ? ` · requer ${escHtml(RESEARCH_PROJECTS.find((x) => x.id === p.requires).name)}` : ''}`,
+            done || isActive ? '' : `<button data-research="${p.id}">Iniciar projeto</button>`);
+        }).join('')}`).join('')}`;
+    body.querySelectorAll('[data-research]').forEach((btn) => {
+      btn.onclick = () => worldAct(startResearch(state, btn.dataset.research, Date.now()),
+        'Projeto científico iniciado! 🔬');
+    });
+    return;
+  }
+  if (worldTab === 'cultura') {
+    body.innerHTML = `
+      <div class="section-title">🎭 Cultura e identidade (índice ${m.culture}/100)</div>
+      <p class="stat-rows">Cultura nasce de prédios reais + investimento; afeta satisfação, turismo,
+      economia e identidade regional, com trade-offs nos focos.</p>
+      ${CULTURE_AREAS.map((area) => `
+        ${needBar(`${area.name}`, panel.culture.areas[area.id] || 0)}
+        <div class="panel-actions" style="margin:-4px 0 8px">
+          <button class="act-btn" data-culture-invest="${area.id}">Investir 🪙 1.000 em ${area.name}</button>
+        </div>`).join('')}
+      <div class="section-title">🎯 Focos culturais (escolha até 2)</div>
+      ${CULTURE_FOCI.map((focus) => `
+        <label class="online-check"><input type="checkbox" data-culture-focus="${focus.id}"
+          ${panel.culture.focus.includes(focus.id) ? 'checked' : ''}>
+          <b>${focus.name}</b><br><span class="online-note">${escHtml(focus.desc)}</span></label>`).join('')}
+      <div class="section-title">📈 Desenvolvimento social — IDH ${m.idh}/100</div>
+      ${Object.entries(m.idhComponents).map(([key, value]) => needBar(
+        { educacao: '🎓 Educação', saude: '🏥 Saúde', igualdade: '⚖️ Igualdade entre classes',
+          mobilidadeSocial: '🪜 Mobilidade social', qualidadeVida: '😊 Qualidade de vida',
+          seguranca: '🛡️ Segurança', habitacao: '🏠 Habitação', cultura: '🎭 Cultura',
+          emprego: '💼 Emprego', expectativaVida: '⏳ Expectativa de vida' }[key] || key, value)).join('')}
+      <div class="section-title">🏛️ Políticas sociais (trade-offs reais)</div>
+      ${SOCIAL_POLICIES.map((policy) => `
+        <label class="online-check"><input type="checkbox" data-social-policy="${policy.id}"
+          ${panel.social.policies[policy.id] ? 'checked' : ''}>
+          <b>${policy.name}</b><br><span class="online-note">${escHtml(policy.desc)}</span></label>`).join('')}`;
+    body.querySelectorAll('[data-culture-invest]').forEach((btn) => {
+      btn.onclick = () => worldAct(investCulture(state, btn.dataset.cultureInvest, 1000, Date.now()),
+        'Investimento cultural aplicado! 🎭');
+    });
+    body.querySelectorAll('[data-culture-focus]').forEach((chk) => {
+      chk.onchange = () => {
+        const selected = [...body.querySelectorAll('[data-culture-focus]:checked')]
+          .map((x) => x.dataset.cultureFocus);
+        if (selected.length > 2) { toast('Escolha no máximo 2 focos culturais.'); renderWorld(); return; }
+        worldAct(setCultureFocus(state, selected, Date.now()), 'Focos culturais atualizados.');
+      };
+    });
+    body.querySelectorAll('[data-social-policy]').forEach((chk) => {
+      chk.onchange = () => worldAct(
+        setSocialPolicy(state, chk.dataset.socialPolicy, chk.checked, Date.now()),
+        'Política social atualizada e registrada.');
+    });
+    return;
+  }
+  if (worldTab === 'diplomacia') {
+    body.innerHTML = `
+      <p class="stat-rows">Diplomacia com civilizações <b>simuladas</b>: tratados afetam comércio,
+      tecnologia e ambiente. Sanções e disputas são abstratas — nenhuma cidade é destruída.</p>
+      <div class="section-title">🌐 Organização internacional e blocos</div>
+      ${worldCard('🌐 Liga das Civilizações',
+        panel.org.member
+          ? 'Você é membro. Resoluções de clima, comércio e ciência votadas pelas civilizações simuladas.'
+          : 'Organização internacional simples (Era Moderna+): relações melhores e resoluções conjuntas.',
+        panel.org.member
+          ? `<button data-org-resolution="clima">🌿 Propor resolução pelo clima</button>
+             <button data-org-resolution="comercio">⚓ Livre comércio</button>
+             <button data-org-resolution="ciencia">🔬 Ciência aberta</button>`
+          : '<button data-org-join="1">Entrar na Liga · 🪙 4.000</button>')}
+      ${WORLD_BLOCS.map((bloc) => worldCard(
+        `${bloc.name}${panel.market.bloc === bloc.id ? ' ✅ seu bloco' : ''}`,
+        `${escHtml(bloc.desc)}<br>Membros simulados: ${panel.civs.filter((c) => c.bloc === bloc.id)
+          .map((c) => escHtml(c.name)).join(', ')}`,
+        panel.market.bloc === bloc.id ? '' : `<button data-bloc-join="${bloc.id}">Entrar neste bloco</button>`)).join('')}
+      <div class="section-title">🤝 Relações por civilização simulada</div>
+      ${panel.civs.map((civ) => {
+        const d = civ.diplomacy;
+        return worldCard(`${civ.emoji} ${escHtml(civ.name)} <small>(simulada)</small>`,
+          `Relação <b>${Math.round(d.relation)}</b> (${escHtml(civ.relationLabel)}) · `
+          + `${d.embassy ? '🏛️ embaixada aberta' : 'sem embaixada'} · `
+          + `tratados: ${['comercial', 'cientifico', 'ambiental'].filter((k) => d.treaties[k]).join(', ') || 'nenhum'}`
+          + `${d.alliance ? ' · 🤝 aliança' : ''}${d.exchange ? ' · 🎭 intercâmbio' : ''}`
+          + `${d.sanctions ? ' · 🚫 sanções suas ativas' : ''}`
+          + `${d.dispute ? '<br>🗺️ <b>Disputa territorial abstrata ativa</b> (fronteira no papel; nenhuma cidade muda de dono).' : ''}`,
+          `${d.embassy ? '' : `<button data-embassy="${civ.id}">🏛️ Abrir embaixada · 🪙 2.500</button>`}
+           ${d.treaties.comercial ? '' : `<button data-treaty="${civ.id}|comercial">📜 Tratado comercial</button>`}
+           ${d.treaties.cientifico ? '' : `<button data-treaty="${civ.id}|cientifico">🔬 Tratado científico</button>`}
+           ${d.treaties.ambiental ? '' : `<button data-treaty="${civ.id}|ambiental">🌿 Tratado ambiental</button>`}
+           ${d.alliance ? '' : `<button data-alliance="${civ.id}">🤝 Propor aliança (relação ≥ 60)</button>`}
+           <button data-exchange="${civ.id}">${d.exchange ? 'Encerrar intercâmbio cultural' : '🎭 Intercâmbio cultural · 🪙 800'}</button>
+           <button data-sanctions="${civ.id}">${d.sanctions ? '🕊️ Levantar sanções' : '🚫 Impor sanções (abstratas)'}</button>
+           ${d.dispute ? `<button data-dispute="${civ.id}|negociar">🗺️ Negociar fronteira · 🪙 2.000</button>
+             <button data-dispute="${civ.id}|ignorar">Ignorar disputa</button>` : ''}`);
+      }).join('')}`;
+    const join = body.querySelector('[data-org-join]');
+    if (join) join.onclick = () => worldAct(joinInternationalOrg(state, Date.now()), 'Bem-vindo à Liga! 🌐');
+    body.querySelectorAll('[data-org-resolution]').forEach((btn) => {
+      btn.onclick = () => {
+        const r = proposeOrgResolution(state, btn.dataset.orgResolution, Date.now());
+        worldAct(r, r.ok ? (r.passed ? 'Resolução aprovada na Liga! 🎉' : 'Resolução rejeitada na Liga.') : null);
+      };
+    });
+    body.querySelectorAll('[data-bloc-join]').forEach((btn) => {
+      btn.onclick = () => worldAct(joinEconomicBloc(state, btn.dataset.blocJoin, Date.now()),
+        'Bloco econômico atualizado.');
+    });
+    body.querySelectorAll('[data-embassy]').forEach((btn) => {
+      btn.onclick = () => worldAct(openEmbassy(state, btn.dataset.embassy, Date.now()), 'Embaixada aberta! 🏛️');
+    });
+    body.querySelectorAll('[data-treaty]').forEach((btn) => {
+      btn.onclick = () => {
+        const [civId, kind] = btn.dataset.treaty.split('|');
+        worldAct(negotiateTreaty(state, civId, kind, 0, Date.now()), 'Tratado assinado! 📜');
+      };
+    });
+    body.querySelectorAll('[data-alliance]').forEach((btn) => {
+      btn.onclick = () => worldAct(proposeAlliance(state, btn.dataset.alliance, Date.now()), 'Aliança formada! 🤝');
+    });
+    body.querySelectorAll('[data-exchange]').forEach((btn) => {
+      const civ = panel.civs.find((c) => c.id === btn.dataset.exchange);
+      btn.onclick = () => worldAct(
+        setCulturalExchange(state, btn.dataset.exchange, !(civ && civ.diplomacy.exchange), Date.now()),
+        'Intercâmbio cultural atualizado.');
+    });
+    body.querySelectorAll('[data-sanctions]').forEach((btn) => {
+      const civ = panel.civs.find((c) => c.id === btn.dataset.sanctions);
+      btn.onclick = () => worldAct(
+        setSanctions(state, btn.dataset.sanctions, !(civ && civ.diplomacy.sanctions), Date.now()),
+        'Sanções atualizadas (guerra comercial abstrata).');
+    });
+    body.querySelectorAll('[data-dispute]').forEach((btn) => {
+      btn.onclick = () => {
+        const [civId, option] = btn.dataset.dispute.split('|');
+        worldAct(resolveTerritorialDispute(state, civId, option, Date.now()), 'Disputa tratada.');
+      };
+    });
+    return;
+  }
+  if (worldTab === 'mercado') {
+    const quote = worldTradeQuote(state, worldTradeForm.civId, worldTradeForm.productId,
+      worldTradeForm.qty, worldTradeForm.direction, now);
+    body.innerHTML = `
+      <p class="stat-rows">Preços por oferta × demanda global; câmbio transparente por civilização.
+      Interdependência sem travar o jogo solo/offline: importar sempre é possível pelo preço do dia
+      (exceto sanções que você mesmo impôs).</p>
+      ${panel.market.crisis ? `<p class="stat-rows">⚠️ <b>${escHtml(panel.market.crisis.name)}</b> afetando preços temporariamente.</p>` : ''}
+      <div class="section-title">🏷️ Mercados internacionais</div>
+      ${panel.market.prices.map((p) => worldCard(
+        `${p.emoji} ${escHtml(p.name)}${p.strategic ? ' ⭐ estratégico' : ''}`,
+        `Índice mundial <b>${p.index}</b> · preço base 🪙 ${p.price}/unidade · seu estoque: <b>${fmt(p.stock)}</b>`)).join('')}
+      <div class="section-title">🚢 Importação / exportação</div>
+      <label class="field-label">Civilização simulada</label>
+      <select id="trade-civ" class="intel-select">${panel.civs.map((civ) =>
+        `<option value="${civ.id}" ${worldTradeForm.civId === civ.id ? 'selected' : ''}>${civ.emoji} ${escHtml(civ.name)} (simulada) · câmbio ${civ.exchangeRate} · relação ${Math.round(civ.diplomacy.relation)}</option>`).join('')}</select>
+      <label class="field-label">Produto</label>
+      <select id="trade-product" class="intel-select">${Object.values(WORLD_PRODUCTS).map((p) =>
+        `<option value="${p.id}" ${worldTradeForm.productId === p.id ? 'selected' : ''}>${p.emoji} ${p.name}${p.strategic ? ' ⭐' : ''}</option>`).join('')}</select>
+      <label class="field-label">Direção</label>
+      <select id="trade-direction" class="intel-select">
+        <option value="export" ${worldTradeForm.direction === 'export' ? 'selected' : ''}>📤 Exportar (vender)</option>
+        <option value="import" ${worldTradeForm.direction === 'import' ? 'selected' : ''}>📥 Importar (comprar)</option>
+      </select>
+      <label class="field-label">Quantidade</label>
+      <input class="online-input" id="trade-qty" type="number" min="1" value="${worldTradeForm.qty}">
+      <p class="stat-rows">${quote.ok
+        ? `Cotação transparente: índice mundial ${quote.marketIndex} × câmbio ${quote.exchangeRate} `
+          + `× tratados/bloco = <b>🪙 ${quote.unitPrice}/unidade</b>, total <b>🪙 ${fmt(quote.total)}</b>.`
+        : escHtml(quote.error || '')}</p>
+      <div class="panel-actions"><button class="act-btn primary" id="trade-execute">✅ Executar comércio</button></div>
+      <div class="section-title">💼 Investimento estrangeiro</div>
+      <p class="stat-rows">${panel.market.investments.length
+        ? panel.market.investments.map((deal) => `🪙 ${fmt(deal.principal)} por ${Math.ceil(deal.daysLeft)} dias restantes, dividendo ${deal.dailyDividendPct}%/dia`).join('<br>')
+        : 'Nenhum investimento ativo. Investidores simulados pedem população ≥ 200 e IDH ≥ 40.'}</p>
+      <div class="panel-actions"><button class="act-btn" id="trade-investment">💼 Buscar investimento estrangeiro</button></div>
+      <p class="online-note">Estoques do império: 💠 tecnologia ${fmt(panel.stocks.tech)} · 🌾 alimentos ${fmt(panel.stocks.alimentos)} · ☄️ recursos extraterrestres ${fmt(panel.stocks.espacial)}.
+      Matéria-prima e produtos usam o estoque da cidade ativa (comércio interno continua no Painel do Império).</p>`;
+    const syncForm = () => {
+      worldTradeForm = { civId: $('trade-civ').value, productId: $('trade-product').value,
+        direction: $('trade-direction').value, qty: Math.max(1, Number($('trade-qty').value) || 1) };
+      renderWorld();
+    };
+    for (const id of ['trade-civ', 'trade-product', 'trade-direction', 'trade-qty']) {
+      $(id).onchange = syncForm;
+    }
+    $('trade-execute').onclick = () => {
+      worldTradeForm = { civId: $('trade-civ').value, productId: $('trade-product').value,
+        direction: $('trade-direction').value, qty: Math.max(1, Number($('trade-qty').value) || 1) };
+      const r = tradeWorld(state, worldTradeForm, Date.now());
+      worldAct(r, r.ok ? `Comércio feito: 🪙 ${fmt(r.total)}.` : null);
+    };
+    $('trade-investment').onclick = () => {
+      const r = seekForeignInvestment(state, Date.now());
+      worldAct(r, r.ok ? `Investimento de 🪙 ${fmt(r.deal.principal)} recebido!` : null);
+    };
+    return;
+  }
+  if (worldTab === 'ambiente') {
+    const env = panel.env;
+    body.innerHTML = `
+      <p class="stat-rows">Ambiente global compartilhado com as civilizações simuladas:
+      poluição acumulada e clima respondem devagar (longo prazo); preservação e renováveis recuperam.</p>
+      ${needBar('🌡️ Clima (aquecimento simulado)', Math.min(100, Math.max(0, (env.climate + 0.5) / 4.5 * 100)))}
+      <p class="stat-rows">Aquecimento: <b>+${env.climate.toFixed(2)}°C</b> · sustentabilidade: <b>${Math.round(env.sustainability)}/100</b></p>
+      ${needBar('🦋 Biodiversidade', env.biodiversity)}
+      ${needBar('⛏️ Recursos naturais', env.naturalResources)}
+      ${needBar('🏭 Poluição acumulada', env.accumulatedPollution)}
+      ${needBar('🌳 Preservação', env.preservation)}
+      ${needBar('☀️ Energia renovável', env.renewableShare)}
+      ${needBar('🪓 Desmatamento', env.deforestation)}
+      ${needBar('💧 Água', env.water)}
+      ${needBar('🦋 Recuperação de ecossistemas', env.ecosystemRecovery)}
+      <div class="section-title">🧭 Postura ambiental</div>
+      <select id="env-stance" class="intel-select">${ENV_STANCES.map((stance) =>
+        `<option value="${stance.id}" ${env.stance === stance.id ? 'selected' : ''}>${stance.name} — ${escHtml(stance.desc)}</option>`).join('')}</select>
+      <div class="section-title">🌱 Investimentos ambientais</div>
+      <div class="panel-actions">
+        <button class="act-btn" data-env-invest="reflorestar">🌳 Reflorestar · 🪙 3.000</button>
+        <button class="act-btn" data-env-invest="limpar_rios">💧 Limpar rios · 🪙 2.500</button>
+        <button class="act-btn" data-env-invest="energia_limpa">☀️ Renováveis · 🪙 5.000</button>
+        <button class="act-btn" data-env-invest="recuperar_ecossistema">🦋 Ecossistemas · 🪙 6.000</button>
+      </div>
+      <p class="online-note">Tratados ambientais e o Pacto Verde aceleram a recuperação;
+      exploração acelera a produção hoje e cobra do clima amanhã.</p>`;
+    $('env-stance').onchange = (e) => worldAct(setEnvStance(state, e.target.value, Date.now()),
+      'Postura ambiental registrada.');
+    body.querySelectorAll('[data-env-invest]').forEach((btn) => {
+      btn.onclick = () => worldAct(investEnvironment(state, btn.dataset.envInvest, Date.now()),
+        'Investimento ambiental aplicado! 🌿');
+    });
+    return;
+  }
+  if (worldTab === 'projetos') {
+    body.innerHTML = `
+      <div class="section-title">🏗️ Megaprojetos (longo prazo, por etapas)</div>
+      <p class="stat-rows">Custo alto, requisitos de era/ciência, materiais das suas cidades e
+      cooperação diplomática opcional (−20% com aliada/tratado científico). Benefícios permanentes e equilibrados.</p>
+      ${panel.mega.map((mega) => {
+        const progress = mega.progress;
+        const stage = mega.stages[progress.stage];
+        const running = progress.stageEndsAt > now;
+        return worldCard(`${progress.done ? '🏆' : '🏗️'} ${escHtml(mega.name)}`,
+          `${escHtml(mega.desc)}<br>Era: ${WORLD_ERAS[mega.era].emoji} ${escHtml(WORLD_ERAS[mega.era].name)}`
+          + `${mega.project ? ` · projeto: ${escHtml(RESEARCH_PROJECTS.find((p) => p.id === mega.project).name)}` : ''}<br>`
+          + `Etapas: ${mega.stages.map((s, i) => `${i < progress.stage ? '✅' : i === progress.stage && running ? '⏳' : '▫️'} ${escHtml(s.name)}`).join(' → ')}<br>`
+          + `<b>Benefício:</b> ${escHtml(mega.benefit)}`
+          + `${stage && !progress.done ? `<br>Próxima etapa: 🪙 ${fmt(stage.coins)} + ${Object.entries(stage.materials)
+              .map(([k, v]) => `${WORLD_PRODUCTS[k].emoji} ${v}`).join(' + ')} · ${stage.hours}h de jogo` : ''}`
+          + `${running ? `<br>⏳ Termina em ${Math.ceil((progress.stageEndsAt - now) / 3600000)}h de jogo.` : ''}`,
+          progress.done || running ? ''
+            : `<button data-mega-start="${mega.id}">Iniciar etapa ${progress.stage + 1}</button>
+               <button data-mega-coop="${mega.id}">Iniciar com cooperação diplomática (−20%)</button>`);
+      }).join('')}
+      <div class="section-title">🚀 Exploração espacial expandida (tardia)</div>
+      <p class="stat-rows">Satélites → estação orbital → Lua → bases planetárias → mineração espacial →
+      colônias → comércio interplanetário. Exige era, ciência, base espacial e investimento elevado;
+      recursos extraterrestres entram no mercado mundial. As missões espaciais clássicas continuam no Painel do Império.</p>
+      ${SPACE_STAGES.map((stage) => {
+        const done = panel.space.done.includes(stage.id);
+        const running = panel.space.active && panel.space.active.id === stage.id;
+        return worldCard(`${done ? '✅' : running ? '⏳' : '🚀'} ${escHtml(stage.name)}`,
+          `${escHtml(stage.desc)}<br>Era: ${WORLD_ERAS[stage.era].emoji} ${escHtml(WORLD_ERAS[stage.era].name)}`
+          + ` · projeto: ${escHtml(RESEARCH_PROJECTS.find((p) => p.id === stage.project).name)}`
+          + ` · custo 🪙 ${fmt(stage.coins)} · ${stage.hours}h · retorno ☄️ +${stage.yieldEspacial}`
+          + `${running ? `<br>⏳ Termina em ${Math.ceil((panel.space.active.endsAt - now) / 3600000)}h de jogo.` : ''}`,
+          done || running ? '' : `<button data-space-start="${stage.id}">Lançar etapa</button>`);
+      }).join('')}`;
+    body.querySelectorAll('[data-mega-start]').forEach((btn) => {
+      btn.onclick = () => worldAct(startMegaprojectStage(state, btn.dataset.megaStart, {}, Date.now()),
+        'Etapa do megaprojeto iniciada! 🏗️');
+    });
+    body.querySelectorAll('[data-mega-coop]').forEach((btn) => {
+      btn.onclick = () => {
+        const ally = panel.civs.find((c) => c.diplomacy.alliance || c.diplomacy.treaties.cientifico);
+        if (!ally) { sfx.error(); toast('Cooperação exige aliança ou tratado científico com uma civilização simulada.'); return; }
+        worldAct(startMegaprojectStage(state, btn.dataset.megaCoop,
+          { cooperateWith: ally.id }, Date.now()), `Etapa iniciada com cooperação de ${ally.name} (simulada)!`);
+      };
+    });
+    body.querySelectorAll('[data-space-start]').forEach((btn) => {
+      btn.onclick = () => worldAct(startSpaceStage(state, btn.dataset.spaceStart, Date.now()),
+        'Etapa espacial lançada! 🚀');
+    });
+    return;
+  }
+  // história: linha do tempo navegável, só eventos reais
+  const entries = worldHistory(state, worldHistoryFilter);
+  body.innerHTML = `
+    <p class="stat-rows">Arquivo histórico persistente gerado <b>somente de eventos reais do jogo</b>:
+    fundação, grandes construções, crises, descobertas, guerras comerciais abstratas, tratados,
+    reformas, conquistas tecnológicas, mudanças de era e mais.</p>
+    <label class="field-label" for="history-filter">Filtrar por tipo</label>
+    <select id="history-filter" class="intel-select">
+      <option value="todas" ${worldHistoryFilter === 'todas' ? 'selected' : ''}>📜 Todos os eventos (${panel.history.length})</option>
+      ${Object.entries(HISTORY_KINDS).map(([kind, label]) =>
+        `<option value="${kind}" ${worldHistoryFilter === kind ? 'selected' : ''}>${label}</option>`).join('')}
+    </select>
+    <div class="section-title">📜 Linha do tempo (${entries.length})</div>
+    ${entries.length ? entries.map((entry) => worldCard(
+      `${escHtml(entry.title)}`,
+      `${HISTORY_KINDS[entry.kind] || entry.kind} · ${new Date(entry.t).toLocaleString(getLanguage())}`
+      + ` · ${WORLD_ERAS[entry.era] ? WORLD_ERAS[entry.era].emoji + ' ' + escHtml(WORLD_ERAS[entry.era].name) : ''}`
+      + `${entry.detail ? `<br>${escHtml(entry.detail)}` : ''}`)).join('')
+      : '<p class="empty-note">Nenhum evento deste tipo ainda. Jogue e a história se escreve sozinha — só com fatos reais.</p>'}`;
+  $('history-filter').onchange = (e) => { worldHistoryFilter = e.target.value; renderWorld(); };
+}
+let worldEraToastFor = null;
+function checkWorldEra() {
+  const ready = state.world && state.world.eraReady;
+  const key = ready ? `era-${state.world.eraIndex}` : null;
+  if (!key || worldEraToastFor === key) return;
+  worldEraToastFor = key;
+  toast('🌅 Sua civilização pode avançar de era! Veja no Painel Global 🌍.');
+}
+
 // ---------- Loop principal ----------
 let lastHud = 0;
 let lastSave = 0;
@@ -1761,7 +2299,7 @@ function loop(timeMs) {
     ghost: placing ? { type: placing.type, x: placing.x, y: placing.y, valid: placing.valid, rotation: placing.rotation || 0 } : null,
     highlight: placing ? intelHighlight : null,
   });
-  if (now - lastHud > 500) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); checkIntelEvent(); } }
+  if (now - lastHud > 500) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); checkIntelEvent(); checkWorldEra(); } }
   if (now - lastSave > 5000) { lastSave = now; if (!isDemo()) save(); }
   requestAnimationFrame(loop);
 }

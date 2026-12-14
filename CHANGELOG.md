@@ -1,5 +1,36 @@
 # City Empire — Histórico de alterações
 
+## 1.4.0-beta — Fase 9, civilizações, eras históricas e mundo dinâmico (14/12/2026)
+- Painel Global 🌍 (HUD, Prefeitura e Relatórios): mapa mundial estilizado
+  e 9 abas — resumo, civilizações, eras & ciência, cultura & IDH,
+  diplomacia, mercado, ambiente, projetos & espaço e história.
+- Sua civilização ganha identidade configurável (nome, valores, política,
+  especialização, tradição, arquitetura, idioma, moeda) com efeitos
+  pequenos e trade-offs. 6 civilizações NPC **simuladas e rotuladas** (não
+  são jogadores reais) com história, valores, tecnologia, geografia e
+  relações próprias, evoluindo sob as mesmas regras-base, sem vantagem
+  artificial. Guerras só comerciais/abstratas: nenhuma cidade é destruída.
+- 9 eras históricas (industrial avançada → futurista avançada) por
+  condições combinadas de economia/ciência/sociedade/tecnologia — nunca só
+  por tempo — com cerimônia e desbloqueios reais (catálogo futurista por
+  era; quem já construiu entra na era correspondente).
+- Cultura em 11 áreas com focos escolhíveis, IDH composto de 10
+  componentes com políticas sociais, e linha do tempo histórica gerada
+  somente de eventos reais do jogo, com filtros.
+- Ciência em 10 áreas e 20 projetos desbloqueando construções, políticas,
+  megaprojetos e espaço; diplomacia com embaixadas, tratados por regras,
+  aliança, Liga das Civilizações, sanções/disputas abstratas e
+  intercâmbio cultural.
+- Economia mundial: 5 mercados por oferta × demanda, câmbio transparente,
+  importação/exportação, blocos econômicos, crises internacionais
+  contextuais e investimento estrangeiro — sem travar o jogo solo/offline.
+- Meio ambiente global compartilhado, 7 megaprojetos por etapas com
+  cooperação diplomática opcional e exploração espacial expandida tardia
+  (satélites → colônias → comércio interplanetário).
+- Paleta visual gradual por era (tema clássico opcional) e 8 modos de
+  simulação com objetivos e legado, sem apagar progresso.
+- 165 testes automatizados (144 + 21 novos). Detalhes em docs/FASE9.md.
+
 ## 1.3.0-beta — Fase 8, inteligência determinística offline (14/12/2026)
 - Assistente do Prefeito (🧠 no HUD/Prefeitura/Relatórios): recomendações
   priorizadas com motivo, consequência, custo e previsões de caixa/energia/

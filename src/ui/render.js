@@ -1,6 +1,7 @@
 // City Empire — renderização isométrica em Canvas 2D (sem assets externos)
 import { BUILDINGS, REGIONS, CITY_THEMES } from '../data/buildings.js';
 import { isReady, regionAt, isRegionUnlocked } from '../core/sim.js';
+import { ERA_PALETTES } from '../core/world.js';
 
 export const TILE_W = 72;
 export const TILE_H = 36;
@@ -70,7 +71,7 @@ function drawBox(ctx, b, def, h, alpha) {
   ctx.closePath(); ctx.fill();
   // janelas nas duas faces (mais andares conforme o nível)
   const floors = Math.max(1, Math.round(h / 22));
-  ctx.fillStyle = 'rgba(70,130,190,0.85)';
+  ctx.fillStyle = activeWindowColor;
   for (let f = 0; f < floors; f++) {
     const wy = -h + 8 + f * 20;
     if (wy > -12) break;
@@ -139,6 +140,7 @@ function drawBox(ctx, b, def, h, alpha) {
 }
 
 let activeTheme = CITY_THEMES[0];
+let activeWindowColor = 'rgba(70,130,190,0.85)';
 function drawBuilding(ctx, b, now, timeMs, fx = { animations: true, quality: 'alta' }) {
   const def = BUILDINGS[b.type];
   const center = isoToWorld(b.x + def.size / 2, b.y + def.size / 2);
@@ -288,13 +290,30 @@ export function drawScene(ctx, view, state, camera, opts) {
   const now = opts.now;
   const fx = { animations: opts.animations !== false, quality: opts.quality || 'alta' };
   const animTime = fx.animations ? opts.timeMs : 0;
-  // céu / fundo
+  // céu / fundo — Fase 9: paleta gradual por era (tema clássico opcional
+  // mantém a paleta da Era Moderna, o visual original do jogo).
+  const eraIndex = state.world && state.world.visualTheme !== 'classico'
+    ? Math.max(0, Math.min(ERA_PALETTES.length - 1, state.world.eraIndex || 0)) : 1;
+  const palette = ERA_PALETTES[eraIndex];
+  activeWindowColor = palette.window;
   const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, '#8fd3f4');
-  grad.addColorStop(0.55, '#cdeffd');
-  grad.addColorStop(1, '#e8f9e3');
+  grad.addColorStop(0, palette.skyTop);
+  grad.addColorStop(0.55, palette.skyMid);
+  grad.addColorStop(1, palette.skyBot);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
+  if (eraIndex >= 6 && fx.quality !== 'baixa') {
+    // Era espacial: estrelas e um satélite cruzando o céu (detalhe urbano).
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 26; i++) {
+      const sx = ((i * 137) % Math.max(1, width));
+      const sy = 18 + ((i * 53) % 130);
+      ctx.beginPath(); ctx.arc(sx, sy, i % 5 === 0 ? 1.8 : 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+    const satX = ((animTime / 60) % (width + 120)) - 60;
+    ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🛰️', satX, 64 + Math.sin(animTime / 900) * 8);
+  }
   // nuvens decorativas (espaço de tela)
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (let i = 0; i < (fx.quality === 'baixa' ? 0 : fx.quality === 'media' ? 2 : 4); i++) {
@@ -318,7 +337,7 @@ export function drawScene(ctx, view, state, camera, opts) {
     for (let x = -margin; x < g + margin; x++) {
       const c = isoToWorld(x + 0.5, y + 0.5);
       const inside = x >= 0 && y >= 0 && x < g && y < g;
-      if (inside) ctx.fillStyle = (x + y) % 2 === 0 ? '#7ed957' : '#71cf4e';
+      if (inside) ctx.fillStyle = (x + y) % 2 === 0 ? palette.groundA : palette.groundB;
       else ctx.fillStyle = (x + y) % 2 === 0 ? '#4e9e5f' : '#478f56';
       diamond(ctx, c.x, c.y, TILE_W, TILE_H);
       ctx.fill();

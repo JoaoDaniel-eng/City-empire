@@ -475,3 +475,39 @@ nunca decide pelo jogador (automação só com permissão, teto e reserva).
       testada; screenshots mobile do assistente e do planejamento
 - [ ] Playtest do Joao do assistente/automação e aparelhos Android reais;
       EN/ES do corpo do painel (título já traduzido)
+
+## Fase 9 — Civilizações, eras históricas e mundo dinâmico (1.4.0-beta) 🟢
+
+Detalhes, relatório técnico inicial e números em `docs/FASE9.md`. Tudo
+offline e determinístico, custo R$ 0; civilizações NPC simuladas e
+rotuladas (nunca jogadores reais), sem vantagem artificial; guerras só
+comerciais/abstratas, sem destruir cidades nem roubar progresso.
+
+- [x] Identidade civilizacional configurável (nome, valores, política,
+      especialização, tradição, arquitetura, idioma, moeda) com trade-offs
+- [x] 6 civilizações NPC simuladas com história/valores/tecnologia/
+      geografia/relações próprias (inclusive entre si), mesmas regras-base
+- [x] 9 eras históricas por condições combinadas (nunca só por tempo),
+      cerimônia do jogador, catálogo futurista como desbloqueio de era
+- [x] Cultura (11 áreas + focos) e IDH composto (10 componentes) com
+      políticas sociais de trade-off real
+- [x] História dinâmica: linha do tempo com filtros, só eventos reais
+- [x] Ciência: 10 áreas, 20 projetos (custo/tempo/requisitos) desbloqueando
+      construções, políticas, megaprojetos e espaço
+- [x] Diplomacia: embaixadas, tratados por regras, aliança, Liga das
+      Civilizações, sanções/disputas abstratas, intercâmbio cultural
+- [x] Economia mundial: 5 mercados oferta×demanda, câmbio transparente,
+      import/export, blocos, crises internacionais, investimento estrangeiro
+- [x] Meio ambiente global compartilhado (clima, biodiversidade, poluição
+      acumulada, renováveis, recuperação) com efeitos de longo prazo
+- [x] 7 megaprojetos por etapas com cooperação diplomática opcional
+- [x] Espaço expandido tardio e gated (satélites → colônias → comércio
+      interplanetário), recursos extraterrestres na economia
+- [x] Paleta visual gradual por era + tema clássico; 8 modos/objetivos/legado
+- [x] Painel Global 🌍 (mapa SVG + 9 abas, resumo primeiro)
+- [x] Jogadores reais só via rankings/eventos existentes do servidor;
+      cooperação diplomática entre contas documentada como planejada
+- [x] **165/165 testes** sequencial (144 + 21 da Fase 9); save v3 aditivo
+      com migração testada; screenshots mobile do Painel Global/eras/história
+- [ ] Playtest do Joao (ritmo de eras/ciência) e aparelhos Android reais;
+      EN/ES do corpo do Painel Global (título já traduzido)

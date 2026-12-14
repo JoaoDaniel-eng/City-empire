@@ -351,7 +351,7 @@ test('F8 concorrentes simuladas: evoluem sob regras, oferta, acordo e ranking ro
     assert.ok(Number.isFinite(before[i].pop));
   }
   const ranking = competitorRanking(s, T0);
-  assert.equal(ranking.filter((c) => c.simulated).length, 5);
+  assert.equal(ranking.filter((c) => c.simulated).length, 6); // Fase 9: 6 civilizações simuladas
   assert.ok(ranking.some((c) => !c.simulated), 'sua cidade no ranking local');
   // Oferta determinística: excedente seu + escassez dela
   s.stock = { raw: 100, goods: 600 };
@@ -497,7 +497,7 @@ test('F8 migração: save antigo (sem Fase 8) e round-trip completo', () => {
   assert.equal(loaded.recovered, false);
   assert.equal(loaded.state.intel.automation.reserve, 777);
   assert.ok(loaded.state.debt.principal >= 2500);
-  assert.ok(loaded.state.intel.competitors.length === 5);
+  assert.ok(loaded.state.intel.competitors.length === 6);
   assert.ok(loaded.state.intel.dismissed.teste > T0);
   // Save antigo: remove todos os campos da Fase 8
   const old = JSON.parse(json);
@@ -506,7 +506,7 @@ test('F8 migração: save antigo (sem Fase 8) e round-trip completo', () => {
   const migrated = deserializeState(JSON.stringify(old), T0);
   assert.equal(migrated.recovered, false, 'save antigo migra sem recuperar do zero');
   assert.equal(migrated.state.buildings.length, s.buildings.length, 'cidade preservada');
-  assert.ok(migrated.state.intel && migrated.state.intel.competitors.length === 5);
+  assert.ok(migrated.state.intel && migrated.state.intel.competitors.length === 6);
   assert.equal(migrated.state.debt.principal, 0);
   // Save adulterado nos campos novos não quebra
   const tampered = JSON.parse(json);

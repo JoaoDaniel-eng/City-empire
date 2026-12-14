@@ -17,6 +17,12 @@ import {
   intelCityTick, intelEmpireTick, intelOffline, intelPolicyBefore,
   intelRecordPolicy,
 } from './intel.js';
+// Fase 9: civilizações, eras e mundo (import circular controlado, só
+// chamadas em tempo de execução — mesmo padrão da Fase 8).
+import {
+  ensureWorld, worldFactors, worldBuildingGate, worldBuildCostMult,
+  worldEmpireTick, worldOffline, worldRecordHistory,
+} from './world.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -142,7 +148,7 @@ export function placementCost(state, type) {
   const def = buildingDef(type);
   if (!def) return Infinity;
   if (type === 'residencia' && !state.freeResidenceUsed) return 0;
-  return Math.round(def.cost * difficultyOf(state).costMult);
+  return Math.round(def.cost * difficultyOf(state).costMult * worldBuildCostMult(state));
 }
 
 // ---------- Regiões ----------
@@ -213,14 +219,20 @@ export function canPlace(state, type, x, y, ignoreId) {
 export function isUnlocked(state, type, now) {
   const def = buildingDef(type);
   if (!def) return false;
-  return computeStats(state, now).cityLevel >= (def.unlockLevel || 1);
+  // Fase 9: catálogo futurista também exige a era (ou projeto científico).
+  return computeStats(state, now).cityLevel >= (def.unlockLevel || 1)
+    && worldBuildingGate(state, type).ok;
 }
 export function placeBuilding(state, type, x, y, now, rotation, opts = {}) {
   const check = canPlace(state, type, x, y);
   if (!check.ok) return check;
   const def = buildingDef(type);
-  if (!opts.ignoreUnlock && !isUnlocked(state, type, now)) {
+  if (!opts.ignoreUnlock && computeStats(state, now).cityLevel < (def.unlockLevel || 1)) {
     return { ok: false, error: `${def.name} desbloqueia no nível ${def.unlockLevel} da cidade.` };
+  }
+  if (!opts.ignoreUnlock) {
+    const gate = worldBuildingGate(state, type);
+    if (!gate.ok) return { ok: false, error: gate.error };
   }
   const region = regionAt(x + def.size / 2, y + def.size / 2);
   if (!opts.ignoreRegion && !isRegionUnlocked(state, region)) {
@@ -237,6 +249,10 @@ export function placeBuilding(state, type, x, y, now, rotation, opts = {}) {
     stored: 0, invested: cost,
   };
   state.buildings.push(b);
+  if (def.cost >= 9000 || def.category === 'Futurista' || def.category === 'Monumentos') {
+    worldRecordHistory(state, 'construcao', `${def.emoji} ${def.name} em ${state.cityName}`,
+      'Grande construção registrada no arquivo histórico da civilização.', now);
+  }
   state.stats.built++;
   state.stats.builtByType[type] = (state.stats.builtByType[type] || 0) + 1;
   addLedger(state, 'build', `Construção: ${def.name}${cost === 0 ? ' (grátis)' : ''}`, -cost, 0, now);
@@ -457,8 +473,13 @@ export function computeStats(state, now) {
   const avgSalary = BALANCE.wagePerJobMin * 60 * 24; // referência diária por emprego
   const energyDeficit = energyUse > energy;
   const waterDeficit = waterUse > water;
-  // Meio ambiente: poluição vs verde/reciclagem
-  const environmentQuality = clamp(Math.round(85 - pollution * 1.6 + green * 1.2), 0, 100);
+  // Fase 9: fatores limitados de civilização/cultura/IDH/ambiente/diplomacia
+  // (cacheados, O(1), neutros em cidade pequena — padrão da Fase 8).
+  const worldFx = worldFactors(state, population);
+  maintenance *= worldFx.maintenanceMult;
+  // Meio ambiente: poluição vs verde/reciclagem (+ postura/tratados da Fase 9)
+  const environmentQuality = clamp(Math.round(85 - pollution * 1.6 + green * 1.2
+    + worldFx.envDelta), 0, 100);
   // Necessidades (0-100), cada uma com fonte real
   const cover = (cap) => population === 0 ? 100 : clamp(Math.round((cap / population) * 100), 0, 100);
   const stock = state.stock || { raw: 0, goods: 0 };
@@ -487,7 +508,8 @@ export function computeStats(state, now) {
       alta: Math.round(population * housingByClass.alta / housing),
     } : { baixa: 0, media: 0, alta: 0 },
   });
-  populationTarget = Math.min(housing, Math.round(populationTarget * economy.populationTargetFactor));
+  populationTarget = Math.min(housing, Math.round(populationTarget * economy.populationTargetFactor
+    * worldFx.populationTargetFactor));
   let satisfaction = 25 + needsAvg * 0.55 + clamp(satisfactionSum, -20, 25) * 0.5;
   if (housing > 0) satisfaction += jobs > 0 ? 5 : -10;
   if (energyDeficit) satisfaction -= 15;
@@ -497,21 +519,23 @@ export function computeStats(state, now) {
     + (policyOf(state, 'taxRate').satisfaction || 0)
     + (policyOf(state, 'incentive').satisfaction || 0)
     + terrainBonus(state, 'satisfaction');
-  satisfaction += economy.satisfactionDelta;
+  satisfaction += economy.satisfactionDelta + worldFx.satisfactionDelta;
   let effectProductivity = 0;
   for (const e of state.activeEffects || []) {
     if (e.until > now) { satisfaction += e.satisfaction || 0; effectProductivity += e.productivity || 0; }
   }
   satisfaction = clamp(Math.round(satisfaction), 5, 100);
   let productivity = (0.7 + (satisfaction / 100) * 0.5 + effectProductivity)
-    * (1 + Math.min(0.5, aiBoost)) * difficultyOf(state).productionMult;
+    * (1 + Math.min(0.5, aiBoost)) * difficultyOf(state).productionMult
+    * worldFx.productivityMult;
   if (energyDeficit) productivity *= 0.6;
   if (waterDeficit) productivity *= 0.85;
   productivity = clamp(productivity, 0.2, 2.2);
   const cityLevel = 1 + BALANCE.cityLevelThresholds.filter((t) => population >= t).length;
   // Finanças por minuto
   const taxes = (population * BALANCE.taxPerPopMin + commerceRate * BALANCE.commerceTaxRate)
-    * (1 + bonuses.tax) * (policyOf(state, 'taxRate').taxMult || 1) * economy.consumption;
+    * (1 + bonuses.tax) * (policyOf(state, 'taxRate').taxMult || 1) * economy.consumption
+    * worldFx.taxMult;
   const salaries = jobs * BALANCE.wagePerJobMin * (1 - automation);
   const finance = { taxes, salaries, maintenance, net: taxes - salaries - maintenance,
     revenueRate: totalRate * productivity };
@@ -519,7 +543,8 @@ export function computeStats(state, now) {
   const commerceStockFactor = goodsDemand === 0 ? 1
     : clamp((BALANCE.commerceNoStockFactor
       + (BALANCE.commerceFullStockFactor - BALANCE.commerceNoStockFactor)
-      * clamp(stock.goods / Math.max(1, goodsDemand * 10), 0, 1)) * economy.demandFactor, 0.5, 1.35);
+      * clamp(stock.goods / Math.max(1, goodsDemand * 10), 0, 1)) * economy.demandFactor
+      * worldFx.demandMult, 0.5, 1.35);
   const populationByClass = { baixa: 0, media: 0, alta: 0 };
   const populationByRegion = { centro: 0, residencial: 0, comercial: 0, industrial: 0 };
   if (housing > 0) {
@@ -670,6 +695,8 @@ export function resolveCrisis(state, optionId, now) {
   });
   state.crisis = null;
   state.stats.crisesResolved = (state.stats.crisesResolved || 0) + 1;
+  worldRecordHistory(state, 'crise', `${crisis.emoji} ${crisis.title}`,
+    `Decisão do prefeito: ${option.label}.`, now);
   addLedger(state, 'crisis', `Crise: ${crisis.title} — ${option.label}`, option.coins, 0, now);
   return { ok: true, crisis, option };
 }
@@ -711,6 +738,7 @@ export function accrue(state, now, rng) {
   if (dtMin > 0) {
     accrueEmpire(state, now, dtMin);
     intelEmpireTick(state, dtMin, now); // Fase 8: estrangulado (5/30/60 min sim.)
+    worldEmpireTick(state, dtMin, now); // Fase 9: mundo a cada ≥60 min sim.
   }
   return dtMin;
 }
@@ -856,6 +884,8 @@ export function applyOffline(state, now) {
   // Fase 8: mundo dinâmico offline dentro do teto de 8h (concorrentes,
   // demanda, ofertas) + resumo "enquanto você estava fora".
   result.worldSummary = intelOffline(state, result, now);
+  // Fase 9: civilizações/eras/ambiente evoluem dentro do mesmo teto offline.
+  result.worldSummary = [...(result.worldSummary || []), ...worldOffline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -1187,6 +1217,7 @@ export function ensureEmpire(state, now) {
   if (!Array.isArray(e.narrative.history)) e.narrative.history = [];
   e.lastTradeAt = e.lastTradeAt || now;
   ensureIntel(state, now); // Fase 8: assistente/automação/concorrentes/mundo
+  ensureWorld(state, now); // Fase 9: civilizações/eras/história (aditivo)
   nextCityUid = Math.max(nextCityUid,
     ...e.cities.map((c) => (parseInt(String(c.id).split('-')[1], 10) || 0) + 1), 2);
   nextRouteUid = Math.max(nextRouteUid,
@@ -1282,6 +1313,8 @@ export function foundCity(state, opts, now) {
   });
   state.empire.cities.push(normalizeCitySnapshot(snap, now));
   addLedger(state, 'empire', `Fundação da cidade ${name}`, -info.cost, 0, now);
+  worldRecordHistory(state, 'fundacao', `🌱 Fundação de ${name}`,
+    'Nova cidade do império registrada na linha do tempo da civilização.', now);
   if (!opts || opts.switchTo !== false) switchCity(state, snap.id, now);
   return { ok: true, city: snap, cost: info.cost };
 }
@@ -1504,7 +1537,11 @@ export function setPolicy(state, kind, policyId) {
   const before = state.policies[kind];
   if (before !== policyId) intelPolicyBefore(state, state.lastTick || 0);
   state.policies[kind] = policyId;
-  if (before !== policyId) intelRecordPolicy(state, kind, before, policyId, state.lastTick || 0);
+  if (before !== policyId) {
+    intelRecordPolicy(state, kind, before, policyId, state.lastTick || 0);
+    worldRecordHistory(state, 'reforma', `🏛️ Reforma de política (${kind})`,
+      `${before} → ${policyId}, com antes/depois registrado pelo assistente.`, state.lastTick || 0);
+  }
   syncActiveCity(state);
   return { ok: true, policies: { ...state.policies } };
 }
@@ -1595,6 +1632,8 @@ export function claimSpaceMission(state, uid, now) {
   state.gems += mission.rewardGems;
   addLedger(state, 'space', `Missão espacial concluída: ${mission.name}`,
     mission.rewardCoins, mission.rewardGems, now);
+  worldRecordHistory(state, 'espaco', `🚀 Missão espacial concluída: ${mission.name}`,
+    'Programa espacial registrado na história da civilização.', now);
   syncActiveCity(state);
   return { ok: true, mission, rewardCoins: mission.rewardCoins, rewardGems: mission.rewardGems };
 }
@@ -1681,6 +1720,7 @@ export function migrateState(parsed, now) {
   if (!Array.isArray(parsed.spaceMissions)) parsed.spaceMissions = [];
   parsed.spaceResources = parsed.spaceResources || 0;
   intelNormalizeCityFields(parsed); // Fase 8: save antigo ganha padrões
+  if (parsed.world && typeof parsed.world === 'object') delete parsed.world._v9; // Fase 9: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);

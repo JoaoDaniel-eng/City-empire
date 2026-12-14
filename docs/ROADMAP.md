@@ -2,9 +2,10 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.3.0-beta** (Render free + Neon, PWA instalável,
-landing /sobre, promo/fidelidade/métricas e, na Fase 8, assistente do
-prefeito com inteligência determinística 100% offline — `docs/FASE8.md`);
+Estado em 14/12/2026: **1.4.0-beta** (Render free + Neon, PWA instalável,
+landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
+Fase 8 e, na Fase 9, civilizações/eras/mundo dinâmico 100% offline —
+`docs/FASE9.md`);
 ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 `docs/FASE7.md`.
 
@@ -24,6 +25,7 @@ ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 - E-mail de recuperação (SMTP) e, se fizer sentido, login com Google.
 - Traduzir textos novos (Fases 5–8) para EN/ES (corpo do painel do assistente incluído).
 - Playtest do assistente/automação da Fase 8 e ajuste de pesos/limiares com retorno real.
+- Playtest do ritmo de eras/ciência/megaprojetos da Fase 9 e da clareza do Painel Global.
 - Seletor completo de atribuição de gestores; cobertura de serviços por
   região exibida serviço a serviço.
 - Exportar/importar save pelo jogador; armazenar/desfazer construção;
@@ -34,6 +36,9 @@ ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 - Módulos 5.3–5.7: economia global entre jogadores, geopolítica
   profunda, finanças avançadas (crédito/dívida), editor completo de
   mapas com compartilhamento moderado, escalabilidade.
+- Cooperação diplomática entre jogadores reais (negociação segura entre
+  contas no backend) — hoje só rankings/eventos do servidor; o mundo
+  diplomático offline da Fase 9 é contra civilizações simuladas.
 - Catálogo rumo a 60+ edifícios; regiões costeira, montanhosa e turística.
 - Ruas editáveis e veículos animados; políticas municipais completas;
   prestígio/endgame.

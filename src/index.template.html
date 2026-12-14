@@ -26,6 +26,7 @@
     <button class="pill city-pill" id="hud-city" aria-label="Prefeitura">🏛️ <span id="hud-city-name">Nova Aurora</span> <small>Nv. <span id="hud-level">1</span></small></button>
     <div class="spacer"></div>
     <button class="icon-btn" id="btn-intel" aria-label="Assistente do Prefeito">🧠</button>
+    <button class="icon-btn" id="btn-world" aria-label="Painel Global">🌍</button>
     <button class="icon-btn" id="btn-online" aria-label="Online">🌐</button>
     <button class="icon-btn" id="btn-sound" aria-label="Som">🔊</button>
     <button class="icon-btn" id="btn-settings" aria-label="Configurações">⚙️</button>
@@ -119,6 +120,7 @@
       <button class="act-btn" id="city-settings" data-i18n="settings">⚙️ Configurações</button>
       <button class="act-btn" id="city-empire">👑 Império (cidades)</button>
       <button class="act-btn" id="city-intel" data-i18n="intel">🧠 Assistente do Prefeito</button>
+      <button class="act-btn" id="city-world" data-i18n="world">🌍 Painel Global (civilização e eras)</button>
       <button class="act-btn" id="city-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
     </div>
   </div>
@@ -136,6 +138,14 @@
     <p class="sub" data-i18n="intelSub">Inteligência determinística 100% offline: analisa, recomenda e explica — quem decide é você.</p>
     <div class="tabs" id="intel-tabs"></div>
     <div id="intel-body"></div>
+  </div>
+
+  <div class="sheet" id="sheet-world">
+    <button class="close">✕</button>
+    <h2 data-i18n="worldTitle">🌍 Painel Global</h2>
+    <p class="sub" data-i18n="worldSub">Sua civilização, as civilizações simuladas, eras, ciência, diplomacia e história — tudo offline.</p>
+    <div class="tabs" id="world-tabs"></div>
+    <div id="world-body"></div>
   </div>
 
   <div class="sheet" id="sheet-upgrades">
@@ -254,7 +264,7 @@
       <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
       <button class="ghost-btn" id="btn-install" style="display:none">📲 Instalar app</button>
     </div>
-    <div class="version" data-i18n="version">1.3.0-beta · Assistente do Prefeito offline · PWA instalável · nuvem opcional</div>
+    <div class="version" data-i18n="version">1.4.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional</div>
   </div>
 </div>
 <script>/*__JS__*/</script>

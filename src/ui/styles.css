@@ -8,7 +8,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
 .pill { pointer-events: auto; background: rgba(255,255,255,.94); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; color: #234; box-shadow: 0 2px 8px rgba(0,0,0,.18); display: flex; align-items: center; gap: 5px; }
 .pill small { font-weight: 600; color: #678; }
 #hud .spacer { flex: 1; }
-.icon-btn { pointer-events: auto; width: 38px; height: 38px; border: none; border-radius: 50%; background: rgba(255,255,255,.94); font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.icon-btn { pointer-events: auto; width: 32px; height: 32px; flex: none; border: none; border-radius: 50%; background: rgba(255,255,255,.94); font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 .icon-btn:active { transform: scale(.93); }
 
 /* Barra inferior */
@@ -97,7 +97,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
 
 /* Fase 1 completa: HUD, folhas novas, tela inicial */
 .hud-row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-.city-pill { border: none; cursor: pointer; font-family: inherit; font-size: 15px; }
+.city-pill { border: none; cursor: pointer; font-family: inherit; font-size: 15px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .city-pill small { color: #678; }
 .big-btn.purple { background: linear-gradient(180deg, #b197fc, #7048e8); box-shadow: 0 4px 0 #5f3dc4, 0 6px 14px rgba(0,0,0,.25); }
 #bottombar .big-btn { font-size: 13.5px; padding: 13px 2px; }
