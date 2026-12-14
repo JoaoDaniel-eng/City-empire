@@ -7,10 +7,10 @@
 //    nova do servidor e atualiza o cache; sem internet, usa o cache.
 //  - Ícones/manifest: stale-while-revalidate (rápido, mas se renova).
 //  - API (/api/*), /health e /admin: NUNCA cacheia — sempre rede.
-//  - Cache versionado pelo número da versão do jogo (1.18.0-beta é
+//  - Cache versionado pelo número da versão do jogo (1.19.0-beta é
 //    substituído pelo servidor/build): ao ativar, caches antigos são
 //    apagados, skipWaiting + clients.claim assumem sem esperar fechar abas.
-const VERSION = '1.18.0-beta';
+const VERSION = '1.19.0-beta';
 const CACHE = `city-empire-shell-${VERSION}`;
 const SHELL = [
   '/',
