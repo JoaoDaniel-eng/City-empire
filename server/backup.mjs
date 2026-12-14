@@ -70,6 +70,9 @@ export const BACKUP_TABLES = [
   // Fase 21 (pós-planetária; projetos antes das contribuições)
   'pp_settings', 'pp_profiles', 'pp_projects', 'pp_contributions',
   'pp_history',
+  // Fase 22 (megaconstruções; projetos antes das contribuições)
+  'mega22_settings', 'mega22_profiles', 'mega22_projects',
+  'mega22_contributions', 'mega22_history',
 ];
 
 function checksumOf(tables) {

@@ -540,3 +540,36 @@ sincronizado, nunca de alegação do cliente. Feature flag:
 | POST | `/api/postplanetary/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui e dá prestígio |
 | POST | `/api/postplanetary/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow |
 | GET | `/api/admin/postplanetary/summary` | (admin) Resumo pós-planetário e contagens |
+
+## Fase 22 — megaconstruções cósmicas e escala astronômica
+
+As 6 civilizações simuladas rotuladas progridem no mesmo catálogo de
+8 estruturas de escala astronômica fictícias do cliente (enxame de
+coletores, rede de estações, plataforma de pesquisa, complexo
+industrial orbital, habitat gigantesco, anel habitacional, centro
+energético estelar, esfera de coleta), mesmos tetos e gating por
+tecnologia/recursos do mundo, sem vantagem injusta; `/api/world`
+expõe a visão em `megastructures`. Construção colaborativa entre
+jogadores reais usa escrow da cidade sincronizada, idempotência com
+fingerprint e mutex; contribuições individuais e shares transparentes;
+conclusão distribui prestígio não comprável **proporcional** às
+contribuições e devolve o excedente acima da meta; suspender pausa
+prazo/contribuições, retomar é grátis e cancelar/expirar (30 dias)
+devolve 90% do escrow (10% administrativo declarado) — regra exibida
+nas respostas (`cancelRule`). Ranking só com opt-in; estágio/estruturas
+declarados são lidos do save sincronizado. Feature flag:
+`cosmicMegastructures`. ~Zero jogadores reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/megastructures` | (público) Catálogo, civilizações simuladas, histórico e contadores |
+| GET | `/api/megastructures/report` | (público) Mesmo relatório de megaconstruções do servidor |
+| GET | `/api/megastructures/civilizations/:id` | (público) Detalhe de uma civilização simulada (construídas/projeto/prestígio) |
+| GET | `/api/megastructures/overview` | Meu prestígio/opt-ins/estágio e estruturas do save, projetos com shares, ranking opt-in |
+| POST | `/api/megastructures/privacy` | Opt-in de ranking e compartilhamento |
+| POST | `/api/megastructures/projects` | Criar megaconstrução colaborativa (tipo/título/moedas/meta em escrow), idempotente |
+| POST | `/api/megastructures/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui com benefícios proporcionais |
+| POST | `/api/megastructures/projects/:id/suspend` | Suspender (dono): pausa prazo e contribuições |
+| POST | `/api/megastructures/projects/:id/resume` | Retomar (dono), sem custo |
+| POST | `/api/megastructures/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow proporcional |
+| GET | `/api/admin/megastructures/summary` | (admin) Resumo das megaconstruções e contagens |

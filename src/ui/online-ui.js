@@ -120,6 +120,7 @@ function onlineTabsHtml() {
     ['ecossistemas', '🌿 Ecossistemas'], ['desenvolvimento', '👥 Desenvolvimento'],
     ['futuro', '🚀 Futuro'], ['universo', '🌌 Universo'], ['expansao', '🗺️ Expansão'],
     ['posplanetaria', '🌌 Pós-planetária'],
+    ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -178,6 +179,7 @@ async function onlineRender() {
     ecossistemas: onlineRenderEcosystems, desenvolvimento: onlineRenderHuman17,
     futuro: onlineRenderFuture18, universo: onlineRenderUniverse19,
     expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
+    megaconstrucoes: onlineRenderMega22,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3546,6 +3548,131 @@ async function onlineRenderExpansion20() {
       `/api/expansion/claims/${btn.dataset.exp20Cancel}/cancel`,
       { method: 'POST', body: {} }), 'Regulação cancelada e escrow devolvido (90%).');
   });
+}
+
+// Fase 22: construção colaborativa de megaconstruções no servidor
+// (escrow, benefícios proporcionais, suspender/retomar/cancelar com
+// regra declarada, ranking opt-in, NPCs simulados rotulados).
+async function onlineRenderMega22() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/megastructures/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🏗️ Este servidor ainda não tem as megaconstruções cósmicas (Fase 22). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar da construção colaborativa.'
+        : '🏗️ Servidor indisponível agora. As megaconstruções offline continuam no Painel Global 🌍 (aba 🏗️ Megaconstruções).';
+    onlineTabBody(`<div class="online-card"><h3>🏗️ Megaconstruções</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="mega22-retry">Tentar de novo</button>
+      <button class="act-btn" id="mega22-account">👤 Ir para a conta</button></div></div>`);
+    $('mega22-retry').onclick = () => onlineRender();
+    $('mega22-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const mg = d.megastructures || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🏗️ Megaconstruções cósmicas (servidor)</h3>
+    <p>Construção colaborativa entre jogadores reais com <b>escrow</b>,
+    benefícios <b>proporcionais às contribuições</b> e prestígio não
+    comprável; civilizações concorrentes são <b>simuladas</b>
+    rotuladas, no mesmo catálogo/tetos que você.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio: <b>${d.me.prestige}</b>
+    · estágio do save: <b>${esc(d.me.declaredStageName)}</b>
+    · estruturas concluídas (save): <b>${d.me.declaredBuilt || 0}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="mega22-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">⚠️ ${esc(d.cancelRule || mg.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Civilizações simuladas</h3>`
+    + (mg.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — tecnologia ${civ.technology} · concluídas ${civ.builtCount}
+      ${civ.built && civ.built.length ? `(${civ.built.map(esc).join(', ')})` : ''}
+      ${civ.project ? `· em obra: ${esc(civ.project.name)} etapa ${civ.project.stage}` : ''}
+      · prestígio ${civ.prestige}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🤝 Criar megaconstrução colaborativa (escrow inicial 🪙 500.000)</h3>
+    <div class="online-row">${Object.entries(mg.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-mega22-create="${kind}">${esc(def.name)} · meta 🪙 ${fmt(def.goalCoins)}</button>`).join('')}</div>
+    <p class="online-note">Meta coletiva = orçamento da estrutura. Concluir distribui prestígio proporcional e devolve o excedente; cancelar/expirar devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos colaborativos (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}<br>
+        <span class="online-note">Shares: ${(project.shares || []).map((sh) =>
+          `${esc(sh.name)} ${sh.sharePct}%`).join(' · ') || '—'}<br>${esc(project.note)}</span></p>
+        <div class="online-row">
+          ${project.status === 'open' ? `<button class="act-btn primary" data-mega22-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>` : ''}
+          ${project.mine && project.status === 'open' ? `<button class="act-btn" data-mega22-suspend="${project.id}">Suspender</button>` : ''}
+          ${project.mine && project.status === 'suspended' ? `<button class="act-btn primary" data-mega22-resume="${project.id}">Retomar</button>` : ''}
+          ${project.mine && (project.status === 'open' || project.status === 'suspended')
+            ? `<button class="act-btn" data-mega22-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Histórico / legado simulado</h3>`
+    + ((mg.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking de prestígio (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · ${esc(row.stage)}${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('mega22-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/megastructures/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-mega22-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (mg.kinds || {})[btn.dataset.mega22Create] || {};
+      act(onlineClient.api('/api/megastructures/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.mega22Create, coins: 500000,
+          goalCoins: def.goalCoins || 1000000,
+          idempotencyKey: makeIdempotencyKey('mega22-project') },
+      }), 'Megaconstrução colaborativa criada em escrow. 🏗️');
+    };
+  });
+  document.querySelectorAll('[data-mega22-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/megastructures/projects/${btn.dataset.mega22Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('mega22-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-mega22-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/megastructures/projects/${btn.dataset[`mega22${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
 }
 
 // Fase 21: cooperação pós-planetária no servidor (projetos conjuntos

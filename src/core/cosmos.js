@@ -794,6 +794,20 @@ export function energyBalance(state, co) {
   for (const m of MEGASTRUCTURES) {
     production += ((m.effects && m.effects.energyProd) || 0) * (c.built[m.id] || 0);
   }
+  // Fase 22: engenharia estelar entra na mesma rede (eficiência da
+  // estrutura já inclui manutenção/gargalo; sem energia infinita —
+  // venda do excedente tem teto na camada F22).
+  const mega22Built = (state.megastructures22
+    && state.megastructures22.built) || [];
+  const MEGA22_ENERGY = { enxame_coletores: [900, 40],
+    rede_estacoes: [0, 120], plataforma_pesquisa_cosmica: [0, 180],
+    complexo_industrial_orbital: [0, 320], habitat_gigantesco: [0, 380],
+    anel_habitacional: [0, 600], centro_energetico_estelar: [2600, 150],
+    esfera_coleta_energetica: [6000, 300] };
+  for (const b of mega22Built) {
+    const pair = MEGA22_ENERGY[b.kind];
+    if (pair) production += pair[0] * Math.max(0.3, Math.min(1, b.efficiency ?? 0.9));
+  }
   production += (sp.satellites.coletor || 0) * 0
     + ((sp.satellites.comunicacao || 0) + (sp.satellites.observacao || 0)) * 1;
   if (c.discoveries.done.includes('energia_fronteira')) production *= 1.15;
@@ -808,7 +822,13 @@ export function energyBalance(state, co) {
       .reduce((sum, h) => sum + 6 * (h.level || 1), 0)
     + ((state.expansion && state.expansion.routes) || []).length * 4
     + ((state.expansion && state.expansion.expeditions) || [])
-      .filter((e) => e.status === 'active').length * 10;
+      .filter((e) => e.status === 'active').length * 10
+    + mega22Built.reduce((sum, b) => sum
+      + ((MEGA22_ENERGY[b.kind] || [0, 0])[1]), 0)
+    + ((state.megastructures22 && state.megastructures22.projects) || [])
+      .filter((p) => p.status === 'active').length * 60
+    + ((state.megastructures22 && state.megastructures22.links) || [])
+      .length * 5;
   consumption *= (1 - efficiency);
   const lossRate = clampC(0.12 * (1 - lossCut), 0.02, 0.12);
   const losses = production * lossRate;

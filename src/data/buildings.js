@@ -247,6 +247,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_post_regioes', title: '🏛️ Governo distribuído', desc: 'Crie 2 governos regionais pós-planetários', metric: 'post21Regions', target: 2, rewardCoins: 110000, rewardGems: 75 },
   { id: 'a_post_investimento', title: '📈 Investidor interestelar', desc: 'Amadureça 2 investimentos interestelares', metric: 'post21Investments', target: 2, rewardCoins: 120000, rewardGems: 80 },
   { id: 'a_post_cultura', title: '🎭 Identidades de muitos mundos', desc: 'Faça 3 ações culturais interestelares', metric: 'post21Culture', target: 3, rewardCoins: 90000, rewardGems: 65 },
+  { id: 'a_mega22_primeira', title: '🏗️ Escala astronômica', desc: 'Conclua 1 megaconstrução cósmica da Fase 22', metric: 'mega22Built', target: 1, rewardCoins: 250000, rewardGems: 120 },
+  { id: 'a_mega22_energia', title: '🌟 Engenharia estelar', desc: 'Entregue 1.500 de energia estelar por dia', metric: 'mega22Energy', target: 1500, rewardCoins: 300000, rewardGems: 140 },
+  { id: 'a_mega22_habitat', title: '🏝️ Habitat gigantesco', desc: 'Alcance 20.000 habitantes em habitats gigantescos', metric: 'mega22HabitatPop', target: 20000, rewardCoins: 280000, rewardGems: 130 },
+  { id: 'a_mega22_rede', title: '🕸️ Rede cósmica', desc: 'Crie 3 redes cósmicas entre estruturas/territórios', metric: 'mega22Links', target: 3, rewardCoins: 200000, rewardGems: 100 },
+  { id: 'a_mega22_legado', title: '🏛️ Legado monumental', desc: 'Registre 2 monumentos no legado das megaconstruções', metric: 'mega22Legacy', target: 2, rewardCoins: 350000, rewardGems: 160 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

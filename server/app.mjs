@@ -29,8 +29,9 @@ import { createFutureService } from './future.mjs';
 import { createUniverseService } from './universe.mjs';
 import { createExpansionService } from './expansion.mjs';
 import { createPostPlanetaryService } from './postplanetary.mjs';
+import { createMegastructuresService } from './megastructures.mjs';
 
-export const BETA_VERSION = '1.16.0-beta';
+export const BETA_VERSION = '1.17.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -135,6 +136,9 @@ export async function createApp(options = {}) {
   // Fase 21: civilizações pós-planetárias (projetos conjuntos com
   // escrow/idempotência, ranking opt-in; estágios simulados no mundo).
   const postplanetary = createPostPlanetaryService(db, { world, filterExtraTerms });
+  // Fase 22: megaconstruções cósmicas (construção colaborativa com
+  // escrow/idempotência, benefícios proporcionais, ranking opt-in).
+  const megastructures = createMegastructuresService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -854,7 +858,7 @@ export async function createApp(options = {}) {
             autonomousCivilizations: true, ecosystems: true,
             humanDevelopment: true, futureTechnologies: true,
             livingUniverse: true, cosmicExpansion: true,
-            postPlanetary: true } });
+            postPlanetary: true, cosmicMegastructures: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1087,6 +1091,9 @@ export async function createApp(options = {}) {
         // Fase 21: liquida projetos pós-planetários abertos (escrow) e
         // apaga o perfil sem prender recursos.
         await postplanetary.cleanupUser(user.id);
+        // Fase 22: liquida megaconstruções próprias e devolve
+        // contribuições em projetos alheios sem prender escrow.
+        await megastructures.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2655,6 +2662,13 @@ export async function createApp(options = {}) {
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 
+      // ----- Fase 22: megaconstruções (módulo megastructures.mjs) -----
+      if (path.startsWith('/api/megastructures')
+          || path.startsWith('/api/admin/megastructures/')) {
+        const handled = await megastructures.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -3191,6 +3205,7 @@ export async function createApp(options = {}) {
   const server = createServer((req, res) => { handle(req, res); });
   return { server, db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
     humanDevelopment, futureTechnologies, universe, expansion, postplanetary,
+    megastructures,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
 }
 

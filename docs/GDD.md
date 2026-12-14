@@ -1015,3 +1015,40 @@ de 8h. Determinístico por regras, sem API paga; conflitos apenas
 abstratos; nada destrói progresso; ~zero jogadores reais declarado;
 saves preservados (campo e schema aditivos). Detalhes, evidências e
 limitações honestas em `docs/FASE21.md`.
+
+Registro Fase 22 (14/12/2026, 1.17.0-beta): megaconstruções
+cósmicas e escala astronômica sobre as Fases 14/20/21 sem duplicar:
+8 estruturas fictícias (esfera de coleta energética, enxame de
+coletores solares, habitat gigantesco, anel habitacional, rede de
+estações, complexo industrial orbital, plataforma de pesquisa,
+centro energético estelar) como projetos econômicos/tecnológicos em
+etapas com planejamento, requisitos, orçamento, materiais, mão de
+obra agregada/automação, tecnologia, tempo, capacidade, manutenção,
+energia, benefícios e riscos administrativos limitados, gating por
+estágio/classificação/ciência/energia e tetos rígidos;
+suspender/retomar/cancelar com regra exibida antes; construção
+colaborativa cidades/colônias/jogadores com contribuições
+individuais, metas coletivas, financiamento, distribuição de
+benefícios proporcional e transparente, participação
+administrativa, histórico, servidor autoritativo com
+escrow/idempotência/mutex, prestígio não comprável,
+expiração/cancelamento com reembolso declarado e cleanup devolvendo
+escrow; engenharia estelar fictícia (coleta/distribuição, capacidade,
+custos, manutenção, eficiência, perdas, impacto econômico) integrada
+à economia energética existente sem energia infinita nem colapso
+punitivo; habitats gigantescos administráveis (capacidade, moradia,
+alimentos, energia, água, saúde, educação, lazer, administração,
+satisfação, economia própria) reusando colônias/habitats sem duplicar
+população; redes cósmicas conectando megaconstruções/territórios
+(energia/logística/comunicação/transporte/abastecimento/manutenção)
+com distância/capacidade/gargalo/custo; economia das
+megaconstruções com conservação de estoques e rentabilidade por
+estrutura, sem inflação descontrolada; legado/monumentos com registro
+de financiadores/construtores/administradores, conquistas/prestígio/
+histórico; civilizações simuladas rotuladas progredindo sob as
+mesmas regras sem vantagem; integração total, UI vertical,
+agregados, desempenho medido e offline no teto de 8h. Ficção
+rotulada; conflitos apenas abstratos; nada destrói progresso;
+~zero jogadores reais declarado; saves preservados (campo e schema
+aditivos). Detalhes, evidências e limitações honestas em
+`docs/FASE22.md`.

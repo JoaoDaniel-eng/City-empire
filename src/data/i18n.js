@@ -337,6 +337,11 @@ export const MISSION_I18N = {
   a_post_regioes: ['🏛️ Distributed government', 'Create 2 post-planetary regional governments', '🏛️ Gobierno distribuido', 'Crea 2 gobiernos regionales posplanetarios'],
   a_post_investimento: ['📈 Interstellar investor', 'Mature 2 interstellar investments', '📈 Inversor interestelar', 'Madura 2 inversiones interestelares'],
   a_post_cultura: ['🎭 Identities of many worlds', 'Do 3 interstellar cultural actions', '🎭 Identidades de muchos mundos', 'Haz 3 acciones culturales interestelares'],
+  a_mega22_primeira: ['🏗️ Astronomical scale', 'Complete 1 Phase 22 cosmic megastructure', '🏗️ Escala astronómica', 'Completa 1 megaconstrucción cósmica de la Fase 22'],
+  a_mega22_energia: ['🌟 Stellar engineering', 'Deliver 1,500 stellar energy per day', '🌟 Ingeniería estelar', 'Entrega 1.500 de energía estelar por día'],
+  a_mega22_habitat: ['🏝️ Giant habitat', 'Reach 20,000 inhabitants in giant habitats', '🏝️ Hábitat gigantesco', 'Alcanza 20.000 habitantes en hábitats gigantescos'],
+  a_mega22_rede: ['🕸️ Cosmic network', 'Create 3 cosmic networks between structures/territories', '🕸️ Red cósmica', 'Crea 3 redes cósmicas entre estructuras/territorios'],
+  a_mega22_legado: ['🏛️ Monumental legacy', 'Register 2 monuments in the megastructure legacy', '🏛️ Legado monumental', 'Registra 2 monumentos en el legado de megaconstrucciones'],
 };
 
 let currentLanguage = 'pt-BR';

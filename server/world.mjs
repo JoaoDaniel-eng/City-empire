@@ -62,6 +62,8 @@ import { ensureUniverseState, tickUniverse, universeView } from './universe.mjs'
 import { ensureExpansionState, tickExpansion, expansionView } from './expansion.mjs';
 import { ensurePostPlanetaryState, tickPostPlanetary, postPlanetaryView }
   from './postplanetary.mjs';
+import { tickMegastructures, megastructuresView }
+  from './megastructures.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -825,6 +827,9 @@ function tickDay(state, history) {
   // Fase 21: civilizações simuladas nos estágios pós-planetários —
   // agregado e determinístico, mesmos tetos do jogador.
   tickPostPlanetary(state, history);
+  // Fase 22: megaconstruções simuladas no mesmo catálogo/tetos —
+  // agregado e determinístico, sem tocar progresso de jogadores.
+  tickMegastructures(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1088,6 +1093,21 @@ export function validateWorldState(state) {
       bad('postplanetary21.history acima do teto');
     }
   }
+  // Fase 22 (quando presente): construções/prestígio dentro das faixas.
+  if (state.megastructures22 && state.megastructures22.civs) {
+    for (const [civId, rec] of Object.entries(state.megastructures22.civs)) {
+      if (!Array.isArray(rec.built) || rec.built.length > 16) {
+        bad(`megastructures22.${civId}.built fora do teto`);
+      }
+      if (!(rec.prestige >= 0)) {
+        bad(`megastructures22.${civId}.prestige negativo`);
+      }
+    }
+    if (Array.isArray(state.megastructures22.history)
+        && state.megastructures22.history.length > 200) {
+      bad('megastructures22.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1145,6 +1165,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     expansion: expansionView(state),
     // Fase 21: estágios pós-planetários das civilizações simuladas.
     postplanetary: postPlanetaryView(state),
+    // Fase 22: megaconstruções das civilizações simuladas.
+    megastructures: megastructuresView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,

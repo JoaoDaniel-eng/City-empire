@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 const MIGRATIONS = [
   `
@@ -1587,6 +1587,55 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_pp_contributions_project ON pp_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_pp_history_created ON pp_history(id);
   `,
+  // Fase 22: megaconstruções cósmicas/escala astronômica (construção
+  // colaborativa com escrow, benefícios proporcionais, prestígio não
+  // comprável, ranking opt-in). Migração apenas ADITIVA: tabelas
+  // mega22_* novas; civilizações simuladas vivem no world_state.
+  `
+  CREATE TABLE IF NOT EXISTS mega22_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS mega22_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    share_opt_in INTEGER NOT NULL DEFAULT 0,
+    declared_stage INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS mega22_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS mega22_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES mega22_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS mega22_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_mega22_projects_owner ON mega22_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_mega22_contributions_project ON mega22_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_mega22_history_created ON mega22_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1627,7 +1676,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 20 (expansão cósmica): tabelas com id gerado pelo banco
   'exp_charts', 'exp_claims', 'exp_contributions', 'exp_history',
   // Fase 21 (pós-planetária): tabelas com id gerado pelo banco
-  'pp_projects', 'pp_contributions', 'pp_history']);
+  'pp_projects', 'pp_contributions', 'pp_history',
+  // Fase 22 (megaconstruções): tabelas com id gerado pelo banco
+  'mega22_projects', 'mega22_contributions', 'mega22_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

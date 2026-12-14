@@ -1,5 +1,43 @@
 # City Empire — Histórico de alterações
 
+## 1.17.0-beta — Fase 22, megaconstruções cósmicas e escala astronômica (14/12/2026)
+- **8 estruturas de escala astronômica fictícias** (enxame de coletores
+  solares, rede de estações, plataforma de pesquisa cósmica, complexo
+  industrial orbital gigante, habitat gigantesco, anel habitacional
+  interestelar, centro energético estelar, esfera de coleta
+  energética) como projetos econômicos/tecnológicos reais em etapas:
+  planejamento, orçamento, materiais cósmicos, mão de obra
+  agregada/automação, tecnologia, tempo, capacidade, manutenção,
+  energia, benefícios e riscos administrativos limitados; gating por
+  estágio pós-planetário/classificação/ciência/energia e tetos
+  rígidos; suspender/retomar/cancelar com regra exibida antes.
+- **Construção colaborativa** cidades/colônias/civilizações simuladas
+  offline e jogadores reais no servidor autoritativo: contribuições
+  individuais, metas coletivas, financiamento, escrow/idempotência/
+  mutex, distribuição de benefícios proporcional e transparente,
+  participação administrativa, histórico, prestígio não comprável,
+  expiração/cancelamento com reembolso de 90% declarado e cleanup
+  devolvendo escrow (inclusive de projetos alheios).
+- **Engenharia estelar fictícia** integrada à rede energética da
+  Fase 14: coleta/distribuição com eficiência, perdas, custos,
+  manutenção e venda do excedente com teto — sem energia infinita
+  nem colapso punitivo.
+- **Habitats gigantescos administráveis**: capacidade populacional,
+  moradia/alimentos/energia/água/saúde/educação/lazer/administração,
+  satisfação e economia própria, sem duplicar população de
+  colônias/habitats anteriores.
+- **Redes cósmicas** (energia/logística/comunicação/transporte/
+  abastecimento/manutenção) ligando megaconstruções e territórios,
+  com distância/capacidade/gargalo/custo.
+- **Economia por estrutura** com conservação de estoques e
+  rentabilidade (investido/receita/custos/payback), **legado/
+  monumentos** com financiadores/construtores/administradores,
+  conquistas e prestígio; civilizações simuladas rotuladas no mesmo
+  catálogo/tetos/gating, sem vantagem.
+- UI vertical (aba 🏗️ Megaconstruções offline e online), schema v18
+  aditivo, saves preservados, offline no teto de 8h, ~zero jogadores
+  reais declarado. Detalhes em `docs/FASE22.md`.
+
 ## 1.16.0-beta — Fase 21, civilizações ultraavançadas e pós-planetárias (14/12/2026)
 - **Novos estágios civilizacionais** (multiplanetária distribuída →
   rede civilizacional pós-planetária) por **capacidades reais**

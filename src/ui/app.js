@@ -95,6 +95,10 @@ import {
   setPostPlanetaryAi, acceptPostRecommendation,
   dismissPostRecommendation, respondPostChallenge,
 } from '../core/postplanetary.js';
+import {
+  mega22Panel, planMega22, contributeMega22, fundMega22Stage,
+  setMega22ProjectStatus, setMega22Admin, createMega22Link,
+} from '../core/megastructures.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1849,6 +1853,7 @@ const WORLD_TABS = [
   ['sociedade17', '👥 Sociedade & cultura'], ['futuro18', '🚀 Futuro'],
   ['universo19', '🌌 Universo'], ['expansao20', '🗺️ Expansão cósmica'],
   ['posplanetaria21', '🌌 Pós-planetária'],
+  ['megaconstrucoes22', '🏗️ Megaconstruções'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -3517,6 +3522,232 @@ function post21MapSvg(p) {
   <p class="online-note">Mapa da sociedade distribuída: distância do centro ≈ distância real do nó;
   linha verde = baixa dependência da origem, laranja = alta; anel vermelho = tensão cultural alta.</p>`;
 }
+// ---------- Fase 22: megaconstruções cósmicas (offline) ----------
+function mega22MapSvg(p) {
+  const stars = Array.from({ length: 80 }, (_, i) => {
+    const x = ((i * 37) % 100); const y = ((i * 53) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#fff3bf" opacity="0.8"/>`;
+  }).join('');
+  const items = [...p.built.map((b) => ({ name: b.name, dist: b.def.distance, done: true })),
+    ...p.projects.map((pr) => ({ name: pr.name, dist: pr.def.distance, done: false }))];
+  const pos = (item, i) => {
+    const angle = (i / Math.max(1, items.length)) * Math.PI * 2 - Math.PI / 2;
+    const radius = 12 + Math.min(32, item.dist * 0.38);
+    return { x: 50 + Math.cos(angle) * radius * 1.2, y: 50 + Math.sin(angle) * radius };
+  };
+  const lines = items.map((item, i) => {
+    const q = pos(item, i);
+    return `<line x1="50" y1="50" x2="${q.x}" y2="${q.y}" stroke="${item.done ? '#ffd43b' : '#74c0fc'}" stroke-width="0.7" stroke-dasharray="2 1.4" opacity="0.9"/>`;
+  }).join('');
+  const bodies = items.map((item, i) => {
+    const q = pos(item, i);
+    return `<g><circle cx="${q.x}" cy="${q.y}" r="5" fill="#1b2a4a" stroke="${item.done ? '#ffd43b' : '#74c0fc'}" stroke-width="1"/>`
+      + `<text x="${q.x}" y="${q.y + 1.8}" font-size="4.4" text-anchor="middle">${item.name.split(' ')[0]}</text>`
+      + `<text x="${q.x}" y="${q.y + 9.4}" font-size="2.4" text-anchor="middle" fill="#ffe8cc">${escHtml(item.name.slice(2, 30))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#3b2f63,#070b1f 70%);border-radius:14px" role="img" aria-label="Mapa das megaconstruções cósmicas">`
+    + `${stars}${lines}<circle cx="50" cy="50" r="6" fill="#f08c00" stroke="#ffd43b" stroke-width="1.4"/>`
+    + `<text x="50" y="52" font-size="5" text-anchor="middle">☀️</text>`
+    + `<text x="50" y="62" font-size="2.8" text-anchor="middle" fill="#ffe8cc">Estrela / origem</text>${bodies}</svg>`
+    + `<p class="online-note">Mapa de escala astronômica: distância do centro ≈ distância da estrutura; `
+    + `dourado = concluída, azul = em projeto. Estruturas fictícias do jogo.</p>`;
+}
+function renderMega22(body, now) {
+  const p = mega22Panel(state, now);
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  let html = `<p class="stat-rows">🏗️ <b>Megaconstruções cósmicas</b>
+    · dia ${fmt(p.day)} · concluídas <b>${rep.built}</b>
+    · projetos <b>${rep.projects}</b> · redes <b>${rep.links}</b>
+    · prestígio <b>${fmt(p.prestige)}</b> (não comprável)</p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    <p class="online-note">⚠️ ${escHtml(p.cancelRule)}</p>
+    ${p.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${mega22MapSvg(p)}
+    <div class="section-title">📊 Relatório / economia</div>
+    <p class="stat-rows">Habitats gigantescos 👥 <b>${fmt(rep.habitatPop)}</b>
+    / ${fmt(rep.habitatCapacity)} · energia estelar entregue ⚡ <b>${fmt(rep.energyDelivered)}/dia</b>
+    · excedente vendido ${fmt(rep.energySoldPerDay)}/dia (teto ${fmt(p.stellar.saleCapDay)})
+    <br>Receitas 🪙 ${fmt(rep.finance.revenue)} · custos 🪙 ${fmt(rep.finance.costs)}
+    · manutenção 🪙 ${fmt(rep.finance.maintenance)} · pagamentos a parceiros 🪙 ${fmt(rep.finance.payouts)}
+    · líquido 🪙 <b>${fmt(rep.netReturn)}</b><br>
+    <span class="online-note">${escHtml(rep.note)} ${escHtml(p.economy.note)}</span></p>
+    <div class="section-title">🌟 Engenharia estelar</div>
+    <p class="stat-rows">Produção bruta ⚡ ${fmt(p.stellar.grossProduction)}
+    · entregue <b>${fmt(p.stellar.delivered)}</b> · consumo das mega ${fmt(p.stellar.consumedByMega)}
+    · excedente ${fmt(p.stellar.surplus)} · venda 🪙 ${fmt(p.stellar.saleRevenueDay)}/dia
+    <br>Rede cósmica total: produção ${fmt(p.stellar.gridProduction)}
+    · consumo ${fmt(p.stellar.gridConsumption)} · perdas ${fmt(p.stellar.gridLosses)}
+    · líquido ${fmt(p.stellar.gridNet)}<br>
+    <span class="online-note">${escHtml(p.stellar.note)}</span></p>
+    <p class="stat-rows">👷 Mão de obra agregada: pool <b>${fmt(p.workforce.pool)}</b>
+    · alocada ${fmt(p.workforce.allocated)} · livre ${fmt(p.workforce.free)}
+    · ritmo ${Math.round(p.workforce.factor * 100)}%<br>
+    <span class="online-note">${escHtml(p.workforce.note)}</span></p>`;
+  html += `<div class="section-title">🏗️ Catálogo (escala astronômica)</div>`;
+  for (const def of p.catalog) {
+    const g = def.gate;
+    const mats = Object.entries(def.materials)
+      .map(([k, v]) => `${k} ${fmt(v)}`).join(' · ');
+    html += worldCard(`${escHtml(def.name)} <span class="online-note">(${def.built}/${def.cap})</span>`,
+      `${escHtml(def.capacity)} · ${escHtml(def.benefit)}<br>
+       Orçamento 🪙 <b>${fmt(def.coins)}</b> · ${def.stages} etapas × ${def.stageDays} dias
+       · etapa 🪙 ${fmt(g.quote.stage.coins)}<br>
+       Materiais: ${escHtml(mats)}<br>
+       Mão de obra ${fmt(def.labor)} (automação ${Math.round(def.automation * 100)}%)
+       · manutenção 🪙 ${fmt(def.upkeepDay)}/dia · energia +${fmt(def.energyProd)}/−${fmt(def.energyUse)}
+       ${def.popCapacity ? `· capacidade 👥 ${fmt(def.popCapacity)}` : ''}
+       · prestígio +${def.prestige}<br>
+       Risco administrativo: ${escHtml(def.risk)}<br>
+       Requisitos: estágio ${def.stageMin} · classificação ${def.classMin}
+       · ciência ${def.scienceMin} · energia ${fmt(def.energyProdMin)}/dia
+       ${g.ok ? '· ✅ liberada' : `<br>⛔ ${escHtml(g.error)}`}`,
+      `<button class="act-btn primary" data-mega22-plan="${def.id}" ${g.ok ? '' : 'disabled'}>Planejar</button>
+       <button class="act-btn" data-mega22-plan-coop="${def.id}" ${g.ok ? '' : 'disabled'}>Planejar colaborativo (colônias + simulada)</button>`);
+  }
+  html += `<div class="section-title">🚧 Projetos em andamento</div>`;
+  if (!p.projects.length) {
+    html += `<p class="online-note">Nenhum projeto. Planeje uma estrutura liberada acima; o financiamento é por etapa (moedas + materiais).</p>`;
+  }
+  for (const project of p.projects) {
+    const shares = project.shares.map((s) =>
+      `${escHtml(s.name)} ${s.sharePct}%`).join(' · ');
+    html += worldCard(escHtml(project.name),
+      `Status <b>${escHtml(project.status)}</b> · etapa ${project.stage}/${project.def.stages}
+       · progresso ${project.progressPct}% · ETA ~${fmt(project.etaDays)} dias
+       · risco administrativo ${project.risk}/100 · atrasos ${project.delays}<br>
+       Escrow 🪙 ${fmt(project.escrow)} · gasto 🪙 ${fmt(project.spentCoins)}
+       · próxima etapa 🪙 ${fmt(project.stageQuote.coins)} + materiais<br>
+       Participantes/benefícios proporcionais: ${shares || '—'}<br>
+       <span class="online-note">${escHtml(p.cancelRule)}</span>`,
+      `${project.status === 'planning' || project.status === 'awaiting'
+        ? `<button class="act-btn primary" data-mega22-fund="${enc(project.id)}">Financiar etapa ${project.stage}</button>` : ''}
+       <button class="act-btn" data-mega22-contribute="${enc(project.id)}">Contribuir escrow 🪙 500.000</button>
+       ${project.status === 'active' ? `<button class="act-btn" data-mega22-suspend="${enc(project.id)}">Suspender</button>` : ''}
+       ${project.status === 'suspended' ? `<button class="act-btn primary" data-mega22-resume="${enc(project.id)}">Retomar</button>` : ''}
+       <button class="act-btn" data-mega22-cancel="${enc(project.id)}">Cancelar (regra acima)</button>`);
+  }
+  html += `<div class="section-title">✅ Estruturas concluídas / administração</div>`;
+  if (!p.built.length) html += `<p class="online-note">Nenhuma estrutura concluída ainda.</p>`;
+  for (const b of p.built) {
+    const eco = b.economy || {};
+    const hab = b.habitat;
+    html += worldCard(escHtml(b.name),
+      `Administrador: ${escHtml(b.admin)} · eficiência ${Math.round(b.efficiency * 100)}%
+       · líquido ontem 🪙 ${fmt(b.lastNetDay)} · acumulado 🪙 ${fmt(eco.cumulativeNet || 0)}
+       (payback ${eco.paybackPct || 0}%)<br>
+       Benefícios proporcionais: ${b.shares.map((s) => `${escHtml(s.name)} ${s.sharePct}%`).join(' · ')}
+       ${hab ? `<br>👥 Habitat: ${fmt(hab.pop)}/${fmt(hab.capacity)} (${hab.occupancyPct}%)
+         · satisfação ${hab.satisfaction} · serviços ${escHtml(hab.serviceName)}<br>
+         Moradia ${hab.services.moradia} · alimentos ${hab.services.alimentos}
+         · energia ${hab.services.energia} · água ${hab.services.agua}
+         · saúde ${hab.services.saude} · educação ${hab.services.educacao}
+         · lazer ${hab.services.lazer} · administração ${hab.services.administracao}<br>
+         <span class="online-note">${escHtml(hab.note)}</span>` : ''}`,
+      `<button class="act-btn" data-mega22-service="${enc(b.id)}">Serviços: ${escHtml(p.serviceLevels[b.serviceLevel].name)} (alternar)</button>
+       <button class="act-btn" data-mega22-maintenance="${enc(b.id)}">Manutenção nível ${b.maintenanceLevel} (alternar)</button>
+       ${Object.entries(p.linkKinds).map(([kind, def]) =>
+         `<button class="act-btn" data-mega22-link="${enc(b.id)}|${kind}">${escHtml(def.name)} ↔ origem</button>`).join('')}`);
+  }
+  html += `<div class="section-title">🕸️ Redes cósmicas</div>
+    <p class="stat-rows">Manutenção das redes 🪙 ${fmt(p.network.upkeepDay)}/dia<br>
+    <span class="online-note">${escHtml(p.network.note)}</span></p>`
+    + (p.network.links.map((l) => `<p class="stat-rows">${escHtml(l.kindName)}:
+      ${escHtml(l.from)} ↔ ${escHtml(l.to)} · distância ${l.distance}
+      · capacidade ${fmt(l.capacity)}/dia · manutenção 🪙 ${fmt(l.upkeepDay)}/dia</p>`).join('')
+      || '<p class="online-note">Nenhuma rede criada. Conecte estruturas concluídas à origem nos botões acima.</p>')
+    + p.network.structures.map((s) => `<p class="stat-rows">${escHtml(s.name)}:
+      demanda ${fmt(s.demand)} · capacidade ${fmt(s.capacity)} · fluxo ${fmt(s.flow)}
+      · gargalo ${Math.round(s.bottleneck * 100)}% — ${escHtml(s.note)}</p>`).join('');
+  html += `<div class="section-title">🏛️ Legado / monumentos</div>`
+    + (p.legacy.map((l) => `<p class="stat-rows">🏛️ <b>${escHtml(l.name)}</b>
+      · dia ${fmt(l.day)} · prestígio +${l.prestige} · administrador ${escHtml(l.admin)}<br>
+      Fundadores/financiadores: ${l.founders.map(escHtml).join(', ')}</p>`).join('')
+      || '<p class="online-note">Nenhum monumento registrado ainda.</p>');
+  html += `<div class="section-title">🏳️ Civilizações simuladas</div>
+    <p class="online-note">Simuladas e rotuladas, mesmo catálogo/tetos/gating, sem vantagem. ~Zero jogadores reais; cooperação real fica em Online → Megaconstruções.</p>`
+    + p.npc.map((civ) => `<p class="stat-rows"><b>${escHtml(civ.name)}</b> (simulada)
+      · tecnologia ${civ.technology} · concluídas ${civ.builtCount}
+      ${civ.built.length ? `(${civ.built.map(escHtml).join(', ')})` : ''}
+      ${civ.project ? `· em obra: ${escHtml(civ.project.name)} etapa ${civ.project.stage}/${civ.project.stages}` : ''}
+      · prestígio ${civ.prestige}</p>`).join('');
+  if (p.series.length) {
+    html += `<div class="section-title">📈 Série mensal</div>`
+      + p.series.slice(0, 8).map((s) => `<p class="stat-rows">Dia ${fmt(s.day)}:
+        concluídas ${s.built} · habitat 👥 ${fmt(s.habitatPop)}
+        · energia entregue ${fmt(s.energyDelivered)} · líquido/dia 🪙 ${fmt(s.netDay)}</p>`).join('');
+  }
+  html += `<div class="section-title">📜 Histórico</div>`
+    + (p.history.slice(0, 20).map((h) => `<p class="stat-rows">Dia ${fmt(h.day)} —
+      <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>');
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  body.querySelectorAll('[data-mega22-plan]').forEach((btn) => {
+    btn.onclick = () => worldAct(planMega22(state, btn.dataset.mega22Plan, {}, Date.now()),
+      'Projeto planejado. Financie a primeira etapa. 🏗️');
+  });
+  body.querySelectorAll('[data-mega22-plan-coop]').forEach((btn) => {
+    btn.onclick = () => {
+      const partners = p.participants
+        .filter((x) => x.kind === 'colonia' || x.kind === 'cidade')
+        .slice(0, 3).map((x) => x.id);
+      const simulated = p.participants.find((x) => x.kind === 'simulada');
+      if (simulated) partners.push(simulated.id);
+      worldAct(planMega22(state, btn.dataset.mega22PlanCoop,
+        { participants: partners }, Date.now()),
+      'Projeto colaborativo planejado (benefícios proporcionais). 🤝');
+    };
+  });
+  body.querySelectorAll('[data-mega22-fund]').forEach((btn) => {
+    btn.onclick = () => worldAct(fundMega22Stage(state,
+      dec(btn.dataset.mega22Fund), Date.now()), 'Etapa financiada e em obra. 🚧');
+  });
+  body.querySelectorAll('[data-mega22-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(contributeMega22(state,
+      dec(btn.dataset.mega22Contribute), 500000, Date.now()),
+    'Contribuição em escrow registrada. 💰');
+  });
+  body.querySelectorAll('[data-mega22-suspend]').forEach((btn) => {
+    btn.onclick = () => worldAct(setMega22ProjectStatus(state,
+      dec(btn.dataset.mega22Suspend), 'suspend', Date.now()),
+    'Projeto suspenso (progresso preservado). ⏸️');
+  });
+  body.querySelectorAll('[data-mega22-resume]').forEach((btn) => {
+    btn.onclick = () => worldAct(setMega22ProjectStatus(state,
+      dec(btn.dataset.mega22Resume), 'resume', Date.now()), 'Projeto retomado. ▶️');
+  });
+  body.querySelectorAll('[data-mega22-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(setMega22ProjectStatus(state,
+      dec(btn.dataset.mega22Cancel), 'cancel', Date.now()),
+    'Projeto cancelado conforme a regra exibida.');
+  });
+  body.querySelectorAll('[data-mega22-service]').forEach((btn) => {
+    btn.onclick = () => {
+      const b = p.built.find((x) => x.id === dec(btn.dataset.mega22Service));
+      worldAct(setMega22Admin(state, b.id,
+        { serviceLevel: (b.serviceLevel + 1) % 3 }, Date.now()),
+      'Nível de serviços ajustado.');
+    };
+  });
+  body.querySelectorAll('[data-mega22-maintenance]').forEach((btn) => {
+    btn.onclick = () => {
+      const b = p.built.find((x) => x.id === dec(btn.dataset.mega22Maintenance));
+      worldAct(setMega22Admin(state, b.id,
+        { maintenanceLevel: (b.maintenanceLevel + 1) % 3 }, Date.now()),
+      'Nível de manutenção ajustado.');
+    };
+  });
+  body.querySelectorAll('[data-mega22-link]').forEach((btn) => {
+    btn.onclick = () => {
+      const [from, kind] = btn.dataset.mega22Link.split('|');
+      worldAct(createMega22Link(state,
+        { from: dec(from), to: 'origem', kind, capacity: 400 }, Date.now()),
+      'Rede cósmica criada. 🕸️');
+    };
+  });
+}
+
 function renderPost21(body, now) {
   const p = postPanel(state, now);
   const st = p.stage;
@@ -3771,6 +4002,7 @@ function renderWorld() {
   if (worldTab === 'universo19') { renderUniverse19(body, now); return; }
   if (worldTab === 'expansao20') { renderExpansion20(body, now); return; }
   if (worldTab === 'posplanetaria21') { renderPost21(body, now); return; }
+  if (worldTab === 'megaconstrucoes22') { renderMega22(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
