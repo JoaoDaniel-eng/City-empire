@@ -781,6 +781,11 @@ const ACHIEVEMENTS = [
   { id: 'a_gov24_projeto', title: '🏗️ Interesse coletivo', desc: 'Conclua 1 projeto coletivo interestelar', metric: 'gov24Projects', target: 1, rewardCoins: 350000, rewardGems: 150 },
   { id: 'a_gov24_tratado', title: '🤝 Diplomacia avançada', desc: 'Assine 2 tratados interestelares', metric: 'gov24Treaties', target: 2, rewardCoins: 280000, rewardGems: 120 },
   { id: 'a_gov24_voto', title: '🗳️ Voz na assembleia', desc: 'Vote em 5 assembleias interestelares', metric: 'gov24Votes', target: 5, rewardCoins: 200000, rewardGems: 90 },
+  { id: 'a_reg25_regioes', title: '🕸️ Escala regional', desc: 'Administre 3 regiões cósmicas', metric: 'reg25Regions', target: 3, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_reg25_rede', title: '🧭 Rede de rede', desc: 'Conclua 2 projetos de infraestrutura de rede', metric: 'reg25Networks', target: 2, rewardCoins: 350000, rewardGems: 140 },
+  { id: 'a_reg25_reserva', title: '🔋 Reserva estratégica', desc: 'Acumule 20.000 de reserva energética regional', metric: 'reg25Reserve', target: 20000, rewardCoins: 280000, rewardGems: 110 },
+  { id: 'a_reg25_habitats', title: '🏝️ Habitats interligados', desc: 'Crie 1 rede de habitats interligados', metric: 'reg25HabitatNetworks', target: 1, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_reg25_comercio', title: '⚓ Comércio inter-regional', desc: 'Mova 500 recursos entre regiões', metric: 'reg25Trade', target: 500, rewardCoins: 320000, rewardGems: 130 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.
@@ -1275,6 +1280,11 @@ const MISSION_I18N = {
   a_gov24_projeto: ['🏗️ Collective interest', 'Complete 1 interstellar collective project', '🏗️ Interés colectivo', 'Completa 1 proyecto colectivo interestelar'],
   a_gov24_tratado: ['🤝 Advanced diplomacy', 'Sign 2 interstellar treaties', '🤝 Diplomacia avanzada', 'Firma 2 tratados interestelares'],
   a_gov24_voto: ['🗳️ Voice in the assembly', 'Vote in 5 interstellar assemblies', '🗳️ Voz en la asamblea', 'Vota en 5 asambleas interestelares'],
+  a_reg25_regioes: ['🕸️ Regional scale', 'Administer 3 cosmic regions', '🕸️ Escala regional', 'Administra 3 regiones cósmicas'],
+  a_reg25_rede: ['🧭 Network of networks', 'Complete 2 network infrastructure projects', '🧭 Red de redes', 'Completa 2 proyectos de infraestructura de red'],
+  a_reg25_reserva: ['🔋 Strategic reserve', 'Accumulate 20,000 regional energy reserve', '🔋 Reserva estratégica', 'Acumula 20.000 de reserva energética regional'],
+  a_reg25_habitats: ['🏝️ Linked habitats', 'Create 1 linked habitat network', '🏝️ Hábitats interconectados', 'Crea 1 red de hábitats interconectados'],
+  a_reg25_comercio: ['⚓ Inter-regional trade', 'Move 500 resources between regions', '⚓ Comercio interregional', 'Mueve 500 recursos entre regiones'],
 };
 
 let currentLanguage = 'pt-BR';
@@ -1350,6 +1360,8 @@ function categoryName(categoryId) {
 // Fase 23: fenômenos cósmicos/ciência avançada (mesmo padrão).
 
 // Fase 24: governança cósmica/ordem universal (mesmo padrão).
+
+// Fase 25: camada regional/de rede sobre estruturas existentes.
 
 const SAVE_VERSION = 3;
 const DEFAULT_SETTINGS = {
@@ -2078,6 +2090,7 @@ function accrue(state, now, rng) {
     mega22EmpireTick(state, dtMin, now); // Fase 22: megaconstruções (dia = 24h sim.)
     phen23EmpireTick(state, dtMin, now); // Fase 23: fenômenos/ciência (dia = 24h sim.)
     gov24EmpireTick(state, dtMin, now); // Fase 24: governança cósmica (dia = 24h sim.)
+    reg25EmpireTick(state, dtMin, now); // Fase 25: regiões/redes (dia = 24h sim.)
   }
   return dtMin;
 }
@@ -2249,6 +2262,8 @@ function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...phen23Offline(state, result, now)];
   // Fase 24: assembleias/leis/fundos dentro do mesmo teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...gov24Offline(state, result, now)];
+  // Fase 25: regiões/redes dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...reg25Offline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -2272,6 +2287,7 @@ function getMetric(state, metric, now) {
   if (metric.startsWith('mega22')) return mega22Metric(state, metric, now); // Fase 22
   if (metric.startsWith('phen23')) return phen23Metric(state, metric, now); // Fase 23
   if (metric.startsWith('gov24')) return gov24Metric(state, metric, now); // Fase 24
+  if (metric.startsWith('reg25')) return reg25Metric(state, metric, now); // Fase 25
   return s[metric] || 0;
 }
 function missionProgress(state, mission, now) {
@@ -3116,6 +3132,7 @@ function migrateState(parsed, now) {
   if (parsed.megastructures22 && typeof parsed.megastructures22 === 'object') delete parsed.megastructures22._v22; // Fase 22: renormalizar
   if (parsed.phenomena23 && typeof parsed.phenomena23 === 'object') delete parsed.phenomena23._v23; // Fase 23: renormalizar
   if (parsed.governance24 && typeof parsed.governance24 === 'object') delete parsed.governance24._v24; // Fase 24: renormalizar
+  if (parsed.regions25 && typeof parsed.regions25 === 'object') delete parsed.regions25._v25; // Fase 25: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
@@ -24763,6 +24780,1287 @@ function gov24Panel(state, now) {
     tips, limits: GOV24_LIMITS };
 }
 
+// ===== src/core/regions25.js =====
+// City Empire — Fase 25: civilizações de escala cósmica e grandes
+// estruturas (cliente offline determinístico). CAMADA REGIONAL/DE REDE
+// sobre o que já existe — nenhum catálogo novo de estruturas gigantes:
+// regiões cósmicas administráveis agrupam sistemas/colônias/habitats/
+// megaconstruções das Fases 13/14/20/21/22; redes de energia regionais
+// com reservas estratégicas e gargalos por região; projetos de rede em
+// etapas (mineração/comunicação/corredores); upgrades e impacto
+// ambiental das estruturas existentes; redes de habitats interligados;
+// comércio entre regiões com conservação; risco financeiro de projeto
+// caro ligado à dívida existente; painel consolidado de megaprojetos
+// (F14+F22+rede). Progressão estrutura → rede → região, com
+// consequências reais e tetos. Agregado por dia simulado; offline no
+// teto de 8h; migração apenas aditiva (state.regions25, _v25);
+// jogador no controle; nada destrói progresso. ~Zero jogadores reais:
+// cooperação/comércio entre jogadores é autoritativa no servidor
+// /api/regions25 com escrow/idempotência; civilizações simuladas são
+// rotuladas e seguem os mesmos tetos.
+
+
+
+
+
+
+
+
+const clamp25 = (v, lo, hi) => Math.max(lo, Math.min(hi,
+  Number.isFinite(v) ? v : lo));
+const num25 = (v, f = 0) => (typeof v === 'number'
+  && Number.isFinite(v) ? v : f);
+const round25 = (v) => Math.round(v * 100) / 100;
+function hash25(text) {
+  let h = 2166136261; const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i); h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+const REG25_LIMITS = { regions: 9, projectsActive: 6,
+  builtNetworks: 12, habitatNetworks: 12, contracts: 16,
+  upgradeMax: 3, reserveCap: 200000, stockCap: 100000,
+  history: 140, series: 60, tradeQtyDay: 50 };
+const REG25_HONESTY = 'A Fase 25 não cria estruturas '
+  + 'gigantes novas: é a camada regional/de rede sobre as '
+  + 'megaconstruções das Fases 14 e 22, as regiões da Fase 20 e os '
+  + 'nós pós-planetários da Fase 21. Energia regional tem produção, '
+  + 'consumo, perdas, reservas estratégicas e crise de abastecimento '
+  + 'limitada (fator mínimo 0,4, sem colapso nem energia infinita). '
+  + 'Comércio inter-regional conserva recursos (estoque regional ↔ '
+  + 'global) e a margem é eficiência de alocação com teto, menos '
+  + 'logística e taxa declarada. Outras civilizações são simuladas e '
+  + 'rotuladas sob os mesmos tetos (~zero jogadores reais hoje); '
+  + 'cooperação entre jogadores reais é validada no servidor com '
+  + 'escrow. Nada destrói progresso.';
+const REG25_CANCEL_RULE = 'Regra de suspensão/cancelamento '
+  + '(exibida antes): suspender projeto de rede preserva o progresso '
+  + 'e cobra 10% da manutenção diária como custo administrativo; '
+  + 'retomar é grátis. Cancelar devolve 90% do escrow ainda não '
+  + 'gasto (10% administrativo declarado) e os materiais da etapa '
+  + 'atual na fração ainda não construída; moedas de etapas '
+  + 'concluídas/em obra não voltam. Contratos comerciais podem ser '
+  + 'encerrados a qualquer momento sem multa; estoques regionais '
+  + 'continuam seus e podem voltar ao estoque global.';
+const REG25_FOCI = {
+  equilibrio: { name: '⚖️ Equilíbrio', desc: 'Sem bônus nem penalidade regional.' },
+  energia: { name: '⚡ Energia', desc: 'Perdas −30%, reserva carrega +50%; comércio −10%.' },
+  comercio: { name: '💰 Comércio', desc: 'Margem comercial +25%; impacto ambiental +10%.' },
+  ciencia: { name: '🔬 Ciência', desc: 'Ciência regional +30%; manutenção +10%.' },
+  habitat: { name: '🏝️ Habitats', desc: 'Satisfação regional +8; receita −10%.' },
+  industria: { name: '🏭 Indústria', desc: 'Produção de recursos +25%; impacto ambiental +25%.' },
+  sustentabilidade: { name: '🌿 Sustentabilidade', desc: 'Impacto ambiental −50%; receita −10%.' },
+};
+// Projetos DE REDE (infraestrutura entre estruturas/regiões) — não são
+// estruturas gigantes novas; ligam e potencializam as existentes.
+const REG25_NETWORK_PROJECTS = [
+  { id: 'rede_energia_regional', name: '⚡ Rede de energia regional',
+    stageMin: 2, classMin: 3, coins: 6000000, stages: 5, stageDays: 40,
+    materials: { energeticos: 220, componentes: 180 },
+    upkeepDay: 22000, labor: 5000,
+    benefit: 'Perdas de distribuição da região −40% e capacidade de reserva +50% por rede concluída (teto).',
+    risk: 'Sincronização de rede e manutenção distribuída.' },
+  { id: 'rede_mineracao_espacial', name: '⛏️ Rede de mineração espacial',
+    stageMin: 2, classMin: 3, coins: 7000000, stages: 6, stageDays: 45,
+    materials: { construcao_espacial: 320, componentes: 160 },
+    upkeepDay: 26000, labor: 7000, resourceDay: { minerais_raros: 2 },
+    inputDay: { energeticos: 1 },
+    benefit: 'Minerais raros ao estoque regional consumindo energéticos (conservação: saída menor em valor).',
+    risk: 'Veios finitos e logística de extração.' },
+  { id: 'rede_comunicacao_avancada', name: '📡 Rede de comunicação avançada',
+    stageMin: 3, classMin: 4, coins: 8000000, stages: 5, stageDays: 40,
+    materials: { componentes: 300, cientificos: 120 },
+    upkeepDay: 24000, labor: 4500, scienceDay: 18,
+    benefit: 'Ciência diária e administração regional mais eficiente (latência menor).',
+    risk: 'Equipes especializadas e calibração.' },
+  { id: 'corredor_transporte', name: '🧭 Corredor de transporte interestelar',
+    stageMin: 3, classMin: 4, coins: 10000000, stages: 6, stageDays: 50,
+    materials: { construcao_espacial: 420, energeticos: 180 },
+    upkeepDay: 30000, labor: 8000,
+    benefit: 'Custo logístico do comércio da região −50% e capacidade comercial +50% (teto).',
+    risk: 'Tráfego, gargalos e abastecimento do corredor.' },
+  { id: 'rede_logistica_habitats', name: '🏝️ Rede logística de habitats',
+    stageMin: 3, classMin: 4, coins: 9000000, stages: 6, stageDays: 50,
+    materials: { biologicos: 260, componentes: 220 },
+    upkeepDay: 28000, labor: 9000,
+    benefit: 'Satisfação dos habitats da região +10 e impacto ambiental −20%.',
+    risk: 'Abastecimento contínuo de alimentos/água.' },
+  { id: 'rede_abastecimento_estrategico',
+    name: '📦 Rede de abastecimento estratégico',
+    stageMin: 4, classMin: 5, coins: 14000000, stages: 8, stageDays: 55,
+    materials: { construcao_espacial: 520, energeticos: 260,
+      componentes: 260 },
+    upkeepDay: 40000, labor: 11000,
+    benefit: 'Reserva estratégica carrega 2× e crise de abastecimento perde metade do impacto.',
+    risk: 'Estoques parados e custo de oportunidade.' },
+];
+const reg25ProjectDef = (id) => REG25_NETWORK_PROJECTS
+  .find((d) => d.id === id) || null;
+const HABITAT_KINDS = new Set(['anel_orbital', 'cidade_orbital',
+  'habitat_artificial', 'habitat_gigantesco', 'anel_habitacional']);
+const ENV_FACTOR = { industria: 1.6, energia: 1.1, habitat: 0.7,
+  pesquisa: 0.8, rede: 0.9, logistica: 1.0 };
+
+const REG25_REGION_DEFS = [
+  { id: 'origem', name: '🏠 Região de Origem', kind: 'sistema natal',
+    resource: 'componentes', distance: 0,
+    traits: 'Planeta natal, colônias próximas e estruturas orbitais.' },
+  ...EXP20_REGIONS.map((r) => ({ id: r.id, name: r.name, kind: r.kind,
+    resource: r.resource, distance: Math.round(
+      Math.hypot(r.x - 50, r.y - 50)), traits: r.traits,
+    systemId: r.systemId, econPotential: r.econPotential,
+    sciencePotential: r.sciencePotential })),
+];
+const reg25RegionDef = (id) => REG25_REGION_DEFS
+  .find((r) => r.id === id) || null;
+
+function defaultReg25(now) {
+  return { v: 1, day: 0, hourCarry: 0, administered: {},
+    assignments: {}, upgrades: {}, habitatNetworks: [], projects: [],
+    builtNetworks: [], contracts: [], prestige: 0,
+    finance: { costs: 0, revenue: 0, tradeMargin: 0, logistics: 0,
+      fees: 0, maintenance: 0, riskCharges: 0 },
+    counters: { regions: 0, projects: 0, networks: 0, upgrades: 0,
+      habitatNetworks: 0, contracts: 0, tradeVolume: 0, crises: 0 },
+    history: [], series: [], lastAt: now || 0 };
+}
+function ensureReg25(state, now) {
+  const clock = now || state.lastTick || 0;
+  if (state.regions25 && state.regions25._v25 === 1) {
+    return state.regions25;
+  }
+  const base = defaultReg25(clock);
+  const raw = state.regions25 && typeof state.regions25 === 'object'
+    ? state.regions25 : {};
+  const rg = { ...base, ...raw };
+  rg.day = clamp25(Math.floor(num25(raw.day)), 0, 365000);
+  rg.hourCarry = clamp25(num25(raw.hourCarry), 0, 24);
+  rg.prestige = clamp25(Math.floor(num25(raw.prestige)), 0, 1e9);
+  rg.administered = {};
+  for (const [id, rec] of Object.entries(
+    raw.administered && typeof raw.administered === 'object'
+      ? raw.administered : {}).slice(0, REG25_LIMITS.regions)) {
+    if (!reg25RegionDef(id) || !rec || typeof rec !== 'object') continue;
+    const stock = {};
+    for (const [k, v] of Object.entries(
+      rec.stock && typeof rec.stock === 'object' ? rec.stock : {})) {
+      if (cosmosResource(k)) {
+        stock[k] = clamp25(num25(v), 0, REG25_LIMITS.stockCap);
+      }
+    }
+    rg.administered[id] = {
+      focus: REG25_FOCI[rec.focus] ? rec.focus : 'equilibrio',
+      reserveTarget: clamp25(num25(rec.reserveTarget, 5000), 0,
+        REG25_LIMITS.reserveCap),
+      reserve: clamp25(num25(rec.reserve), 0, REG25_LIMITS.reserveCap),
+      priority: clamp25(Math.floor(num25(rec.priority, 5)), 1, 9),
+      trade: rec.trade !== false,
+      admin: String(rec.admin || 'Você').slice(0, 60),
+      foundedDay: clamp25(Math.floor(num25(rec.foundedDay)), 0, 365000),
+      stock, tradeBalance: clamp25(num25(rec.tradeBalance), -1e12, 1e12),
+      crisisDays: clamp25(Math.floor(num25(rec.crisisDays)), 0, 1e6),
+      envIndex: clamp25(num25(rec.envIndex, 80), 0, 100),
+    };
+  }
+  rg.assignments = {};
+  for (const [k, v] of Object.entries(
+    raw.assignments && typeof raw.assignments === 'object'
+      ? raw.assignments : {}).slice(0, 200)) {
+    if (reg25RegionDef(v)) rg.assignments[String(k).slice(0, 90)] = v;
+  }
+  rg.upgrades = {};
+  for (const [k, v] of Object.entries(
+    raw.upgrades && typeof raw.upgrades === 'object'
+      ? raw.upgrades : {}).slice(0, 200)) {
+    rg.upgrades[String(k).slice(0, 90)] = clamp25(
+      Math.floor(num25(v)), 0, REG25_LIMITS.upgradeMax);
+  }
+  rg.habitatNetworks = (Array.isArray(raw.habitatNetworks)
+    ? raw.habitatNetworks : []).filter((n) => n
+      && reg25RegionDef(n.regionId) && Array.isArray(n.members))
+    .slice(0, REG25_LIMITS.habitatNetworks).map((n) => ({
+      id: String(n.id || `habnet-${n.regionId}`).slice(0, 80),
+      regionId: n.regionId,
+      members: [...new Set(n.members.map(String))].slice(0, 12),
+      level: clamp25(Math.floor(num25(n.level, 1)), 1, 3),
+      createdDay: clamp25(Math.floor(num25(n.createdDay)), 0, 365000),
+    })).filter((n) => n.members.length >= 2);
+  const cleanProject = (p, built) => {
+    const def = reg25ProjectDef(p && p.kind);
+    if (!def || !reg25RegionDef(p.regionId)) return null;
+    return { id: String(p.id || `rede25-${p.kind}`).slice(0, 80),
+      kind: p.kind, regionId: p.regionId,
+      status: built ? 'built'
+        : (['planning', 'awaiting', 'active', 'suspended']
+          .includes(p.status) ? p.status : 'planning'),
+      stage: clamp25(Math.floor(num25(p.stage, 1)), 1, def.stages),
+      progressDays: clamp25(num25(p.progressDays), 0, def.stageDays),
+      escrow: clamp25(num25(p.escrow), 0, 1e13),
+      spentCoins: clamp25(num25(p.spentCoins), 0, 1e13),
+      priority: clamp25(Math.floor(num25(p.priority, 5)), 1, 9),
+      admin: String(p.admin || 'Você').slice(0, 60),
+      plannedDay: clamp25(Math.floor(num25(p.plannedDay)), 0, 365000),
+      builtDay: clamp25(Math.floor(num25(p.builtDay)), 0, 365000),
+      cumulativeNet: clamp25(num25(p.cumulativeNet), -1e13, 1e13) };
+  };
+  rg.projects = (Array.isArray(raw.projects) ? raw.projects : [])
+    .map((p) => cleanProject(p, false)).filter(Boolean)
+    .slice(0, REG25_LIMITS.projectsActive);
+  rg.builtNetworks = (Array.isArray(raw.builtNetworks)
+    ? raw.builtNetworks : []).map((p) => cleanProject(p, true))
+    .filter(Boolean).slice(0, REG25_LIMITS.builtNetworks);
+  rg.contracts = (Array.isArray(raw.contracts) ? raw.contracts : [])
+    .filter((c) => c && reg25RegionDef(c.from) && reg25RegionDef(c.to)
+      && c.from !== c.to && cosmosResource(c.resource))
+    .slice(0, REG25_LIMITS.contracts).map((c) => ({
+      id: String(c.id || `contrato25-${c.from}-${c.to}`).slice(0, 80),
+      from: c.from, to: c.to, resource: c.resource,
+      qtyDay: clamp25(num25(c.qtyDay, 5), 0.1,
+        REG25_LIMITS.tradeQtyDay),
+      status: c.status === 'paused' ? 'paused' : 'active',
+      moved: clamp25(num25(c.moved), 0, 1e12),
+      margin: clamp25(num25(c.margin), -1e12, 1e12),
+      createdDay: clamp25(Math.floor(num25(c.createdDay)), 0, 365000),
+    }));
+  rg.finance = { ...base.finance, ...(raw.finance || {}) };
+  for (const k of Object.keys(base.finance)) {
+    rg.finance[k] = clamp25(num25(rg.finance[k]), 0, 1e15);
+  }
+  rg.counters = { ...base.counters, ...(raw.counters || {}) };
+  for (const k of Object.keys(base.counters)) {
+    rg.counters[k] = clamp25(Math.floor(num25(rg.counters[k])), 0, 1e9);
+  }
+  rg.history = (Array.isArray(raw.history) ? raw.history : [])
+    .filter((h) => h && typeof h.title === 'string')
+    .slice(-REG25_LIMITS.history).map((h) => ({
+      day: clamp25(Math.floor(num25(h.day)), 0, 365000),
+      category: String(h.category || 'regiao').slice(0, 30),
+      title: h.title.slice(0, 200),
+      body: String(h.body || '').slice(0, 500) }));
+  rg.series = (Array.isArray(raw.series) ? raw.series : [])
+    .filter((s) => s && typeof s === 'object')
+    .slice(-REG25_LIMITS.series).map((s) => ({
+      day: clamp25(Math.floor(num25(s.day)), 0, 365000),
+      regions: clamp25(Math.floor(num25(s.regions)), 0, 20),
+      reserve: clamp25(num25(s.reserve), 0, 1e9),
+      netDay: clamp25(num25(s.netDay), -1e10, 1e10),
+      crises: clamp25(Math.floor(num25(s.crises)), 0, 20) }));
+  rg.lastAt = clamp25(num25(raw.lastAt), 0, 1e15);
+  rg._v25 = 1;
+  state.regions25 = rg;
+  return rg;
+}
+function record25(rg, category, title, body) {
+  rg.history.push({ day: rg.day, category,
+    title: String(title).slice(0, 200),
+    body: String(body || '').slice(0, 500) });
+  if (rg.history.length > REG25_LIMITS.history) {
+    rg.history.splice(0, rg.history.length - REG25_LIMITS.history);
+  }
+}
+function spend25(state, amount, desc, now) {
+  const cost = Math.round(amount);
+  if (cost <= 0) return { ok: true, cost: 0 };
+  if (state.coins < cost) {
+    return { ok: false, error: `Moedas insuficientes (precisa 🪙 ${cost.toLocaleString('pt-BR')}).` };
+  }
+  state.coins -= cost;
+  addLedger(state, 'regioes25', desc, -cost, 0, now);
+  return { ok: true, cost };
+}
+function payMaterials25(state, materials, fraction = 1) {
+  const co = ensureCosmos(state, state.lastTick || 0);
+  const need = {};
+  for (const [k, q] of Object.entries(materials || {})) {
+    need[k] = Math.ceil(q * fraction);
+    if ((co.resources[k] || 0) < need[k]) {
+      return { ok: false, error: `Material insuficiente: ${k} (precisa ${need[k]}, tem ${Math.floor(co.resources[k] || 0)}).` };
+    }
+  }
+  for (const [k, q] of Object.entries(need)) co.resources[k] -= q;
+  return { ok: true, paid: need };
+}
+function refundMaterials25(state, materials, fraction) {
+  const co = ensureCosmos(state, state.lastTick || 0);
+  for (const [k, q] of Object.entries(materials || {})) {
+    if (cosmosResource(k)) {
+      co.resources[k] = Math.min(1e7, (co.resources[k] || 0)
+        + Math.floor(q * fraction));
+    }
+  }
+}
+
+// ---------- presença e inventário de estruturas existentes ----------
+function reg25Presence(state, now) {
+  const ex = ensureExpansion(state, now);
+  const co = ensureCosmos(state, now);
+  const out = {};
+  for (const def of REG25_REGION_DEFS) {
+    if (def.id === 'origem') {
+      out[def.id] = { present: true, reasons: ['sistema natal'] };
+      continue;
+    }
+    const reasons = [];
+    const rec = ex.regions[def.id] || {};
+    if (rec.charted) reasons.push('região cartografada (F20)');
+    if ((rec.knowledge || 0) >= 40) reasons.push('conhecimento ≥ 40 (F20)');
+    if (ex.territories.some((t) => t.regionId === def.id)) {
+      reasons.push('território/colônia na região (F20)');
+    }
+    if (ex.hubs.some((h) => h.regionId === def.id)) {
+      reasons.push('hub instalado (F20)');
+    }
+    if (ex.routes.some((r) => r.from === def.id || r.to === def.id)) {
+      reasons.push('rota ligada (F20)');
+    }
+    if (def.systemId && co.distantColonies
+      .some((c) => c.systemId === def.systemId)) {
+      reasons.push('colônia distante no sistema (F14)');
+    }
+    out[def.id] = { present: reasons.length > 0, reasons };
+  }
+  return out;
+}
+function reg25Structures(state, now) {
+  const co = ensureCosmos(state, now);
+  const mg = ensureMega22(state, now);
+  const rg = ensureReg25(state, now);
+  const out = [];
+  for (const def of MEGASTRUCTURES) {
+    const count = co.built[def.id] || 0;
+    for (let i = 0; i < count; i++) {
+      const key = `f14:${def.id}:${i}`;
+      const level = rg.upgrades[key] || 0;
+      out.push({ key, source: 'F14', kind: def.id, name: def.name,
+        regionId: rg.assignments[key] || 'origem', level,
+        habitat: HABITAT_KINDS.has(def.id),
+        energyProd: ((def.effects && def.effects.energyProd) || 0)
+          * (1 + 0.12 * level),
+        energyUse: def.energyUse * (1 + 0.08 * level),
+        revenueDay: ((def.effects && def.effects.revenueDay) || 0)
+          * (1 + 0.12 * level),
+        scienceDay: ((def.effects && def.effects.scienceDay) || 0)
+          * (1 + 0.12 * level),
+        upkeepDay: def.upkeepDay * (1 + 0.08 * level),
+        staff: def.staff, capacity: def.capacity,
+        popCapacity: (def.effects && def.effects.population) || 0,
+        envImpact: round25(6 * (ENV_FACTOR[def.id.includes('industrial')
+          ? 'industria' : HABITAT_KINDS.has(def.id) ? 'habitat'
+            : def.id.includes('energia') ? 'energia' : 'rede'])
+          * (1 - 0.1 * level)),
+        upgradeCost: level >= REG25_LIMITS.upgradeMax ? null
+          : Math.round(def.coins * 0.18 * (level + 1)) });
+    }
+  }
+  for (const b of mg.built) {
+    const def = mega22Def(b.kind);
+    if (!def) continue;
+    const key = `f22:${b.id}`;
+    const level = rg.upgrades[key] || 0;
+    const eff = clamp25(num25(b.efficiency, 0.9), 0.3, 1);
+    out.push({ key, source: 'F22', kind: b.kind, name: b.name,
+      regionId: rg.assignments[key] || 'origem', level,
+      habitat: HABITAT_KINDS.has(b.kind),
+      energyProd: def.energyProd * eff * (1 + 0.12 * level),
+      energyUse: def.energyUse * (1 + 0.08 * level),
+      revenueDay: def.revenueDay * eff * (1 + 0.12 * level),
+      scienceDay: def.scienceDay * (1 + 0.12 * level),
+      upkeepDay: def.upkeepDay * (1 + 0.08 * level),
+      staff: Math.round(def.labor * (1 - def.automation)),
+      capacity: def.capacity, popCapacity: def.popCapacity || 0,
+      pop: b.pop || 0, satisfaction: b.satisfaction,
+      envImpact: round25(10 * (ENV_FACTOR[def.kind] || 1)
+        * (1 - 0.1 * level)),
+      upgradeCost: level >= REG25_LIMITS.upgradeMax ? null
+        : Math.round(def.coins * 0.12 * (level + 1)) });
+  }
+  return out;
+}
+function gate25(state, now) {
+  const gate = cosmosUnlocked(state, now);
+  if (!gate.ok) return gate;
+  return { ok: true, rg: ensureReg25(state, now) };
+}
+
+// ---------- administração regional ----------
+function administerRegion25(state, regionId, opts = {}, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const def = reg25RegionDef(regionId);
+  if (!def) return { ok: false, error: 'Região cósmica desconhecida.' };
+  const rg = gate.rg;
+  if (rg.administered[regionId]) {
+    return { ok: false, error: 'Região já administrada; ajuste foco/reserva/prioridade.' };
+  }
+  const presence = reg25Presence(state, now)[regionId];
+  if (!presence.present) {
+    return { ok: false, error: `Sem presença em ${def.name}: explore/cartografe (F20) ou funde território/hub antes de administrar.` };
+  }
+  const stage = postPlanetaryStage(state, now).index;
+  if (regionId !== 'origem' && stage < 1) {
+    return { ok: false, error: 'Administração de região distante exige estágio pós-planetário inicial (F21).' };
+  }
+  const cost = regionId === 'origem' ? 500000
+    : 1000000 + def.distance * 20000;
+  const paid = spend25(state, cost,
+    `Administração regional: ${def.name}`, now);
+  if (!paid.ok) return paid;
+  rg.administered[regionId] = {
+    focus: REG25_FOCI[opts.focus] ? opts.focus : 'equilibrio',
+    reserveTarget: clamp25(num25(opts.reserveTarget, 5000), 0,
+      REG25_LIMITS.reserveCap),
+    reserve: 0, priority: clamp25(Math.floor(num25(opts.priority, 5)),
+      1, 9),
+    trade: opts.trade !== false, admin: 'Você',
+    foundedDay: rg.day, stock: {}, tradeBalance: 0, crisisDays: 0,
+    envIndex: 80,
+  };
+  rg.finance.costs += paid.cost;
+  rg.counters.regions += 1;
+  rg.prestige += 10;
+  record25(rg, 'regiao', `Região administrada: ${def.name}`,
+    `Presença: ${presence.reasons.join(', ')}. Foco ${REG25_FOCI[rg.administered[regionId].focus].name}; reserva estratégica alvo ${rg.administered[regionId].reserveTarget}.`);
+  return { ok: true, region: rg.administered[regionId], cost: paid.cost };
+}
+function configureRegion25(state, regionId, patch = {}, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rec = gate.rg.administered[regionId];
+  if (!rec) return { ok: false, error: 'Região não administrada.' };
+  if (patch.focus != null) {
+    if (!REG25_FOCI[patch.focus]) {
+      return { ok: false, error: 'Foco regional desconhecido.' };
+    }
+    rec.focus = patch.focus;
+  }
+  if (patch.reserveTarget != null) {
+    rec.reserveTarget = clamp25(num25(patch.reserveTarget), 0,
+      REG25_LIMITS.reserveCap);
+  }
+  if (patch.priority != null) {
+    rec.priority = clamp25(Math.floor(num25(patch.priority)), 1, 9);
+  }
+  if (patch.trade != null) rec.trade = !!patch.trade;
+  if (patch.admin != null) {
+    rec.admin = String(patch.admin).trim().slice(0, 60) || 'Você';
+  }
+  return { ok: true, region: rec };
+}
+function assignStructure25(state, key, regionId, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  if (!gate.rg.administered[regionId]) {
+    return { ok: false, error: 'Administre a região antes de atribuir estruturas.' };
+  }
+  const structure = reg25Structures(state, now)
+    .find((s) => s.key === key);
+  if (!structure) return { ok: false, error: 'Estrutura não encontrada.' };
+  gate.rg.assignments[key] = regionId;
+  record25(gate.rg, 'regiao', `Estrutura atribuída: ${structure.name}`,
+    `Agora conta para ${reg25RegionDef(regionId).name} (energia, economia e impacto ambiental regionais).`);
+  return { ok: true, structure: { ...structure, regionId } };
+}
+function upgradeStructure25(state, key, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const structure = reg25Structures(state, now)
+    .find((s) => s.key === key);
+  if (!structure) return { ok: false, error: 'Estrutura não encontrada.' };
+  if (structure.level >= REG25_LIMITS.upgradeMax) {
+    return { ok: false, error: 'Upgrade máximo atingido para esta estrutura.' };
+  }
+  const def = structure.source === 'F14'
+    ? megastructure(structure.kind) : mega22Def(structure.kind);
+  const paid = spend25(state, structure.upgradeCost,
+    `Upgrade ${structure.name} → nível ${structure.level + 1}`, now);
+  if (!paid.ok) return paid;
+  const mats = payMaterials25(state, def.materials,
+    0.08 * (structure.level + 1));
+  if (!mats.ok) {
+    state.coins += paid.cost;
+    return mats;
+  }
+  gate.rg.upgrades[key] = structure.level + 1;
+  gate.rg.finance.costs += paid.cost;
+  gate.rg.counters.upgrades += 1;
+  record25(gate.rg, 'upgrade',
+    `Upgrade: ${structure.name} nível ${structure.level + 1}`,
+    'Produção/receita/ciência +12% por nível, manutenção/energia +8%, impacto ambiental −10% (declarado).');
+  return { ok: true, level: structure.level + 1, cost: paid.cost };
+}
+
+// ---------- redes de habitats interligados ----------
+function createHabitatNetwork25(state, regionId, memberKeys, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rg = gate.rg;
+  if (!rg.administered[regionId]) {
+    return { ok: false, error: 'Administre a região antes de interligar habitats.' };
+  }
+  if (rg.habitatNetworks.length >= REG25_LIMITS.habitatNetworks) {
+    return { ok: false, error: 'Limite de redes de habitats atingido.' };
+  }
+  const structures = reg25Structures(state, now);
+  const members = [...new Set((Array.isArray(memberKeys)
+    ? memberKeys : []).map(String))].filter((key) => {
+    const s = structures.find((x) => x.key === key);
+    return s && s.habitat && s.regionId === regionId;
+  });
+  if (members.length < 2) {
+    return { ok: false, error: 'Rede de habitats exige ao menos 2 habitats existentes atribuídos à região.' };
+  }
+  if (rg.habitatNetworks.some((n) => n.members
+    .some((m) => members.includes(m)))) {
+    return { ok: false, error: 'Habitat já pertence a uma rede interligada.' };
+  }
+  const cost = 1500000 + members.length * 400000;
+  const paid = spend25(state, cost,
+    `Rede de habitats: ${reg25RegionDef(regionId).name}`, now);
+  if (!paid.ok) return paid;
+  const network = { id: `habnet25-${rg.day}-${rg.counters.habitatNetworks}`,
+    regionId, members, level: 1, createdDay: rg.day };
+  rg.habitatNetworks.push(network);
+  rg.finance.costs += paid.cost;
+  rg.counters.habitatNetworks += 1;
+  rg.prestige += 8;
+  record25(rg, 'habitat', 'Rede de habitats interligados',
+    `${members.length} habitats ligados em ${reg25RegionDef(regionId).name}: satisfação e abastecimento compartilhados, impacto ambiental menor.`);
+  return { ok: true, network, cost: paid.cost };
+}
+function upgradeHabitatNetwork25(state, networkId, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const network = gate.rg.habitatNetworks
+    .find((n) => n.id === networkId);
+  if (!network) return { ok: false, error: 'Rede de habitats não encontrada.' };
+  if (network.level >= 3) {
+    return { ok: false, error: 'Rede de habitats no nível máximo.' };
+  }
+  const cost = 2000000 * network.level;
+  const paid = spend25(state, cost, 'Upgrade de rede de habitats', now);
+  if (!paid.ok) return paid;
+  network.level += 1;
+  gate.rg.finance.costs += paid.cost;
+  return { ok: true, network, cost: paid.cost };
+}
+
+// ---------- energia regional, reservas e gargalos ----------
+function builtNetworksIn(rg, regionId, kind) {
+  return rg.builtNetworks.filter((n) => n.regionId === regionId
+    && (!kind || n.kind === kind)).length;
+}
+function reg25RegionReport(state, regionId, now) {
+  const rg = ensureReg25(state, now);
+  const def = reg25RegionDef(regionId);
+  const rec = rg.administered[regionId] || null;
+  const structures = reg25Structures(state, now)
+    .filter((s) => s.regionId === regionId);
+  const ex = ensureExpansion(state, now);
+  const co = ensureCosmos(state, now);
+  const focus = rec ? rec.focus : 'equilibrio';
+  let production = structures.reduce((s, x) => s + x.energyProd, 0);
+  if (regionId === 'origem') {
+    // Fontes planetárias/orbitais F14 contam na origem (sem duplicar
+    // estruturas: energyBalance já soma estruturas; aqui só a base).
+    const bal = energyBalance(state, co);
+    production += Math.max(0, bal.production
+      - reg25Structures(state, now)
+        .reduce((s, x) => s + x.energyProd, 0));
+  }
+  let consumption = structures.reduce((s, x) => s + x.energyUse, 0)
+    + ex.hubs.filter((h) => h.regionId === regionId)
+      .reduce((s, h) => s + 6 * (h.level || 1), 0)
+    + ex.routes.filter((r) => r.from === regionId || r.to === regionId)
+      .length * 4
+    + ex.territories.filter((t) => t.regionId === regionId)
+      .reduce((s, t) => s + 10 + (t.pop || 0) / 500, 0)
+    + rg.projects.filter((p) => p.regionId === regionId
+      && p.status === 'active').length * 60
+    + rg.habitatNetworks.filter((n) => n.regionId === regionId)
+      .reduce((s, n) => s + 25 * n.level, 0);
+  let lossRate = clamp25(0.04 + def.distance * 0.0015, 0.02, 0.22);
+  if (focus === 'energia') lossRate *= 0.7;
+  lossRate *= Math.pow(0.6,
+    Math.min(2, builtNetworksIn(rg, regionId, 'rede_energia_regional')));
+  const losses = production * lossRate;
+  const delivered = Math.max(0, production - losses);
+  const reserveCap = Math.min(REG25_LIMITS.reserveCap,
+    (rec ? rec.reserveTarget : 0)
+    * (1 + 0.5 * Math.min(2,
+      builtNetworksIn(rg, regionId, 'rede_energia_regional'))));
+  const surplus = delivered - consumption;
+  const bottleneck = !rec ? 'região não administrada'
+    : surplus < 0 && (rec.reserve || 0) <= 0
+      ? 'déficit sem reserva estratégica'
+      : surplus < 0 ? 'déficit coberto pela reserva'
+        : lossRate > 0.12 ? 'perdas de distribuição altas'
+          : consumption > delivered * 0.9 ? 'margem energética estreita'
+            : 'sem gargalo crítico';
+  const crisisFactor = surplus >= 0 ? 1
+    : clamp25(1 + surplus / Math.max(1, consumption)
+      * (builtNetworksIn(rg, regionId,
+        'rede_abastecimento_estrategico') ? 0.5 : 1), 0.4, 1);
+  const envImpact = structures.reduce((s, x) => s + x.envImpact, 0)
+    * (focus === 'sustentabilidade' ? 0.5
+      : focus === 'industria' ? 1.25 : focus === 'comercio' ? 1.1 : 1)
+    * Math.pow(0.9, rg.habitatNetworks
+      .filter((n) => n.regionId === regionId)
+      .reduce((s, n) => s + n.level, 0))
+    * Math.pow(0.8, Math.min(2,
+      builtNetworksIn(rg, regionId, 'rede_logistica_habitats')));
+  const revenueDay = structures.reduce((s, x) => s + x.revenueDay, 0)
+    * crisisFactor * (focus === 'habitat'
+      || focus === 'sustentabilidade' ? 0.9 : 1);
+  const scienceDay = structures.reduce((s, x) => s + x.scienceDay, 0)
+    * (focus === 'ciencia' ? 1.3 : 1)
+    + builtNetworksIn(rg, regionId, 'rede_comunicacao_avancada') * 18;
+  const upkeepDay = structures.reduce((s, x) => s + x.upkeepDay, 0)
+    * (focus === 'ciencia' ? 1.1 : 1)
+    + rg.builtNetworks.filter((n) => n.regionId === regionId)
+      .reduce((s, n) => s + reg25ProjectDef(n.kind).upkeepDay, 0)
+    + rg.habitatNetworks.filter((n) => n.regionId === regionId)
+      .reduce((s, n) => s + 12000 * n.level, 0);
+  const nodes = postPlanetaryNodes(state, now);
+  const pop = regionId === 'origem'
+    ? nodes.filter((n) => n.kind === 'origem')
+      .reduce((s, n) => s + n.pop, 0)
+      + structures.reduce((s, x) => s + (x.pop || 0), 0)
+    : ex.territories.filter((t) => t.regionId === regionId)
+      .reduce((s, t) => s + (t.pop || 0), 0)
+      + structures.reduce((s, x) => s + (x.pop || 0), 0);
+  return { id: regionId, def, administered: !!rec, config: rec,
+    presence: reg25Presence(state, now)[regionId],
+    structures, structureCount: structures.length,
+    habitats: structures.filter((s) => s.habitat).length,
+    population: Math.round(pop),
+    jobs: structures.reduce((s, x) => s + x.staff, 0),
+    energy: { production: round25(production),
+      consumption: round25(consumption), losses: round25(losses),
+      lossRate: round25(lossRate), delivered: round25(delivered),
+      surplus: round25(surplus), reserve: rec ? rec.reserve : 0,
+      reserveTarget: rec ? rec.reserveTarget : 0,
+      reserveCap: round25(reserveCap), bottleneck, crisisFactor },
+    envImpact: round25(envImpact),
+    envIndex: rec ? rec.envIndex : null,
+    revenueDay: round25(revenueDay), scienceDay: round25(scienceDay),
+    upkeepDay: round25(upkeepDay),
+    netDay: round25(revenueDay - upkeepDay),
+    stock: rec ? { ...rec.stock } : {},
+    tradeBalance: rec ? rec.tradeBalance : 0,
+    networks: rg.builtNetworks.filter((n) => n.regionId === regionId),
+    habitatNetworks: rg.habitatNetworks
+      .filter((n) => n.regionId === regionId) };
+}
+
+// ---------- projetos de rede ----------
+function reg25ProjectGate(state, kind, regionId, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const def = reg25ProjectDef(kind);
+  if (!def) return { ok: false, error: 'Projeto de rede desconhecido.' };
+  if (!gate.rg.administered[regionId]) {
+    return { ok: false, error: 'Administre a região antes de projetar a rede.' };
+  }
+  const stage = postPlanetaryStage(state, now).index;
+  if (stage < def.stageMin) {
+    return { ok: false, error: `${def.name} exige estágio pós-planetário ${def.stageMin} (você está no ${stage}).` };
+  }
+  const cls = civilizationClassification(state, now);
+  if (cls.index < def.classMin) {
+    return { ok: false, error: `${def.name} exige classificação cósmica ${def.classMin} (você está em ${cls.index}).` };
+  }
+  const same = gate.rg.builtNetworks
+    .filter((n) => n.kind === kind && n.regionId === regionId).length
+    + gate.rg.projects.filter((p) => p.kind === kind
+      && p.regionId === regionId).length;
+  if (same >= 2) {
+    return { ok: false, error: 'Teto de 2 redes iguais por região (retorno decrescente declarado).' };
+  }
+  if (gate.rg.projects.length >= REG25_LIMITS.projectsActive) {
+    return { ok: false, error: 'Limite de projetos de rede ativos atingido.' };
+  }
+  return { ok: true, def, stage, classIndex: cls.index };
+}
+function reg25Risk(state, futureCost, now) {
+  const rg = ensureReg25(state, now);
+  const committed = rg.projects.reduce((s, p) => {
+    const def = reg25ProjectDef(p.kind);
+    return s + def.coins * (def.stages - p.stage + 1) / def.stages;
+  }, 0) + (futureCost || 0);
+  const treasury = Math.max(1, state.coins || 0);
+  const debt = (state.debt && state.debt.principal) || 0;
+  const ratio = committed / treasury;
+  const score = clamp25(Math.round(ratio * 55
+    + Math.min(30, debt / Math.max(1, treasury) * 30)
+    + rg.projects.length * 4), 0, 100);
+  return { score, committed: Math.round(committed),
+    treasury: Math.round(treasury), debt: Math.round(debt),
+    level: score >= 70 ? 'alto' : score >= 40 ? 'moderado' : 'baixo',
+    requiresConfirm: score >= 70,
+    note: 'Risco = compromissos futuros ÷ tesouro + dívida existente (F8). Projeto caro demais gera custo financeiro diário limitado enquanto o compromisso superar o tesouro; nunca confisca progresso.' };
+}
+function planNetworkProject25(state, kind, regionId, opts = {}, now) {
+  const gate = reg25ProjectGate(state, kind, regionId, now);
+  if (!gate.ok) return gate;
+  const rg = ensureReg25(state, now);
+  const risk = reg25Risk(state, gate.def.coins, now);
+  if (risk.requiresConfirm && !opts.confirmRisk) {
+    return { ok: false, error: `Risco financeiro alto (${risk.score}/100): confirme explicitamente para planejar. ${risk.note}`, risk };
+  }
+  const project = { id: `rede25-${kind}-${rg.day}-${rg.counters.projects}`,
+    kind, regionId, status: 'planning', stage: 1, progressDays: 0,
+    escrow: 0, spentCoins: 0,
+    priority: clamp25(Math.floor(num25(opts.priority, 5)), 1, 9),
+    admin: String(opts.admin || 'Você').slice(0, 60),
+    plannedDay: rg.day, builtDay: 0, cumulativeNet: 0 };
+  rg.projects.push(project);
+  rg.counters.projects += 1;
+  record25(rg, 'rede', `Projeto de rede: ${gate.def.name}`,
+    `${reg25RegionDef(regionId).name}; ${gate.def.stages} etapas, risco financeiro ${risk.level} (${risk.score}/100). ${REG25_CANCEL_RULE}`);
+  return { ok: true, project, risk };
+}
+function contributeNetwork25(state, projectId, coins, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const project = gate.rg.projects.find((p) => p.id === projectId);
+  if (!project) return { ok: false, error: 'Projeto de rede não encontrado.' };
+  const amount = clamp25(Math.round(num25(coins)), 0, 1e12);
+  if (amount <= 0) return { ok: false, error: 'Contribuição inválida.' };
+  const paid = spend25(state, amount, 'Escrow de projeto de rede', now);
+  if (!paid.ok) return paid;
+  project.escrow += paid.cost;
+  gate.rg.finance.costs += paid.cost;
+  return { ok: true, project, cost: paid.cost };
+}
+function fundNetworkStage25(state, projectId, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const project = gate.rg.projects.find((p) => p.id === projectId);
+  if (!project) return { ok: false, error: 'Projeto de rede não encontrado.' };
+  if (project.status === 'active') {
+    return { ok: false, error: 'Etapa já financiada e em obra.' };
+  }
+  if (project.status === 'suspended') {
+    return { ok: false, error: 'Projeto suspenso: retome antes de financiar.' };
+  }
+  const def = reg25ProjectDef(project.kind);
+  const stageCoins = Math.round(def.coins / def.stages);
+  const fromEscrow = Math.min(project.escrow, stageCoins);
+  const due = stageCoins - fromEscrow;
+  const mats = payMaterials25(state, def.materials, 1 / def.stages);
+  if (!mats.ok) return mats;
+  const paid = spend25(state, due,
+    `Etapa ${project.stage}: ${def.name}`, now);
+  if (!paid.ok) {
+    refundMaterials25(state, def.materials, 1 / def.stages);
+    return paid;
+  }
+  project.escrow -= fromEscrow;
+  project.spentCoins += stageCoins;
+  project.status = 'active';
+  project.progressDays = 0;
+  gate.rg.finance.costs += paid.cost;
+  return { ok: true, project, cost: paid.cost, fromEscrow };
+}
+function setNetworkProjectStatus25(state, projectId, action, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rg = gate.rg;
+  const project = rg.projects.find((p) => p.id === projectId);
+  if (!project) return { ok: false, error: 'Projeto de rede não encontrado.' };
+  const def = reg25ProjectDef(project.kind);
+  if (action === 'suspend') {
+    if (project.status !== 'active') {
+      return { ok: false, error: 'Só suspende etapa em obra.' };
+    }
+    project.status = 'suspended';
+    return { ok: true, project };
+  }
+  if (action === 'resume') {
+    if (project.status !== 'suspended') {
+      return { ok: false, error: 'Projeto não está suspenso.' };
+    }
+    project.status = 'active';
+    return { ok: true, project };
+  }
+  if (action === 'cancel') {
+    const refund = Math.floor(project.escrow * 0.9);
+    if (project.status === 'active' || project.status === 'suspended') {
+      const remaining = 1 - project.progressDays / def.stageDays;
+      refundMaterials25(state, def.materials, remaining / def.stages);
+    }
+    state.coins += refund;
+    addLedger(state, 'regioes25',
+      `Cancelamento de rede: ${def.name} (reembolso 90% do escrow)`,
+      refund, 0, now);
+    rg.projects = rg.projects.filter((p) => p.id !== projectId);
+    record25(rg, 'rede', `Projeto cancelado: ${def.name}`,
+      `Reembolso de escrow 🪙 ${refund.toLocaleString('pt-BR')} (regra exibida antes).`);
+    return { ok: true, refund };
+  }
+  return { ok: false, error: 'Ação desconhecida (suspend/resume/cancel).' };
+}
+function prioritizeProject25(state, source, projectId, priority, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  if (source === 'rede25') {
+    const project = gate.rg.projects.find((p) => p.id === projectId);
+    if (!project) return { ok: false, error: 'Projeto de rede não encontrado.' };
+    project.priority = clamp25(Math.floor(num25(priority, 5)), 1, 9);
+    return { ok: true, project };
+  }
+  if (source === 'f14') return reorderMegaproject(state, projectId,
+    priority, now);
+  if (source === 'f22') {
+    const mg = ensureMega22(state, now);
+    const project = mg.projects.find((p) => p.id === projectId);
+    if (!project) return { ok: false, error: 'Projeto F22 não encontrado.' };
+    project.priority = clamp25(Math.floor(num25(priority, 5)), 1, 9);
+    return { ok: true, project };
+  }
+  return { ok: false, error: 'Fonte de projeto desconhecida.' };
+}
+
+// ---------- comércio inter-regional (conservação) ----------
+function moveRegionalStock25(state, regionId, resource, qty, dir, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rec = gate.rg.administered[regionId];
+  if (!rec) return { ok: false, error: 'Região não administrada.' };
+  if (!cosmosResource(resource)) {
+    return { ok: false, error: 'Recurso cósmico desconhecido.' };
+  }
+  const amount = clamp25(num25(qty), 0, REG25_LIMITS.stockCap);
+  if (amount <= 0) return { ok: false, error: 'Quantidade inválida.' };
+  const co = ensureCosmos(state, now);
+  if (dir === 'deposit') {
+    if ((co.resources[resource] || 0) < amount) {
+      return { ok: false, error: 'Estoque global insuficiente.' };
+    }
+    if ((rec.stock[resource] || 0) + amount > REG25_LIMITS.stockCap) {
+      return { ok: false, error: 'Estoque regional no teto.' };
+    }
+    co.resources[resource] -= amount;
+    rec.stock[resource] = (rec.stock[resource] || 0) + amount;
+  } else if (dir === 'withdraw') {
+    if ((rec.stock[resource] || 0) < amount) {
+      return { ok: false, error: 'Estoque regional insuficiente.' };
+    }
+    rec.stock[resource] -= amount;
+    co.resources[resource] = Math.min(1e7,
+      (co.resources[resource] || 0) + amount);
+  } else {
+    return { ok: false, error: 'Direção inválida (deposit/withdraw).' };
+  }
+  return { ok: true, stock: { ...rec.stock },
+    global: co.resources[resource] };
+}
+function createTradeContract25(state, opts = {}, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rg = gate.rg;
+  const { from, to, resource } = opts;
+  if (!rg.administered[from] || !rg.administered[to] || from === to) {
+    return { ok: false, error: 'Contrato exige duas regiões administradas distintas.' };
+  }
+  if (!cosmosResource(resource)) {
+    return { ok: false, error: 'Recurso cósmico desconhecido.' };
+  }
+  if (!rg.administered[from].trade || !rg.administered[to].trade) {
+    return { ok: false, error: 'Comércio desativado em uma das regiões.' };
+  }
+  if (rg.contracts.length >= REG25_LIMITS.contracts) {
+    return { ok: false, error: 'Limite de contratos inter-regionais atingido.' };
+  }
+  const contract = { id: `contrato25-${rg.day}-${rg.counters.contracts}`,
+    from, to, resource,
+    qtyDay: clamp25(num25(opts.qtyDay, 5), 0.1,
+      REG25_LIMITS.tradeQtyDay),
+    status: 'active', moved: 0, margin: 0, createdDay: rg.day };
+  rg.contracts.push(contract);
+  rg.counters.contracts += 1;
+  record25(rg, 'comercio', 'Contrato inter-regional',
+    `${contract.qtyDay}/dia de ${resource}: ${reg25RegionDef(from).name} → ${reg25RegionDef(to).name}. Recurso conservado; margem por eficiência de alocação menos logística/taxa.`);
+  return { ok: true, contract };
+}
+function setTradeContract25(state, contractId, action, now) {
+  const gate = gate25(state, now);
+  if (!gate.ok) return gate;
+  const rg = gate.rg;
+  const contract = rg.contracts.find((c) => c.id === contractId);
+  if (!contract) return { ok: false, error: 'Contrato não encontrado.' };
+  if (action === 'pause') contract.status = 'paused';
+  else if (action === 'resume') contract.status = 'active';
+  else if (action === 'end') {
+    rg.contracts = rg.contracts.filter((c) => c.id !== contractId);
+    return { ok: true, ended: contractId };
+  } else return { ok: false, error: 'Ação desconhecida.' };
+  return { ok: true, contract };
+}
+
+// ---------- painel consolidado de megaprojetos ----------
+function reg25ConsolidatedProjects(state, now) {
+  const rg = ensureReg25(state, now);
+  const co = ensureCosmos(state, now);
+  const mg = ensureMega22(state, now);
+  const out = [];
+  for (const p of co.megaprojects) {
+    const def = megastructure(p.kind);
+    const stageCoins = Math.round(def.coins / def.stages);
+    const doneStages = p.stage - 1
+      + (p.status === 'active' || p.status === 'suspended'
+        ? clamp25(p.progressHours / def.stageHours, 0, 1) : 0);
+    out.push({ source: 'f14', id: p.id, name: def.name,
+      regionId: 'origem', status: p.status, priority: p.priority,
+      pct: round25(doneStages / def.stages * 100),
+      stage: p.stage, stages: def.stages,
+      futureCost: stageCoins * (def.stages - p.stage
+        + (p.status === 'awaiting' ? 1 : 0)),
+      etaDays: Math.round((def.stages - doneStages)
+        * def.stageHours / 24),
+      expectedReturnDay: (def.effects && def.effects.revenueDay) || 0,
+      responsible: 'Você', problems: p.status === 'suspended'
+        ? 'suspenso pelo jogador' : p.status === 'awaiting'
+          ? 'aguardando financiamento da etapa' : 'nenhum' });
+  }
+  for (const p of mg.projects) {
+    const def = mega22Def(p.kind);
+    const stageCoins = Math.round(def.coins / def.stages);
+    const doneStages = p.stage - 1
+      + (p.status === 'active' || p.status === 'suspended'
+        ? clamp25(p.progressDays / def.stageDays, 0, 1) : 0);
+    out.push({ source: 'f22', id: p.id, name: def.name,
+      regionId: 'origem', status: p.status, priority: p.priority || 5,
+      pct: round25(doneStages / def.stages * 100),
+      stage: p.stage, stages: def.stages,
+      futureCost: Math.max(0, stageCoins * (def.stages - p.stage
+        + (p.status === 'planning' || p.status === 'awaiting' ? 1 : 0))
+        - (p.escrow || 0)),
+      etaDays: Math.round((def.stages - doneStages) * def.stageDays),
+      expectedReturnDay: def.revenueDay, responsible: p.admin || 'Você',
+      problems: p.status === 'suspended' ? 'suspenso pelo jogador'
+        : p.status === 'planning' || p.status === 'awaiting'
+          ? 'aguardando financiamento da etapa' : 'nenhum' });
+  }
+  for (const p of rg.projects) {
+    const def = reg25ProjectDef(p.kind);
+    const stageCoins = Math.round(def.coins / def.stages);
+    const doneStages = p.stage - 1
+      + (p.status === 'active' || p.status === 'suspended'
+        ? clamp25(p.progressDays / def.stageDays, 0, 1) : 0);
+    const risk = reg25Risk(state, 0, now);
+    out.push({ source: 'rede25', id: p.id, name: def.name,
+      regionId: p.regionId, status: p.status, priority: p.priority,
+      pct: round25(doneStages / def.stages * 100),
+      stage: p.stage, stages: def.stages,
+      futureCost: Math.max(0, stageCoins * (def.stages - p.stage
+        + (p.status === 'planning' || p.status === 'awaiting' ? 1 : 0))
+        - p.escrow),
+      etaDays: Math.round((def.stages - doneStages) * def.stageDays),
+      expectedReturnDay: -def.upkeepDay, responsible: p.admin,
+      problems: p.status === 'suspended' ? 'suspenso pelo jogador'
+        : risk.score >= 70 ? `risco financeiro alto (${risk.score}/100)`
+          : p.status === 'planning' ? 'aguardando financiamento' : 'nenhum' });
+  }
+  return out.sort((a, b) => b.priority - a.priority
+    || a.etaDays - b.etaDays);
+}
+function actConsolidatedProject25(state, source, projectId,
+  action, now) {
+  if (source === 'rede25') {
+    return setNetworkProjectStatus25(state, projectId, action, now);
+  }
+  if (source === 'f14') return setMegaprojectStatus(state, projectId,
+    action, now);
+  if (source === 'f22') return setMega22ProjectStatus(state, projectId,
+    action, now);
+  return { ok: false, error: 'Fonte de projeto desconhecida.' };
+}
+
+// ---------- tick diário agregado ----------
+function stepDay25(state, rg, now, lines) {
+  rg.day += 1;
+  const co = ensureCosmos(state, now);
+  let netDay = 0;
+  let crises = 0;
+  // Projetos de rede: capacidade de obra compartilhada por prioridade.
+  const active = rg.projects.filter((p) => p.status === 'active');
+  const totalPriority = active.reduce((s, p) => s + p.priority, 0) || 1;
+  for (const p of rg.projects) {
+    const def = reg25ProjectDef(p.kind);
+    if (p.status === 'suspended') {
+      const charge = Math.min(state.coins,
+        Math.round(def.upkeepDay * 0.1));
+      state.coins -= charge;
+      rg.finance.maintenance += charge;
+      netDay -= charge;
+      continue;
+    }
+    if (p.status !== 'active') continue;
+    const share = active.length <= 1 ? 1
+      : clamp25(0.4 + p.priority / totalPriority, 0.4, 1.2);
+    p.progressDays += share;
+    if (p.progressDays >= def.stageDays) {
+      if (p.stage >= def.stages) {
+        rg.projects = rg.projects.filter((x) => x.id !== p.id);
+        rg.builtNetworks.push({ ...p, status: 'built',
+          builtDay: rg.day, progressDays: 0 });
+        if (rg.builtNetworks.length > REG25_LIMITS.builtNetworks) {
+          rg.builtNetworks.splice(0,
+            rg.builtNetworks.length - REG25_LIMITS.builtNetworks);
+        }
+        rg.counters.networks += 1;
+        rg.prestige += 15;
+        record25(rg, 'rede', `Rede concluída: ${def.name}`,
+          `${reg25RegionDef(p.regionId).name}. ${def.benefit}`);
+        lines.push(`🕸️ Rede concluída: ${def.name} em ${reg25RegionDef(p.regionId).name}.`);
+        worldRecordHistory(state, 'megaprojeto',
+          `Rede regional concluída: ${def.name}`,
+          'Infraestrutura de rede da camada regional (Fase 25).');
+      } else {
+        p.stage += 1;
+        p.progressDays = 0;
+        p.status = 'awaiting';
+        lines.push(`🚧 ${def.name}: etapa ${p.stage - 1} concluída; financie a etapa ${p.stage}.`);
+      }
+    }
+  }
+  // Regiões: energia/reserva/crise, ambiente, redes construídas.
+  for (const regionId of Object.keys(rg.administered)) {
+    const rec = rg.administered[regionId];
+    const report = reg25RegionReport(state, regionId, now);
+    const { surplus, reserveCap } = report.energy;
+    if (surplus > 0) {
+      const chargeRate = (rec.focus === 'energia' ? 0.75 : 0.5)
+        * (builtNetworksIn(rg, regionId,
+          'rede_abastecimento_estrategico') ? 2 : 1);
+      rec.reserve = Math.min(reserveCap,
+        rec.reserve + surplus * Math.min(1, chargeRate));
+    } else if (surplus < 0) {
+      const drawn = Math.min(rec.reserve, -surplus);
+      rec.reserve -= drawn;
+      if (-surplus - drawn > 0) {
+        rec.crisisDays += 1;
+        rg.counters.crises += 1;
+        crises += 1;
+        if (rec.crisisDays % 30 === 1) {
+          record25(rg, 'energia',
+            `Crise de abastecimento: ${report.def.name}`,
+            `Déficit de ${Math.round(-surplus - drawn)}/dia após a reserva; operações regionais a ${Math.round(report.energy.crisisFactor * 100)}% (mínimo 40%, sem colapso). Gargalo: ${report.energy.bottleneck}.`);
+          lines.push(`⚠️ Crise de energia em ${report.def.name}: operações a ${Math.round(report.energy.crisisFactor * 100)}%.`);
+        }
+      }
+    }
+    rec.envIndex = clamp25(rec.envIndex
+      + clamp25(82 - report.envImpact - rec.envIndex, -0.4, 0.4)
+      * 0.2, 0, 100);
+    // Redes construídas: produção/consumo declarados e conservação.
+    for (const net of rg.builtNetworks
+      .filter((n) => n.regionId === regionId)) {
+      const def = reg25ProjectDef(net.kind);
+      const upkeep = Math.min(state.coins, def.upkeepDay);
+      state.coins -= upkeep;
+      rg.finance.maintenance += upkeep;
+      netDay -= upkeep;
+      net.cumulativeNet -= upkeep;
+      if (def.resourceDay) {
+        let ok = true;
+        for (const [k, q] of Object.entries(def.inputDay || {})) {
+          if ((rec.stock[k] || 0) < q) ok = false;
+        }
+        if (ok) {
+          for (const [k, q] of Object.entries(def.inputDay || {})) {
+            rec.stock[k] -= q;
+          }
+          const mult = rec.focus === 'industria' ? 1.25 : 1;
+          for (const [k, q] of Object.entries(def.resourceDay)) {
+            rec.stock[k] = Math.min(REG25_LIMITS.stockCap,
+              (rec.stock[k] || 0) + q * mult
+              * report.energy.crisisFactor);
+          }
+        }
+      }
+      if (def.scienceDay) {
+        ensureWorld(state, now);
+        state.world.science.points += def.scienceDay
+          * report.energy.crisisFactor;
+      }
+    }
+    // Margem regional das estruturas (eficiência de rede; a receita
+    // base das estruturas já é creditada pelas camadas F14/F22 — aqui
+    // só o ganho de coordenação regional, com teto, menos manutenção
+    // de coordenação).
+    const coordination = Math.min(60000,
+      report.revenueDay * 0.04 * (0.5 + rec.priority / 10));
+    const coordCost = Math.min(state.coins,
+      2000 + report.structureCount * 800);
+    state.coins += Math.round(coordination) - coordCost;
+    rg.finance.revenue += Math.round(coordination);
+    rg.finance.maintenance += coordCost;
+    netDay += Math.round(coordination) - coordCost;
+  }
+  // Comércio inter-regional: recurso conservado, margem com teto.
+  for (const contract of rg.contracts) {
+    if (contract.status !== 'active') continue;
+    const from = rg.administered[contract.from];
+    const to = rg.administered[contract.to];
+    if (!from || !to || !from.trade || !to.trade) continue;
+    const capacityMult = 1 + 0.5 * Math.min(2,
+      builtNetworksIn(rg, contract.from, 'corredor_transporte'));
+    const qty = Math.min(contract.qtyDay * capacityMult,
+      from.stock[contract.resource] || 0,
+      REG25_LIMITS.stockCap - (to.stock[contract.resource] || 0));
+    if (qty <= 0) continue;
+    from.stock[contract.resource] -= qty;
+    to.stock[contract.resource] = (to.stock[contract.resource] || 0)
+      + qty;
+    const res = cosmosResource(contract.resource);
+    const price = res ? res.price : 100;
+    const focusMult = (from.focus === 'comercio' ? 1.25 : 1)
+      * (to.focus === 'comercio' ? 1.1 : 1)
+      * (from.focus === 'energia' ? 0.9 : 1);
+    const gross = Math.min(80000, qty * price * 0.12 * focusMult);
+    const distance = Math.abs(reg25RegionDef(contract.from).distance
+      - reg25RegionDef(contract.to).distance) + 10;
+    const logistics = gross * clamp25(distance / 400, 0.05, 0.4)
+      * Math.pow(0.5, Math.min(2,
+        builtNetworksIn(rg, contract.from, 'corredor_transporte')));
+    const fee = gross * 0.02;
+    const margin = Math.round(gross - logistics - fee);
+    state.coins += margin;
+    from.tradeBalance += margin;
+    to.tradeBalance -= Math.round(fee);
+    contract.moved += qty;
+    contract.margin += margin;
+    rg.finance.tradeMargin += Math.max(0, margin);
+    rg.finance.logistics += Math.round(logistics);
+    rg.finance.fees += Math.round(fee);
+    rg.counters.tradeVolume += Math.round(qty);
+    netDay += margin;
+  }
+  // Risco financeiro: compromisso acima do tesouro custa juros
+  // limitados (pressão, nunca confisco).
+  const risk = reg25Risk(state, 0, now);
+  if (risk.committed > risk.treasury && rg.projects.length) {
+    const charge = Math.min(state.coins,
+      Math.round((risk.committed - risk.treasury) * 0.0002), 50000);
+    if (charge > 0) {
+      state.coins -= charge;
+      rg.finance.riskCharges += charge;
+      netDay -= charge;
+    }
+  }
+  if (rg.day % 30 === 0) {
+    rg.series.push({ day: rg.day,
+      regions: Object.keys(rg.administered).length,
+      reserve: Math.round(Object.values(rg.administered)
+        .reduce((s, r) => s + r.reserve, 0)),
+      netDay: Math.round(netDay), crises });
+    if (rg.series.length > REG25_LIMITS.series) {
+      rg.series.splice(0, rg.series.length - REG25_LIMITS.series);
+    }
+  }
+  return netDay;
+}
+function reg25StepDays(state, days, now) {
+  const rg = ensureReg25(state, now);
+  const lines = [];
+  const total = clamp25(Math.floor(num25(days)), 0, 3650);
+  for (let i = 0; i < total; i++) stepDay25(state, rg, now, lines);
+  return lines;
+}
+function reg25EmpireTick(state, dtMin, now) {
+  const rg = ensureReg25(state, now);
+  rg.hourCarry += dtMin / 60;
+  const days = Math.floor(rg.hourCarry / 24);
+  if (days <= 0) return [];
+  rg.hourCarry -= days * 24;
+  return reg25StepDays(state, Math.min(days, 31), now);
+}
+function reg25Offline(state, offlineResult, now) {
+  const effMin = (offlineResult.effectiveMs / 60000)
+    * 0.85;
+  const days = Math.floor(effMin / 1440);
+  if (days <= 0) return [];
+  const lines = reg25StepDays(state, Math.min(days, 8), now);
+  return lines.length ? lines
+    : [`🕸️ Camada regional evoluiu ${Math.min(days, 8)} dia(s) offline (teto de 8h).`];
+}
+function reg25Metric(state, metric, now) {
+  const rg = ensureReg25(state, now);
+  if (metric === 'reg25Regions') {
+    return Object.keys(rg.administered).length;
+  }
+  if (metric === 'reg25Networks') return rg.counters.networks;
+  if (metric === 'reg25Upgrades') return rg.counters.upgrades;
+  if (metric === 'reg25HabitatNetworks') {
+    return rg.counters.habitatNetworks;
+  }
+  if (metric === 'reg25Trade') return rg.counters.tradeVolume;
+  if (metric === 'reg25Reserve') {
+    return Math.round(Object.values(rg.administered)
+      .reduce((s, r) => s + r.reserve, 0));
+  }
+  return 0;
+}
+function npcReg25(state, now) {
+  ensureCivilizations(state, now);
+  const rg = ensureReg25(state, now);
+  return NPC_CIVILIZATIONS.map((civ, i) => {
+    const tech = 40 + hash25(`${civ.id}:tech`) * 55
+      + Math.min(15, rg.day / 365);
+    const regions = clamp25(Math.floor(tech / 22), 0, 6);
+    const networks = clamp25(Math.floor(tech / 18) - 1, 0, 8);
+    return { id: civ.id, name: civ.name, simulated: true,
+      regions, networks,
+      reserve: Math.round(regions * 4000
+        * (0.6 + hash25(`${civ.id}:res`) * 0.8)),
+      note: 'Civilização simulada rotulada, mesmos tetos regionais.' };
+  });
+}
+function reg25Report(state, now) {
+  const rg = ensureReg25(state, now);
+  const regions = REG25_REGION_DEFS
+    .map((def) => reg25RegionReport(state, def.id, now));
+  return { day: rg.day, prestige: rg.prestige,
+    administered: regions.filter((r) => r.administered).length,
+    structures: reg25Structures(state, now).length,
+    networks: rg.builtNetworks.length,
+    habitatNetworks: rg.habitatNetworks.length,
+    contracts: rg.contracts.length,
+    totalReserve: Math.round(regions
+      .reduce((s, r) => s + r.energy.reserve, 0)),
+    crises: regions.filter((r) => r.administered
+      && r.energy.surplus < 0 && r.energy.reserve <= 0).length,
+    finance: { ...rg.finance }, counters: { ...rg.counters },
+    risk: reg25Risk(state, 0, now) };
+}
+function reg25Panel(state, now) {
+  const rg = ensureReg25(state, now);
+  return { honesty: REG25_HONESTY, cancelRule: REG25_CANCEL_RULE,
+    limits: REG25_LIMITS, foci: REG25_FOCI,
+    networkProjects: REG25_NETWORK_PROJECTS.map((def) => ({ ...def })),
+    regions: REG25_REGION_DEFS
+      .map((def) => reg25RegionReport(state, def.id, now)),
+    structures: reg25Structures(state, now),
+    projects: rg.projects.map((p) => ({ ...p,
+      def: reg25ProjectDef(p.kind) })),
+    builtNetworks: rg.builtNetworks.map((p) => ({ ...p,
+      def: reg25ProjectDef(p.kind) })),
+    habitatNetworks: rg.habitatNetworks.map((n) => ({ ...n })),
+    contracts: rg.contracts.map((c) => ({ ...c })),
+    consolidated: reg25ConsolidatedProjects(state, now),
+    report: reg25Report(state, now),
+    npc: npcReg25(state, now),
+    history: [...rg.history].slice(-30).reverse(),
+    series: [...rg.series],
+    stage: postPlanetaryStage(state, now),
+    classification: civilizationClassification(state, now),
+    gate: cosmosUnlocked(state, now) };
+}
+
 // ===== src/core/online.js =====
 // City Empire — cliente online puro (Fase 3, testável sem DOM)
 // Fala com o backend real (server/). Sem servidor alcançável, devolve
@@ -24777,7 +26075,7 @@ const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
 // Fase 12 (geopolítica): cliente sobe para 1.7.0-beta.
 // Fase 20 (expansão cósmica integrada): cliente 1.17.0-beta.
-const CLIENT_VERSION = '1.19.0-beta';
+const CLIENT_VERSION = '1.20.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -25730,6 +27028,7 @@ function drawScene(ctx, view, state, camera, opts) {
 
 // ===== src/ui/app.js =====
 // City Empire — interface, entrada (toque/pinça), HUD, menus, tutorial e sons
+
 
 
 
@@ -27504,6 +28803,7 @@ const WORLD_TABS = [
   ['megaconstrucoes22', '🏗️ Megaconstruções'],
   ['fenomenos23', '🔭 Fenômenos & ciência'],
   ['governanca24', '🏛️ Governança cósmica'],
+  ['regioes25', '🕸️ Regiões & redes'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -30219,6 +31519,339 @@ function renderPost21(body, now) {
 }
 
 
+function reg25MapSvg(p) {
+  const stars = Array.from({ length: 70 }, (_, i) => {
+    const x = ((i * 41) % 100); const y = ((i * 59) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.12}" fill="#fff3bf" opacity="0.8"/>`;
+  }).join('');
+  const pos = (r, i) => {
+    if (r.id === 'origem') return { x: 50, y: 50 };
+    const angle = (i / Math.max(1, p.regions.length - 1)) * Math.PI * 2
+      - Math.PI / 2;
+    const radius = 16 + Math.min(30, r.def.distance * 0.55);
+    return { x: 50 + Math.cos(angle) * radius * 1.25,
+      y: 50 + Math.sin(angle) * radius };
+  };
+  const lines = p.contracts.filter((c) => c.status === 'active')
+    .map((c) => {
+      const a = pos(p.regions.find((r) => r.id === c.from),
+        p.regions.findIndex((r) => r.id === c.from));
+      const b = pos(p.regions.find((r) => r.id === c.to),
+        p.regions.findIndex((r) => r.id === c.to));
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#69db7c" stroke-width="0.8" stroke-dasharray="2 1.4"/>`;
+    }).join('');
+  const bodies = p.regions.map((r, i) => {
+    const q = pos(r, i);
+    const color = r.administered ? '#ffd43b'
+      : r.presence.present ? '#74c0fc' : '#868e96';
+    return `<g><circle cx="${q.x}" cy="${q.y}" r="${r.id === 'origem' ? 6 : 4.6}" fill="#1b2a4a" stroke="${color}" stroke-width="1.1"/>`
+      + `<text x="${q.x}" y="${q.y + 1.8}" font-size="4.2" text-anchor="middle">${r.def.name.split(' ')[0]}</text>`
+      + `<text x="${q.x}" y="${q.y + 9}" font-size="2.3" text-anchor="middle" fill="#ffe8cc">${escHtml(r.def.name.slice(2, 24))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#17365d,#070b1f 70%);border-radius:14px" role="img" aria-label="Mapa das regiões cósmicas administradas">`
+    + `${stars}${lines}${bodies}</svg>`
+    + `<p class="online-note">Dourado = região administrada; azul = presença sem administração; `
+    + `cinza = sem presença; verde tracejado = contrato comercial ativo. Regiões fictícias do jogo.</p>`;
+}
+function renderReg25(body, now) {
+  const p = reg25Panel(state, now);
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  let html = `<p class="stat-rows">🕸️ <b>Regiões & redes cósmicas</b>
+    · dia ${fmt(rep.day)} · regiões administradas <b>${rep.administered}</b>
+    · estruturas agrupadas <b>${rep.structures}</b> · redes concluídas <b>${rep.networks}</b><br>
+    🔋 Reserva estratégica total <b>${fmt(rep.totalReserve)}</b>
+    · crises de energia <b>${rep.crises}</b>
+    · risco financeiro <b>${rep.risk.level} (${rep.risk.score}/100)</b>
+    · prestígio regional <b>${fmt(rep.prestige)}</b></p>
+    <p class="online-note">${escHtml(p.honesty)}</p>
+    ${reg25MapSvg(p)}`;
+  if (!p.gate.ok) {
+    html += `<p class="stat-rows">🔒 ${escHtml(p.gate.error)}</p>`;
+  }
+  html += `<div class="section-title">🌌 Regiões cósmicas (estrutura → rede → região)</div>`;
+  html += p.regions.map((r) => {
+    const e = r.energy;
+    const focusOpts = Object.entries(p.foci).map(([id, f]) =>
+      `<option value="${id}" ${r.config && r.config.focus === id ? 'selected' : ''}>${f.name}</option>`).join('');
+    const actions = r.administered
+      ? `<select class="online-input" data-reg25-focus="${r.id}">${focusOpts}</select>
+         <button class="act-btn" data-reg25-reserve="${r.id}">Reserva alvo: ${fmt(e.reserveTarget)} (alternar)</button>
+         <button class="act-btn" data-reg25-trade-toggle="${r.id}">Comércio: ${r.config.trade ? 'ligado' : 'desligado'}</button>
+         <button class="act-btn" data-reg25-deposit="${r.id}">Depositar 20 ${escHtml(r.def.resource)}</button>
+         <button class="act-btn" data-reg25-withdraw="${r.id}">Retirar 20 ${escHtml(r.def.resource)}</button>`
+      : `<button class="act-btn primary" data-reg25-administer="${r.id}" ${r.presence.present && p.gate.ok ? '' : 'disabled'}>Administrar região</button>`;
+    return worldCard(`${r.def.name} ${r.administered ? '· administrada' : ''}`,
+      `${escHtml(r.def.kind)} · ${escHtml(r.def.traits)}<br>`
+      + (r.presence.present
+        ? `Presença: ${escHtml(r.presence.reasons.join(', '))}.<br>`
+        : 'Sem presença: explore/cartografe na aba Expansão cósmica.<br>')
+      + `🏗️ ${r.structureCount} estruturas (${r.habitats} habitats) · 👥 ${fmt(r.population)} · empregos ${fmt(r.jobs)}<br>`
+      + `⚡ produção ${fmt(e.production)} · consumo ${fmt(e.consumption)} · perdas ${fmt(e.losses)} (${Math.round(e.lossRate * 100)}%) · saldo <b>${fmt(e.surplus)}</b><br>`
+      + `🔋 reserva <b>${fmt(e.reserve)}/${fmt(e.reserveTarget)}</b> · gargalo: <b>${escHtml(e.bottleneck)}</b>`
+      + `${e.crisisFactor < 1 ? ` · crise: operações a ${Math.round(e.crisisFactor * 100)}%` : ''}<br>`
+      + `🌿 impacto ambiental ${r.envImpact} · índice ${r.envIndex == null ? '—' : Math.round(r.envIndex)}`
+      + ` · receita/dia 🪙 ${fmt(r.revenueDay)} · manutenção/dia 🪙 ${fmt(r.upkeepDay)} · líquido 🪙 ${fmt(r.netDay)}<br>`
+      + `📦 estoque regional: ${Object.entries(r.stock).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${fmt(v)}`).join(' · ') || 'vazio'}`
+      + ` · saldo comercial 🪙 ${fmt(r.tradeBalance)}`,
+      actions);
+  }).join('');
+  html += `<div class="section-title">🏗️ Estruturas existentes: atribuição, upgrades e impacto</div>`
+    + `<p class="online-note">Nenhuma estrutura nova: são as megaconstruções F14/F22 agrupadas por região. `
+    + `Upgrade: produção/receita/ciência +12% por nível, manutenção/energia +8%, impacto −10%.</p>`;
+  html += p.structures.length ? p.structures.map((s) => {
+    const regionOpts = p.regions.filter((r) => r.administered)
+      .map((r) => `<option value="${r.id}" ${s.regionId === r.id ? 'selected' : ''}>${r.def.name}</option>`).join('');
+    return worldCard(`${s.name} <span class="online-note">(${s.source} · nível ${s.level})</span>`,
+      `Região: <b>${escHtml((p.regions.find((r) => r.id === s.regionId) || {}).def?.name || s.regionId)}</b>`
+      + ` · ⚡ +${fmt(s.energyProd)}/−${fmt(s.energyUse)} · receita/dia 🪙 ${fmt(s.revenueDay)}`
+      + ` · manutenção/dia 🪙 ${fmt(s.upkeepDay)} · equipe ${fmt(s.staff)} · 🌿 impacto ${s.envImpact}`
+      + `${s.habitat ? ` · habitat${s.pop ? ` · 👥 ${fmt(s.pop)}` : ''}` : ''}`,
+      `${regionOpts ? `<select class="online-input" data-reg25-assign="${enc(s.key)}">${regionOpts}</select>` : ''}
+       <button class="act-btn" data-reg25-upgrade="${enc(s.key)}" ${s.upgradeCost ? '' : 'disabled'}>${s.upgradeCost ? `Upgrade 🪙 ${fmt(s.upgradeCost)}` : 'Upgrade máximo'}</button>`);
+  }).join('') : '<p class="stat-rows">Nenhuma megaconstrução construída ainda (abas Cósmico/Megaconstruções).</p>';
+  html += `<div class="section-title">🏝️ Redes de habitats interligados</div>`;
+  html += p.regions.filter((r) => r.administered).map((r) => {
+    const free = p.structures.filter((s) => s.habitat
+      && s.regionId === r.id
+      && !p.habitatNetworks.some((n) => n.members.includes(s.key)));
+    return worldCard(`Interligar habitats — ${r.def.name}`,
+      free.length >= 2
+        ? `${free.length} habitats livres nesta região: ${free.map((s) => escHtml(s.name)).join(', ')}.`
+        : `Precisa de 2+ habitats livres atribuídos à região (tem ${free.length}).`,
+      `<button class="act-btn primary" data-reg25-habnet="${r.id}" ${free.length >= 2 ? '' : 'disabled'}>Criar rede com os habitats livres</button>`);
+  }).join('')
+    + p.habitatNetworks.map((n) => worldCard(
+      `🏝️ Rede de habitats nível ${n.level} — ${escHtml((p.regions.find((r) => r.id === n.regionId) || {}).def?.name || n.regionId)}`,
+      `${n.members.length} habitats interligados: satisfação/abastecimento compartilhados, impacto ambiental menor.`,
+      `<button class="act-btn" data-reg25-habnet-upgrade="${enc(n.id)}" ${n.level >= 3 ? 'disabled' : ''}>Melhorar rede</button>`)).join('');
+  html += `<div class="section-title">🧭 Projetos de rede (infraestrutura entre estruturas)</div>`
+    + `<p class="online-note">${escHtml(p.cancelRule)}</p>`;
+  html += p.networkProjects.map((def) => {
+    const regionOpts = p.regions.filter((r) => r.administered)
+      .map((r) => `<option value="${r.id}">${r.def.name}</option>`).join('');
+    return worldCard(def.name,
+      `${escHtml(def.benefit)}<br>🪙 ${fmt(def.coins)} em ${def.stages} etapas de ${def.stageDays} dias`
+      + ` · manutenção/dia 🪙 ${fmt(def.upkeepDay)} · mão de obra ${fmt(def.labor)}`
+      + ` · risco: ${escHtml(def.risk)}`,
+      `${regionOpts ? `<select class="online-input" id="reg25-region-${def.id}">${regionOpts}</select>
+        <button class="act-btn primary" data-reg25-plan="${def.id}">Planejar na região</button>` : '<span class="online-note">Administre uma região primeiro.</span>'}`);
+  }).join('');
+  html += p.projects.map((pr) => worldCard(
+    `${pr.def.name} — ${escHtml((p.regions.find((r) => r.id === pr.regionId) || {}).def?.name || pr.regionId)}`,
+    `Etapa ${pr.stage}/${pr.def.stages} · ${pr.status} · progresso ${Math.floor(pr.progressDays)}/${pr.def.stageDays} dias`
+    + ` · escrow 🪙 ${fmt(pr.escrow)} · gasto 🪙 ${fmt(pr.spentCoins)} · prioridade ${pr.priority} · responsável ${escHtml(pr.admin)}`,
+    `${pr.status !== 'active' && pr.status !== 'suspended' ? `<button class="act-btn primary" data-reg25-fund="${enc(pr.id)}">Financiar etapa ${pr.stage}</button>` : ''}
+     <button class="act-btn" data-reg25-contribute="${enc(pr.id)}">Contribuir escrow 🪙 500.000</button>
+     ${pr.status === 'active' ? `<button class="act-btn" data-reg25-suspend="${enc(pr.id)}">Suspender</button>` : ''}
+     ${pr.status === 'suspended' ? `<button class="act-btn primary" data-reg25-resume="${enc(pr.id)}">Retomar</button>` : ''}
+     <button class="act-btn" data-reg25-priority="${enc(pr.id)}">Prioridade (alternar)</button>
+     <button class="act-btn" data-reg25-cancel="${enc(pr.id)}">Cancelar (regra acima)</button>`)).join('')
+    + p.builtNetworks.map((n) => worldCard(
+      `✅ ${n.def.name} — ${escHtml((p.regions.find((r) => r.id === n.regionId) || {}).def?.name || n.regionId)}`,
+      `${escHtml(n.def.benefit)} Manutenção/dia 🪙 ${fmt(n.def.upkeepDay)} · líquido acumulado 🪙 ${fmt(n.cumulativeNet)}.`,
+      '')).join('');
+  html += `<div class="section-title">⚓ Comércio entre regiões (recurso conservado)</div>`;
+  const adminRegions = p.regions.filter((r) => r.administered);
+  if (adminRegions.length >= 2) {
+    const opts = adminRegions.map((r) =>
+      `<option value="${r.id}">${r.def.name}</option>`).join('');
+    html += worldCard('Novo contrato inter-regional',
+      'Move o recurso da região de origem do estoque regional de origem para o de destino; margem por eficiência de alocação menos logística e taxa de 2%.',
+      `<select class="online-input" id="reg25-trade-from">${opts}</select>
+       <select class="online-input" id="reg25-trade-to">${opts}</select>
+       <select class="online-input" id="reg25-trade-resource">${['minerais_raros', 'materiais_avancados', 'construcao_espacial', 'energeticos', 'componentes', 'biologicos', 'cientificos'].map((r) => `<option value="${r}">${r}</option>`).join('')}</select>
+       <button class="act-btn primary" data-reg25-trade-create="1">Criar contrato (5/dia)</button>`);
+  } else {
+    html += '<p class="stat-rows">Administre ao menos 2 regiões para comerciar entre elas.</p>';
+  }
+  html += p.contracts.map((c) => worldCard(
+    `⚓ ${escHtml(c.resource)}: ${escHtml((p.regions.find((r) => r.id === c.from) || {}).def?.name || c.from)} → ${escHtml((p.regions.find((r) => r.id === c.to) || {}).def?.name || c.to)}`,
+    `${c.qtyDay}/dia · ${c.status} · movido ${fmt(c.moved)} · margem acumulada 🪙 ${fmt(c.margin)}`,
+    `${c.status === 'active' ? `<button class="act-btn" data-reg25-contract-pause="${enc(c.id)}">Pausar</button>` : `<button class="act-btn primary" data-reg25-contract-resume="${enc(c.id)}">Retomar</button>`}
+     <button class="act-btn" data-reg25-contract-end="${enc(c.id)}">Encerrar (sem multa)</button>`)).join('');
+  html += `<div class="section-title">📋 Painel consolidado de megaprojetos (F14 + F22 + rede)</div>`;
+  html += p.consolidated.length ? p.consolidated.map((pr) => worldCard(
+    `${pr.name} <span class="online-note">(${pr.source.toUpperCase()} · ${pr.pct}%)</span>`,
+    `Etapa ${pr.stage}/${pr.stages} · ${pr.status} · custo futuro 🪙 ${fmt(pr.futureCost)}`
+    + ` · previsão ${fmt(pr.etaDays)} dias · retorno esperado/dia 🪙 ${fmt(pr.expectedReturnDay)}`
+    + ` · responsável ${escHtml(pr.responsible)} · prioridade ${pr.priority} · problema: ${escHtml(pr.problems)}`,
+    `${pr.status === 'active' ? `<button class="act-btn" data-reg25-cons-suspend="${pr.source}|${enc(pr.id)}">Suspender</button>` : ''}
+     ${pr.status === 'suspended' ? `<button class="act-btn primary" data-reg25-cons-resume="${pr.source}|${enc(pr.id)}">Retomar</button>` : ''}
+     <button class="act-btn" data-reg25-cons-priority="${pr.source}|${enc(pr.id)}|${pr.priority}">Prioridade (alternar)</button>`)).join('')
+    : '<p class="stat-rows">Nenhum megaprojeto em andamento.</p>';
+  html += `<div class="section-title">🏳️ Civilizações simuladas (mesmos tetos)</div>`
+    + p.npc.map((c) => worldCard(`${escHtml(c.name)} (simulada)`,
+      `${c.regions} regiões administradas · ${c.networks} redes · reserva estratégica ${fmt(c.reserve)}. ${escHtml(c.note)}`,
+      '')).join('');
+  html += `<div class="section-title">📜 Histórico regional</div>`
+    + (p.history.length ? p.history.map((h) =>
+      `<p class="stat-rows">Dia ${fmt(h.day)} — <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.body)}</span></p>`).join('')
+      : '<p class="stat-rows">Sem eventos regionais ainda.</p>');
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  body.querySelectorAll('[data-reg25-administer]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      administerRegion25(state, btn.dataset.reg25Administer, {}, Date.now()),
+      'Região administrada. 🕸️');
+  });
+  body.querySelectorAll('[data-reg25-focus]').forEach((sel) => {
+    sel.onchange = () => worldAct(configureRegion25(state,
+      sel.dataset.reg25Focus, { focus: sel.value }, Date.now()),
+    'Foco regional atualizado.');
+  });
+  body.querySelectorAll('[data-reg25-reserve]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Reserve);
+      const next = r.energy.reserveTarget >= 20000 ? 2000
+        : r.energy.reserveTarget >= 10000 ? 20000
+          : r.energy.reserveTarget >= 5000 ? 10000 : 5000;
+      worldAct(configureRegion25(state, r.id,
+        { reserveTarget: next }, Date.now()), 'Reserva alvo atualizada. 🔋');
+    };
+  });
+  body.querySelectorAll('[data-reg25-trade-toggle]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25TradeToggle);
+      worldAct(configureRegion25(state, r.id,
+        { trade: !r.config.trade }, Date.now()), 'Comércio regional atualizado.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-deposit]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Deposit);
+      worldAct(moveRegionalStock25(state, r.id, r.def.resource, 20,
+        'deposit', Date.now()), 'Estoque regional abastecido. 📦');
+    };
+  });
+  body.querySelectorAll('[data-reg25-withdraw]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = p.regions.find((x) => x.id === btn.dataset.reg25Withdraw);
+      worldAct(moveRegionalStock25(state, r.id, r.def.resource, 20,
+        'withdraw', Date.now()), 'Estoque devolvido ao global. 📦');
+    };
+  });
+  body.querySelectorAll('[data-reg25-assign]').forEach((sel) => {
+    sel.onchange = () => worldAct(assignStructure25(state,
+      dec(sel.dataset.reg25Assign), sel.value, Date.now()),
+    'Estrutura atribuída à região.');
+  });
+  body.querySelectorAll('[data-reg25-upgrade]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradeStructure25(state,
+      dec(btn.dataset.reg25Upgrade), Date.now()), 'Upgrade aplicado. ⬆️');
+  });
+  body.querySelectorAll('[data-reg25-habnet]').forEach((btn) => {
+    btn.onclick = () => {
+      const regionId = btn.dataset.reg25Habnet;
+      const members = p.structures.filter((s) => s.habitat
+        && s.regionId === regionId
+        && !p.habitatNetworks.some((n) => n.members.includes(s.key)))
+        .map((s) => s.key);
+      worldAct(createHabitatNetwork25(state, regionId, members,
+        Date.now()), 'Rede de habitats criada. 🏝️');
+    };
+  });
+  body.querySelectorAll('[data-reg25-habnet-upgrade]').forEach((btn) => {
+    btn.onclick = () => worldAct(upgradeHabitatNetwork25(state,
+      dec(btn.dataset.reg25HabnetUpgrade), Date.now()), 'Rede melhorada.');
+  });
+  body.querySelectorAll('[data-reg25-plan]').forEach((btn) => {
+    btn.onclick = () => {
+      const sel = document.getElementById(
+        `reg25-region-${btn.dataset.reg25Plan}`);
+      const result = planNetworkProject25(state, btn.dataset.reg25Plan,
+        sel ? sel.value : 'origem', {}, Date.now());
+      if (!result.ok && result.risk && result.risk.requiresConfirm
+        && confirm(`${result.error}\n\nPlanejar mesmo assim?`)) {
+        worldAct(planNetworkProject25(state, btn.dataset.reg25Plan,
+          sel ? sel.value : 'origem', { confirmRisk: true }, Date.now()),
+        'Projeto de rede planejado (risco confirmado). 🧭');
+        return;
+      }
+      worldAct(result, 'Projeto de rede planejado. 🧭');
+    };
+  });
+  body.querySelectorAll('[data-reg25-fund]').forEach((btn) => {
+    btn.onclick = () => worldAct(fundNetworkStage25(state,
+      dec(btn.dataset.reg25Fund), Date.now()), 'Etapa financiada e em obra. 🚧');
+  });
+  body.querySelectorAll('[data-reg25-contribute]').forEach((btn) => {
+    btn.onclick = () => worldAct(contributeNetwork25(state,
+      dec(btn.dataset.reg25Contribute), 500000, Date.now()),
+    'Escrow contribuído.');
+  });
+  body.querySelectorAll('[data-reg25-suspend]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Suspend), 'suspend', Date.now()),
+    'Projeto suspenso (regra declarada).');
+  });
+  body.querySelectorAll('[data-reg25-resume]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Resume), 'resume', Date.now()),
+    'Projeto retomado. ▶️');
+  });
+  body.querySelectorAll('[data-reg25-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(setNetworkProjectStatus25(state,
+      dec(btn.dataset.reg25Cancel), 'cancel', Date.now()),
+    'Projeto cancelado com reembolso da regra.');
+  });
+  body.querySelectorAll('[data-reg25-priority]').forEach((btn) => {
+    btn.onclick = () => {
+      const pr = p.projects.find((x) => x.id === dec(btn.dataset.reg25Priority));
+      worldAct(prioritizeProject25(state, 'rede25', pr.id,
+        pr.priority >= 9 ? 1 : pr.priority + 2, Date.now()),
+      'Prioridade atualizada.');
+    };
+  });
+  const tradeCreate = body.querySelector('[data-reg25-trade-create]');
+  if (tradeCreate) {
+    tradeCreate.onclick = () => worldAct(createTradeContract25(state, {
+      from: document.getElementById('reg25-trade-from').value,
+      to: document.getElementById('reg25-trade-to').value,
+      resource: document.getElementById('reg25-trade-resource').value,
+      qtyDay: 5,
+    }, Date.now()), 'Contrato inter-regional criado. ⚓');
+  }
+  body.querySelectorAll('[data-reg25-contract-pause]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractPause), 'pause', Date.now()),
+    'Contrato pausado.');
+  });
+  body.querySelectorAll('[data-reg25-contract-resume]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractResume), 'resume', Date.now()),
+    'Contrato retomado.');
+  });
+  body.querySelectorAll('[data-reg25-contract-end]').forEach((btn) => {
+    btn.onclick = () => worldAct(setTradeContract25(state,
+      dec(btn.dataset.reg25ContractEnd), 'end', Date.now()),
+    'Contrato encerrado sem multa.');
+  });
+  body.querySelectorAll('[data-reg25-cons-suspend]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id] = btn.dataset.reg25ConsSuspend.split('|');
+      worldAct(actConsolidatedProject25(state, source, dec(id),
+        'suspend', Date.now()), 'Projeto suspenso.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-cons-resume]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id] = btn.dataset.reg25ConsResume.split('|');
+      worldAct(actConsolidatedProject25(state, source, dec(id),
+        'resume', Date.now()), 'Projeto retomado.');
+    };
+  });
+  body.querySelectorAll('[data-reg25-cons-priority]').forEach((btn) => {
+    btn.onclick = () => {
+      const [source, id, priority] = btn.dataset.reg25ConsPriority
+        .split('|');
+      worldAct(prioritizeProject25(state, source, dec(id),
+        Number(priority) >= 9 ? 1 : Number(priority) + 2, Date.now()),
+      'Prioridade atualizada.');
+    };
+  });
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -30243,6 +31876,7 @@ function renderWorld() {
   if (worldTab === 'megaconstrucoes22') { renderMega22(body, now); return; }
   if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
   if (worldTab === 'governanca24') { renderGov24(body, now); return; }
+  if (worldTab === 'regioes25') { renderReg25(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -31648,7 +33282,7 @@ function onlineTabsHtml() {
     ['posplanetaria', '🌌 Pós-planetária'],
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
-    ['governanca', '🏛️ Governança'],
+    ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -31709,7 +33343,7 @@ async function onlineRender() {
     expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
-    governanca: onlineRenderGov24,
+    governanca: onlineRenderGov24, regioes: onlineRenderReg25,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -35701,6 +37335,168 @@ async function onlineRenderPost21() {
       `/api/postplanetary/projects/${btn.dataset.post21Cancel}/cancel`,
       { method: 'POST', body: {} }),
     'Projeto cancelado e escrow devolvido (90%).');
+  });
+}
+
+// Fase 25: regiões/redes no servidor (projetos de rede cooperativos e
+// comércio inter-regional entre jogadores com escrow, ranking opt-in,
+// NPCs simulados rotulados nos mesmos tetos).
+async function onlineRenderReg25() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/regions25/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🕸️ Este servidor ainda não tem as regiões/redes (Fase 25). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar das redes regionais.'
+        : '🕸️ Servidor indisponível agora. Regiões/redes offline continuam no Painel Global 🌍 (aba 🕸️ Regiões & redes).';
+    onlineTabBody(`<div class="online-card"><h3>🕸️ Regiões & redes</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="reg25-retry">Tentar de novo</button>
+      <button class="act-btn" id="reg25-account">👤 Ir para a conta</button></div></div>`);
+    $('reg25-retry').onclick = () => onlineRender();
+    $('reg25-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const rg = d.regions25 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🕸️ Regiões & redes (servidor)</h3>
+    <p>Projetos de rede cooperativos e comércio inter-regional entre
+    jogadores reais com <b>escrow</b>; civilizações concorrentes são
+    <b>simuladas</b> rotuladas, nos mesmos tetos que você.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio regional: <b>${d.me.prestige}</b>
+    · regiões do save sincronizado: <b>${d.me.declaredRegions}</b>
+    · redes concluídas: <b>${d.me.declaredBuilt}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="reg25-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Civilizações simuladas por região/rede</h3>`
+    + (rg.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — ${civ.regions} regiões · ${civ.builtCount} redes · reserva ${fmt(civ.reserve)}
+      ${civ.project ? `· em obra: ${esc(civ.project.name)} etapa ${civ.project.stage}` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🧭 Criar projeto de rede cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(rg.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-reg25-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Meta = custo da rede; conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos de rede (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)} · região ${esc(project.regionId)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}
+        <br><span class="online-note">${esc(project.note)}</span></p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-reg25-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-reg25-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-reg25-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-reg25-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-reg25-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>⚓ Comércio inter-regional entre jogadores</h3>
+    <p class="online-note">Oferta com recurso em escrow do save sincronizado; compra transfere o recurso e paga o vendedor menos taxa de 2% (sink declarado). Recurso conservado.</p>
+    <div class="online-row">
+      <select class="online-input" id="reg25-trade-resource">${['minerais_raros', 'materiais_avancados', 'construcao_espacial', 'energeticos', 'componentes', 'biologicos', 'cientificos'].map((x) => `<option value="${x}">${x}</option>`).join('')}</select>
+      <button class="act-btn primary" id="reg25-trade-create">Ofertar 20 por 🪙 200.000</button>
+    </div>`
+    + ((d.tradeOffers || []).map((offer) => `<p><b>${esc(offer.resource)} ×${fmt(offer.qty)}</b>
+      por 🪙 ${fmt(offer.priceCoins)} · região ${esc(offer.regionId)}
+      · vendedor ${esc(offer.sellerName || 'jogador')}${offer.mine ? ' (você)' : ''}
+      <span class="online-row">${offer.mine
+        ? `<button class="act-btn" data-reg25-trade-cancel="${offer.id}">Cancelar oferta</button>`
+        : `<button class="act-btn primary" data-reg25-trade-buy="${offer.id}">Comprar</button>`}</span></p>`).join('')
+      || '<p class="online-note">Nenhuma oferta aberta (~zero jogadores reais).</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>📜 Histórico regional</h3>`
+    + ((rg.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking regional (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · ${esc(row.stage)}${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('reg25-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/regions25/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-reg25-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (rg.kinds || {})[btn.dataset.reg25Create] || {};
+      act(onlineClient.api('/api/regions25/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.reg25Create, regionId: 'origem',
+          coins: 250000, goalCoins: def.goalCoins || 6000000,
+          idempotencyKey: makeIdempotencyKey('reg25-project') },
+      }), 'Projeto de rede criado em escrow. 🧭');
+    };
+  });
+  document.querySelectorAll('[data-reg25-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/regions25/projects/${btn.dataset.reg25Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('reg25-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-reg25-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/regions25/projects/${btn.dataset[`reg25${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
+  $('reg25-trade-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/regions25/trade', {
+      method: 'POST',
+      body: { resource: $('reg25-trade-resource').value, qty: 20,
+        priceCoins: 200000, regionId: 'origem',
+        idempotencyKey: makeIdempotencyKey('reg25-trade') },
+    }), 'Oferta comercial criada em escrow. ⚓');
+  };
+  document.querySelectorAll('[data-reg25-trade-buy]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/regions25/trade/${btn.dataset.reg25TradeBuy}/buy`,
+        { method: 'POST',
+          body: { idempotencyKey: makeIdempotencyKey('reg25-buy') } }),
+      'Compra concluída: recurso transferido. ⚓');
+    };
+  });
+  document.querySelectorAll('[data-reg25-trade-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/regions25/trade/${btn.dataset.reg25TradeCancel}/cancel`,
+      { method: 'POST', body: {} }),
+    'Oferta cancelada e recurso devolvido.');
   });
 }
 </script>
