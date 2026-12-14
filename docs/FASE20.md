@@ -230,12 +230,30 @@ jogadores reais declarado em toda a UI.
   perfil pré-criado e build dentro do perfil; ferramenta adaptada e
   documentada.
 
-## Produção
+## Produção (verificada em 14/12/2026)
 
-- Publicação e verificação: ver seção atualizada após o deploy
-  (commit, `/health` 1.15.0-beta/schema v16, jogo, `/sobre`,
-  `/api/world` com `expansion`, endpoints novos com conta
-  descartável limpa e resíduos declarados).
+- Commit `354025c8b9fbadd22bf62dd58d10a118921aab21` (43 arquivos de
+  texto via snapshot-push; screenshots PNG ficam só no workspace —
+  o snapshot do conector é UTF-8, como nas fases anteriores).
+- Deploy Render acompanhado: `/health` passou de 1.14.0-beta/schema
+  v15 para **1.15.0-beta, schema v16, Postgres** em ~1 min.
+- Jogo em `/` HTTP 200 (1.548.291 bytes, build 1.15.0-beta com a
+  expansão), `/sobre` HTTP 200, `/api/version` com
+  `cosmicExpansion: true`, `/api/world` com `expansion` (8 regiões,
+  rival líder rotulada `simulated: true`) e
+  `/api/expansion/report` público com a nota de honestidade.
+- Conta descartável em produção: registro 201, sync 200, overview
+  200 (8 regiões, opt-in desligado por padrão), compartilhar mapa
+  sem opt-in → 403 `share_opt_in_required`, opt-in ligado, mapa
+  compartilhado 200 (+10 prestígio), regulação de mediação 201
+  (fatia jogador 45% / rival simulada 55%, escrow 50.000),
+  contribuição 200 (escrow 60.000), cancelamento 200 com reembolso
+  de 90% conferido no saldo (500.000 → 494.000), prestígio final 15
+  e **conta excluída** (200, `deleted: true`).
+- Resíduos declarados: a regulação cancelada (#1) e seu histórico/
+  contribuições permanecem como registro histórico no banco; mapas
+  e perfil da expansão da conta de teste foram apagados pelo
+  cleanup; nenhuma ação fora da conta descartável.
 
 ## Relação com o GDD
 
