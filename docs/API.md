@@ -1,4 +1,4 @@
-# City Empire — API do backend (Fase 10, beta 1.5.0 — no ar em https://city-empire-6o3n.onrender.com)
+# City Empire — API do backend (Fase 12, beta 1.7.0 — no ar em https://city-empire-6o3n.onrender.com)
 
 Base: mesma origem do jogo quando servido pelo backend. Autenticação por
 `Authorization: Bearer <token>` (token opaco, sessão revogável no servidor).
@@ -267,3 +267,30 @@ escrows em tabela — nada é criado do nada. Detalhes em `docs/FASE11.md`.
 | GET | `/api/admin/society/investigate/:userId` | (admin) Transferências, negociações, contratos, reputação e auditoria |
 | PUT | `/api/admin/society/settings` | (admin) Taxas, faixas e limites configuráveis |
 | POST | `/api/admin/society/global-events` / `competitions` | (admin) Criar evento global / competição |
+
+## Fase 12 — geopolítica, defesa e conflitos abstratos
+
+Conflitos são estratégicos/de gestão (tensão, embargo, sanção, bloqueio,
+pressão): sem combate, sem destruição de cidade, sem roubo de progresso.
+Sanção soma sobretaxa de exportação no marketplace internacional (teto
+coordenado de 15% por alvo, reduzida pela proteção); cessação reverte.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/geopolitics/map` | (público) Mapa político: 8 territórios fictícios, claims, blocos, rotas, estabilidade |
+| GET | `/api/geopolitics/overview` | Meu império, influência+fórmula, territórios, disputas, conflitos, pactos, assembleia, crises, corrida tecnológica, inteligência, histórico, apelações, limites |
+| PUT | `/api/geopolitics/policy` | Política externa (cooldown 24h; 1ª troca livre) |
+| PUT | `/api/geopolitics/influence-opt-in` | Opt-in do ranking de influência |
+| POST | `/api/geopolitics/invest` | Investir defesa/segurança/tecnologia (débito da cidade sincronizada, idempotente, catch-up tecnológico) |
+| POST | `/api/geopolitics/territories/:id/claim` | Reivindicar percentual (fatia livre ou abre disputa) |
+| POST | `/api/geopolitics/disputes/:id/action` | negociar/aceitar/recusar/mediar/arbitrar/compartilhar |
+| POST | `/api/geopolitics/conflicts` + `/:id/action` | Conflito abstrato (máx. 3 ativos, cooldown 7d/par) e cessar/mediar/negociar |
+| POST | `/api/geopolitics/pacts` + `/:id/action` | Pactos defesa/comércio/ciência/infraestrutura/ajuda/mediação; aceitar/recusar/sair |
+| POST | `/api/geopolitics/assembly/resolutions` + `/:id/vote\|close` | Assembleia global; peso anti-manipulação; nunca transfere recursos |
+| POST | `/api/geopolitics/crises/:id/aid` | Ajuda voluntária a crise (idempotente) |
+| POST | `/api/geopolitics/aid` | Ajuda direta a jogador/civilização/fundo (registrada, sem criar recurso) |
+| POST | `/api/geopolitics/appeals` | Apelação geopolítica |
+| GET | `/api/admin/geopolitics/overview` | (admin) Contagens, disputas/conflitos/crises/apelações |
+| POST | `/api/admin/geopolitics/appeals/:id/decide` | (admin) Decidir apelação com efeito real |
+| POST | `/api/admin/geopolitics/conflicts/:id/cease` | (admin) Cessar conflito (moderação auditada) |
+| POST | `/api/admin/geopolitics/crises` / `settings` | (admin) Criar crise; ajustar tetos/limites |

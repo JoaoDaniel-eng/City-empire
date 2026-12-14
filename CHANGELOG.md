@@ -1,5 +1,27 @@
 # City Empire — Histórico de alterações
 
+## 1.7.0-beta — Fase 12, geopolítica e conflitos abstratos (14/12/2026)
+- Nova aba **🧭 Geopolítica** no painel Online: mapa político estilizado
+  com 8 territórios estratégicos fictícios, blocos, rotas e percentuais de
+  influência; **influência internacional multifatorial** normalizada com
+  fórmula transparente e ranking de jogadores só com opt-in.
+- **Defesa estratégica e segurança interna como gestão**: investimento
+  com retorno decrescente e trade-offs (excesso custa qualidade de vida);
+  o preparo da Fase 10 ganha efeito mecânico na proteção.
+- **Disputas territoriais** sempre diplomáticas: negociação, mediação,
+  arbitragem e administração compartilhada — ninguém perde cidade.
+- **Conflitos abstratos** (tensão, embargo, sanção, bloqueio, pressão):
+  sobretaxa de exportação limitada, reduzida pela proteção e com **teto
+  coordenado de 15%** contra ataque em grupo; mediação/cessação revertem.
+- **Pactos** (defesa/comércio/ciência/infraestrutura/ajuda/mediação),
+  **assembleia global** com voto anti-manipulação, **crises e ajuda
+  internacional** transparente/idempotente, **política externa**
+  configurável com cooldown, **corrida tecnológica** com catch-up e
+  patentes fictícias, **inteligência estratégica** só com dados
+  públicos/agregados e incerteza rotulada, apelações e admin auditado.
+- Schema v8 aditivo; 232 testes automatizados (217 + 15 novos).
+  Detalhes em docs/FASE12.md.
+
 ## 1.6.0-beta — Fase 11, sociedade global entre jogadores (14/12/2026)
 - Nova aba **🌐 Sociedade** no painel Online: perfil global personalizável
   com privacidade por campo, reputação baseada em fatos do servidor e

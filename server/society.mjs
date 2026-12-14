@@ -888,7 +888,24 @@ export function createSocietyService(db, options = {}) {
     const buyer = await requireSave(buyerId);
     const seller = await requireSave(sellerId);
     const factor = await treatyTaxFactor(buyerId, sellerId);
-    const tax = Math.floor(total * cfg.marketTaxRate * factor);
+    // Fase 12: sanções geopolíticas ativas contra o vendedor somam-se à
+    // taxa de exportação (teto coordenado), como sumidouro transparente
+    // registrado na transação; cessação do conflito reverte. Consulta
+    // defensiva: backup antigo pode não ter as tabelas geo_*.
+    let sanctionPct = 0;
+    try {
+      const capRow = await db.get(
+        "SELECT value FROM geo_settings WHERE key = 'coordinatedImpactCapPct'");
+      const cap = capRow && Number.isFinite(Number(capRow.value))
+        ? Number(capRow.value) : 15;
+      const sanctionRow = await db.get(
+        `SELECT COALESCE(SUM(export_impact_pct),0) AS s FROM geo_conflicts
+         WHERE target_type = 'player' AND target_id = ?
+         AND status IN ('active','mediacao','negociacao') AND ends_at > ?`,
+        [String(sellerId), now()]);
+      sanctionPct = Math.min(cap, Number(sanctionRow?.s) || 0);
+    } catch { sanctionPct = 0; }
+    const tax = Math.floor(total * (cfg.marketTaxRate * factor + sanctionPct / 100));
     if (order.side === 'sell') {
       // Estoque já está em escrow na ordem; comprador paga agora.
       debitCoins(buyer.save, total);
@@ -931,8 +948,12 @@ export function createSocietyService(db, options = {}) {
     await logTransfer(sellerId, buyerId, 'market_sell', total - tax);
     await fraudSignalsAfterTrade(buyerId, sellerId, total);
     await audit(db, buyerId, 'society.market.trade',
-      `tx=${txId} ${order.resource}x${qty}@${unitPrice} total=${total} tax=${tax}`);
+      `tx=${txId} ${order.resource}x${qty}@${unitPrice} total=${total} tax=${tax}`
+      + (sanctionPct > 0 ? ` sanctionPct=${round2(sanctionPct)}` : ''));
     return { txId, total, tax, taxRate: round2(cfg.marketTaxRate * factor),
+      sanctionPct: round2(sanctionPct),
+      effectiveTaxRate: Math.round(
+        (cfg.marketTaxRate * factor + sanctionPct / 100) * 10000) / 10000,
       qty, unitPrice, remainingQty: remaining, revision: buyerRevision };
   }
 

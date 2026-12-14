@@ -71,9 +71,9 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('versão 1.6.0-beta, schema v7 e overview honesto da sociedade', async () => {
-  assert.equal(BETA_VERSION, '1.6.0-beta');
-  assert.equal(SCHEMA_VERSION, 7);
+test('versão 1.7.0-beta, schema v8 e overview honesto da sociedade', async () => {
+  assert.equal(BETA_VERSION, '1.7.0-beta');
+  assert.equal(SCHEMA_VERSION, 8);
   const version = await api('/api/version');
   assert.equal(version.data.features.globalSociety, true);
   const noAuth = await api('/api/society/overview');
@@ -667,7 +667,7 @@ test('backup inclui tabelas da sociedade e restaura íntegro', async () => {
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 7);
+  assert.equal(backup.schemaVersion, 8);
   assert.ok(backup.counts.soc_orgs >= 2);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
@@ -717,7 +717,7 @@ test('exclusão de conta encerra escrows sem prender recursos de terceiros', asy
     'escrow devolvido ao comprador na exclusão da conta vendedora');
 });
 
-test('Postgres (pg-mem): migração v7, organização, ordem e contrato', async () => {
+test('Postgres (pg-mem): migração v8, organização, ordem e contrato', async () => {
   const { newDb } = await import('pg-mem');
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
@@ -738,7 +738,7 @@ test('Postgres (pg-mem): migração v7, organização, ordem e contrato', async 
   };
   try {
     const health = await pgApi('/health');
-    assert.equal(health.data.schemaVersion, 7);
+    assert.equal(health.data.schemaVersion, 8);
     const reg = async (email) => {
       const r = await pgApi('/api/auth/register', { method: 'POST',
         body: { email, password: 'senha-forte-123', displayName: email,

@@ -9,7 +9,8 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // cliente compara e avisa o jogador quando precisa atualizar. Manter em
 // sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
 // Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
-export const CLIENT_VERSION = '1.6.0-beta';
+// Fase 12 (geopolítica): cliente sobe para 1.7.0-beta.
+export const CLIENT_VERSION = '1.7.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -441,6 +442,22 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         ...payload,
         idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('society'),
       } });
+    },
+    // Fase 12 (geopolítica): territórios, disputas, conflitos abstratos,
+    // pactos, assembleia, crises, corrida tecnológica e inteligência.
+    // O servidor decide tudo; o cliente só lê o overview e pede ações.
+    geoOverview() { return request('/api/geopolitics/overview'); },
+    geoAct(path, payload = {}, method = 'POST') {
+      return request(path, { method, body: {
+        ...payload,
+        idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('geopolitics'),
+      } });
+    },
+    geoPolicy(policy) {
+      return this.geoAct('/api/geopolitics/policy', { policy }, 'PUT');
+    },
+    geoInfluenceOptIn(optIn) {
+      return this.geoAct('/api/geopolitics/influence-opt-in', { optIn: !!optIn }, 'PUT');
     },
     // Espelho local usando o mesmo storage da sessão (injetável em teste).
     saveWorldMirror(data, now) { return saveWorldMirror(store, data, now); },

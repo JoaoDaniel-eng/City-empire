@@ -38,6 +38,10 @@ Roadmap comercial: `docs/FASE7.md`.
 - Módulos 5.3–5.7: economia global entre jogadores, geopolítica
   profunda, finanças avançadas (crédito/dívida), editor completo de
   mapas com compartilhamento moderado, escalabilidade.
+- ~~Geopolítica profunda (módulo 5.4)~~ — entregue na Fase 12
+  (territórios fictícios, influência, defesa/segurança, disputas e
+  conflitos abstratos com teto coordenado, pactos, assembleia, crises,
+  política externa, corrida tecnológica); falta comunidade real.
 - ~~Cooperação diplomática entre jogadores reais~~ — entregue na Fase 11
   (tratados, contratos, marketplace internacional, organizações); falta
   comunidade real para operar e balancear com dados.

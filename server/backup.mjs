@@ -36,6 +36,11 @@ export const BACKUP_TABLES = [
   'soc_channels', 'soc_channel_members', 'soc_channel_messages',
   'soc_global_events', 'soc_global_event_contributions', 'soc_mentorships',
   'soc_fraud_flags', 'soc_transfer_log',
+  // Fase 12 (geopolítica; pais antes dos filhos: resoluções antes dos
+  // votos, crises antes da ajuda registrada)
+  'geo_settings', 'geo_profiles', 'geo_territory_claims', 'geo_disputes',
+  'geo_conflicts', 'geo_pacts', 'geo_resolutions', 'geo_resolution_votes',
+  'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals',
 ];
 
 function checksumOf(tables) {

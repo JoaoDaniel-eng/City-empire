@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 const MIGRATIONS = [
   `
@@ -840,6 +840,171 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_soc_transfer_user_day ON soc_transfer_log(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_soc_fraud_flags_status ON soc_fraud_flags(status, id);
   `,
+  // Fase 12: geopolítica (territórios fictícios, disputas diplomáticas,
+  // conflitos abstratos de gestão, pactos, assembleia, crises e ajuda).
+  // Migração apenas ADITIVA: tabelas geo_* novas, nada apagado nem
+  // alterado; rollback = código anterior (tabelas novas são ignoradas).
+  // Referências a usuários em registros históricos/econômicos são INTEGER
+  // simples (sem FK) p/ o histórico da contraparte sobreviver à exclusão
+  // de uma conta; perfil e votos (dados pessoais) usam ON DELETE CASCADE.
+  // claimant_id/target_id/counterparty_id/recipient_id são TEXT porque
+  // guardam id de jogador (número como texto) ou id de civilização
+  // simulada (slug do mundo vivo).
+  `
+  CREATE TABLE IF NOT EXISTS geo_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS geo_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    foreign_policy TEXT NOT NULL DEFAULT 'neutra',
+    policy_changed_at INTEGER,
+    defense_level REAL NOT NULL DEFAULT 0,
+    security_level REAL NOT NULL DEFAULT 0,
+    tech_points REAL NOT NULL DEFAULT 0,
+    patents_json TEXT NOT NULL DEFAULT '[]',
+    influence_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS geo_territory_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    territory_id TEXT NOT NULL,
+    claimant_type TEXT NOT NULL,               -- civ | player
+    claimant_id TEXT NOT NULL,
+    share_pct REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (territory_id, claimant_type, claimant_id)
+  );
+  CREATE TABLE IF NOT EXISTS geo_disputes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    territory_id TEXT NOT NULL,
+    claimant_id INTEGER NOT NULL,
+    respondent_type TEXT NOT NULL,             -- civ | player
+    respondent_id TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'territorial',
+    status TEXT NOT NULL DEFAULT 'open',       -- open|negociacao|mediacao|resolved|rejected|closed
+    proposed_share REAL NOT NULL DEFAULT 0,
+    mediation_share REAL,
+    mediation_claimant_ok INTEGER NOT NULL DEFAULT 0,
+    mediation_respondent_ok INTEGER NOT NULL DEFAULT 0,
+    resolution TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS geo_conflicts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    initiator_id INTEGER NOT NULL,
+    target_type TEXT NOT NULL,                 -- civ | player
+    target_id TEXT NOT NULL,
+    kind TEXT NOT NULL,                        -- tensao|embargo|sancao|bloqueio|pressao
+    intensity INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',     -- active|mediacao|negociacao|ceased|expired
+    reason TEXT NOT NULL DEFAULT '',
+    export_impact_pct REAL NOT NULL DEFAULT 0,
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    closed_by INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS geo_pacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposer_id INTEGER NOT NULL,
+    counterparty_type TEXT NOT NULL,           -- civ | player
+    counterparty_id TEXT NOT NULL,
+    kind TEXT NOT NULL,                        -- defesa|comercio|ciencia|infraestrutura|ajuda|mediacao
+    status TEXT NOT NULL DEFAULT 'pending',    -- pending|active|rejected|ended|expired
+    duration_days INTEGER NOT NULL DEFAULT 30,
+    starts_at INTEGER,
+    ends_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS geo_resolutions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    author_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'paz',
+    status TEXT NOT NULL DEFAULT 'open',       -- open|closed
+    quorum_pct REAL NOT NULL DEFAULT 50,
+    ends_at INTEGER NOT NULL,
+    yes_weight REAL NOT NULL DEFAULT 0,
+    no_weight REAL NOT NULL DEFAULT 0,
+    civ_yes_weight REAL NOT NULL DEFAULT 0,
+    civ_no_weight REAL NOT NULL DEFAULT 0,
+    result TEXT,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS geo_resolution_votes (
+    resolution_id INTEGER NOT NULL REFERENCES geo_resolutions(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    vote TEXT NOT NULL,                        -- sim | nao
+    weight REAL NOT NULL DEFAULT 0.25,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (resolution_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS geo_crises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    region TEXT NOT NULL DEFAULT '',
+    severity INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'open',       -- open|resolved|expired
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    raised_coins INTEGER NOT NULL DEFAULT 0,
+    seed_key TEXT UNIQUE,
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS geo_aid (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    donor_id INTEGER NOT NULL,
+    recipient_type TEXT NOT NULL,              -- player | civ | fundo | crise
+    recipient_id TEXT,
+    crisis_id INTEGER,
+    coins INTEGER NOT NULL DEFAULT 0,
+    resource TEXT,
+    qty INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE (donor_id, idempotency_key)
+  );
+  CREATE TABLE IF NOT EXISTS geo_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS geo_appeals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    entity_id TEXT,
+    reason TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',       -- open|accepted|rejected
+    resolution TEXT,
+    decided_by INTEGER,
+    created_at INTEGER NOT NULL,
+    decided_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_geo_claims_territory ON geo_territory_claims(territory_id);
+  CREATE INDEX IF NOT EXISTS idx_geo_disputes_status ON geo_disputes(status, territory_id);
+  CREATE INDEX IF NOT EXISTS idx_geo_conflicts_target ON geo_conflicts(target_type, target_id, status);
+  CREATE INDEX IF NOT EXISTS idx_geo_conflicts_initiator ON geo_conflicts(initiator_id, status);
+  CREATE INDEX IF NOT EXISTS idx_geo_pacts_parties ON geo_pacts(proposer_id, counterparty_type, counterparty_id, status);
+  CREATE INDEX IF NOT EXISTS idx_geo_resolutions_status ON geo_resolutions(status, ends_at);
+  CREATE INDEX IF NOT EXISTS idx_geo_crises_status ON geo_crises(status, ends_at);
+  CREATE INDEX IF NOT EXISTS idx_geo_aid_donor ON geo_aid(donor_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_geo_history_created ON geo_history(id);
+  CREATE INDEX IF NOT EXISTS idx_geo_appeals_user ON geo_appeals(user_id, status);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -855,7 +1020,10 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'soc_disputes', 'soc_ratings', 'soc_reputation_events', 'soc_rep_contests',
   'soc_treaties', 'soc_competitions', 'soc_channels', 'soc_channel_messages',
   'soc_global_events', 'soc_global_event_contributions', 'soc_mentorships',
-  'soc_fraud_flags', 'soc_transfer_log']);
+  'soc_fraud_flags', 'soc_transfer_log',
+  // Fase 12 (geopolítica): tabelas com id gerado pelo banco
+  'geo_territory_claims', 'geo_disputes', 'geo_conflicts', 'geo_pacts',
+  'geo_resolutions', 'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals']);
 
 export function toPostgresSql(sql) {
   let i = 0;

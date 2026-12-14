@@ -115,6 +115,7 @@ async function onlineSyncOnOpen() {
 function onlineTabsHtml() {
   const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
     ['sociedade', '🌐 Sociedade'],
+    ['geopolitica', '🧭 Geopolítica'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -168,6 +169,7 @@ async function onlineRender() {
   const renderers = {
     conta: onlineRenderAccount, recompensas: onlineRenderRewards,
     sociedade: onlineRenderSociety,
+    geopolitica: onlineRenderGeopolitics,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -1505,6 +1507,670 @@ async function onlineRenderSociety() {
   bind('[data-soc-mentor-ask]', (b) => post('/api/society/mentorships',
     { mentorId: Number(b.dataset.socMentorAsk) }, 'Pedido de mentoria enviado! 🎓'));
   bind('[data-soc-mentor-accept]', (b) => post(`/api/society/mentorships/${b.dataset.socMentorAccept}/accept`, {}, 'Mentoria ativa!'));
+}
+
+// ---------- Fase 12: geopolítica ----------
+// Conflitos são abstratos (embargos, sanções, pressão): sem combate e
+// ninguém perde a cidade. Civilizações simuladas são rotuladas como
+// simuladas. O servidor decide tudo; aqui só lemos o overview e pedimos
+// ações, escapando todo texto vindo do servidor.
+function geoNum(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+function geoPct(v) {
+  const n = geoNum(v);
+  return `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
+}
+function geoDate(v) {
+  if (v === null || v === undefined || v === '') return '';
+  let ms = typeof v === 'number' ? v : Date.parse(v);
+  if (!Number.isFinite(ms)) return String(v);
+  if (ms > 0 && ms < 1e12) ms *= 1000; // segundos -> ms
+  return new Date(ms).toLocaleString('pt-BR');
+}
+function geoText(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') {
+    return String(v.outcome || v.label || v.title || v.name || v.status
+      || JSON.stringify(v));
+  }
+  return String(v);
+}
+function geoIsOpen(status) {
+  const s = String(status || '').toLowerCase();
+  return !['closed', 'encerrado', 'encerrada', 'resolved', 'resolvido',
+    'resolvida', 'rejected', 'recusado', 'recusada', 'cancelled', 'canceled',
+    'cancelado', 'cancelada', 'expired', 'expirado', 'expirada', 'ended',
+    'finished', 'concluido', 'concluída', 'concluida', 'withdrawn', 'left',
+    'saiu', 'aceito', 'accepted'].includes(s);
+}
+function geoIsMine(type, id, myId) {
+  if (id === null || id === undefined || myId === null || myId === undefined) return false;
+  const t = String(type || '').toLowerCase();
+  if (t.includes('civ') || t.includes('simul')) return false;
+  return String(id) === String(myId);
+}
+const GEO_PALETTE = ['#2f9e6e', '#3a7bd5', '#e08a2e', '#9b59c9', '#d9536a',
+  '#2aa7a0', '#7a9e2f', '#c96a2e', '#5b6ee1', '#b03a7a', '#4d908e', '#8a6d3b'];
+function geoColor(key) {
+  const s = String(key ?? 'sem-dono');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+  return GEO_PALETTE[h % GEO_PALETTE.length];
+}
+// Lista genérica p/ inteligência (alertas/previsões/rotas podem vir como
+// texto ou objeto): mostra os campos conhecidos, sempre escapados.
+function geoGenericItems(items) {
+  const arr = Array.isArray(items) ? items : [];
+  if (!arr.length) return '<p class="online-note">Nada por aqui agora.</p>';
+  return `<ul>${arr.map((item) => {
+    if (!item || typeof item !== 'object') return `<li>${onlineEsc(geoText(item))}</li>`;
+    const title = item.title || item.name || item.label || item.route || '';
+    const detail = item.detail || item.description || item.note || item.status || '';
+    const extra = item.uncertainty || item.confidence || '';
+    return `<li>${title ? `<b>${onlineEsc(title)}</b>` : ''}`
+      + `${detail ? `${title ? ' — ' : ''}${onlineEsc(detail)}` : ''}`
+      + `${extra ? `<br><span class="online-note">Incerteza: ${onlineEsc(extra)}</span>` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+
+async function onlineRenderGeopolitics() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.geoOverview();
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    // Offline, sem login ou servidor antigo (sem a Fase 12): mensagem
+    // clara, sem quebrar as outras abas nem inventar dados.
+    let msg;
+    if (r.offline || r.status === 0) {
+      msg = '🔴 Servidor indisponível agora. A geopolítica precisa do servidor; '
+        + 'o jogo offline e as outras áreas continuam normalmente.';
+    } else if (r.status === 401 || r.status === 403) {
+      msg = '🔑 Você precisa estar conectado (pode ser como convidado) para ver '
+        + 'a geopolítica. Abra a aba 👤 Conta, entre e volte aqui.';
+    } else if (r.status === 404) {
+      msg = '🧭 Este servidor ainda não tem a geopolítica (Fase 12). '
+        + 'Nada foi inventado aqui: quando o servidor atualizar, esta aba passa a funcionar.';
+    } else {
+      msg = `🧭 Não consegui carregar a geopolítica: ${r.error || 'erro desconhecido'}. `
+        + 'As outras abas continuam funcionando.';
+    }
+    onlineTabBody(`<div class="online-card"><h3>🧭 Geopolítica</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row">
+        <button class="act-btn primary" id="geo-retry">Tentar de novo</button>
+        <button class="act-btn" id="geo-go-account">👤 Ir para a conta</button>
+      </div></div>`);
+    $('geo-retry').onclick = () => onlineRender();
+    $('geo-go-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+
+  try {
+    const d = r.data;
+    const me = d.me || {};
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    const territories = arr(d.territories);
+    const disputes = arr(d.disputes);
+    const conflicts = arr(d.conflicts);
+    const pacts = arr(d.pacts);
+    const resolutions = arr(d.assembly && d.assembly.resolutions);
+    const crises = arr(d.crises);
+    const techRace = arr(d.techRace);
+    const ranking = arr(d.influenceRanking);
+    const history = arr(d.history);
+    const appeals = arr(d.appeals);
+    const intel = (d.intelligence && typeof d.intelligence === 'object') ? d.intelligence : {};
+    const limits = (d.limits && typeof d.limits === 'object') ? d.limits : {};
+    const myId = onlineClient.session.user ? onlineClient.session.user.id : null;
+    const simLabel = (simulated) => (simulated ? ' 🤖 (civilização simulada)' : '');
+    // Tipo "jogador"/"civilização" na língua do servidor: reaproveita o
+    // `type` que ele mesmo devolveu no ranking/corrida tecnológica.
+    const playerType = (ranking.find((x) => x && !x.simulated)
+      || techRace.find((x) => x && !x.simulated) || {}).type || 'player';
+    const civByKey = new Map();
+    for (const entry of [...ranking, ...techRace]) {
+      if (entry && entry.simulated && entry.id !== undefined) {
+        civByKey.set(String(entry.id), entry);
+      }
+    }
+    const civs = [...civByKey.values()];
+    const civOptions = `<option value="">— escolher civilização simulada 🤖 —</option>`
+      + civs.map((c, i) => `<option value="${i}">${esc(c.name)} 🤖 (simulada)</option>`).join('');
+
+    // Cabeçalho honesto + resumo do meu império primeiro.
+    const influence = (me.influence && typeof me.influence === 'object') ? me.influence : {};
+    const factors = influence.factors;
+    const factorItems = Array.isArray(factors)
+      ? factors.map((f) => (f && typeof f === 'object'
+        ? `${esc(f.label || f.name || f.factor || '')}: <b>${esc(geoText(f.value ?? f.points ?? f.score ?? ''))}</b>`
+        : esc(geoText(f))))
+      : (factors && typeof factors === 'object'
+        ? Object.entries(factors).map(([k, v]) => `${esc(k)}: <b>${esc(geoText(v))}</b>`)
+        : []);
+    const policies = Array.isArray(d.policies)
+      ? d.policies.map((p) => [p.id ?? p.value, p.label ?? p.name ?? p.id])
+      : Object.entries(d.policies || {});
+    const cooldownMs = me.policyCooldownUntil
+      ? (typeof me.policyCooldownUntil === 'number'
+        ? (me.policyCooldownUntil < 1e12 ? me.policyCooldownUntil * 1000 : me.policyCooldownUntil)
+        : Date.parse(me.policyCooldownUntil))
+      : 0;
+    const onCooldown = Number.isFinite(cooldownMs) && cooldownMs > Date.now();
+    const formula = (d.influenceFormula && typeof d.influenceFormula === 'object')
+      ? d.influenceFormula : {};
+    const weights = formula.weights && typeof formula.weights === 'object'
+      ? Object.entries(formula.weights).map(([k, v]) => `${esc(k)} ×${esc(geoText(v))}`).join(' · ')
+      : '';
+
+    let html = `<div class="online-card"><h3>🧭 Geopolítica</h3>
+      <p>Conflitos aqui são <b>abstratos</b> (embargos, sanções, pressão diplomática):
+      <b>sem combate</b> e <b>ninguém perde a cidade</b>. Civilizações marcadas com 🤖
+      são <b>simuladas pelo servidor</b> — não são jogadores de verdade.</p>
+      ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+      </div>`;
+
+    html += `<div class="online-card"><h3>👑 Meu império</h3>
+      <p>🌐 Influência: <b>${fmt(geoNum(influence.score))}</b>
+      ${factorItems.length ? `<br><span class="online-note">Fatores: ${factorItems.join(' · ')}</span>` : ''}
+      <br>🛡️ Proteção: <b>${geoPct(me.protectionPct)}</b> · preparo: <b>${esc(geoText(me.preparedness ?? '—'))}</b>
+      <br>📉 Impacto de exportação sofrido: <b>${geoPct(me.exportImpactPct)}</b>
+      <br>🛡️ Defesa Nv. ${esc(geoText(me.defenseLevel ?? 0))} · 🚓 Segurança Nv. ${esc(geoText(me.securityLevel ?? 0))}
+      · 🔬 Tecnologia Nv. ${esc(geoText(me.techLevel ?? 0))} (${fmt(geoNum(me.techPoints))} pts · ${fmt(geoNum(me.patents))} patentes)</p>
+      ${me.excessDefenseNote ? `<p class="online-note">⚠️ ${esc(me.excessDefenseNote)}</p>` : ''}
+      <div class="section-title">🧭 Política externa</div>
+      <p class="online-note">Atual: <b>${esc(me.policyLabel || me.foreignPolicy || '—')}</b>
+      ${onCooldown ? `· troca liberada em ${esc(geoDate(me.policyCooldownUntil))}` : ''}</p>
+      <label class="field-label" for="geo-policy">Nova política</label>
+      <select class="online-input" id="geo-policy">
+        ${policies.map(([id, label]) =>
+          `<option value="${esc(id)}" ${String(id) === String(me.foreignPolicy) ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+      </select>
+      <div class="online-row"><button class="act-btn primary" id="geo-policy-apply" ${onCooldown ? 'disabled' : ''}>
+        ${onCooldown ? '⏳ Em cooldown' : 'Aplicar política'}</button></div>
+      <label class="online-check"><input type="checkbox" id="geo-influence-optin" ${me.influenceOptIn ? 'checked' : ''}>
+        Aparecer no ranking de influência</label>
+      <div class="section-title">💰 Investir (moedas da cidade sincronizada)</div>
+      <p class="online-note">🛡️ <b>Defesa</b> aumenta a proteção contra pressão externa, mas
+      <b>defesa excessiva afeta a qualidade de vida</b> da população.
+      🚓 <b>Segurança</b> reduz riscos internos. 🔬 <b>Tecnologia</b> gera pontos e
+      patentes para a corrida tecnológica. Sua cidade é sincronizada antes de investir.</p>
+      <label class="field-label" for="geo-invest-coins">Valor (moedas)</label>
+      <input class="online-input" id="geo-invest-coins" type="number" min="1" value="1000">
+      <div class="online-row">
+        <button class="act-btn" data-geo-invest="defesa">🛡️ Defesa</button>
+        <button class="act-btn" data-geo-invest="seguranca">🚓 Segurança</button>
+        <button class="act-btn" data-geo-invest="tecnologia">🔬 Tecnologia</button>
+      </div>
+      <div class="section-title">🏆 Ranking de influência</div>
+      ${formula.note ? `<p class="online-note">${esc(formula.note)}</p>` : ''}
+      ${weights ? `<p class="online-note">Pesos da fórmula: ${weights}</p>` : ''}
+      ${ranking.length ? `<ul>${ranking.slice(0, 15).map((row, i) =>
+        `<li>${i + 1}. <b>${esc(row.name)}</b>${simLabel(row.simulated)} · influência ${fmt(geoNum(row.score))}</li>`).join('')}</ul>`
+        : '<p>Ninguém no ranking ainda (o ranking é opt-in).</p>'}
+      </div>`;
+
+    // Mapa político estilizado (SVG responsivo) + territórios.
+    const geoPretty = (v) => String(v || '').replace(/[_-]+/g, ' ')
+      .replace(/^./, (c) => c.toUpperCase());
+    const topClaim = (t) => arr(t.claims).slice()
+      .sort((a, b) => geoNum(b.sharePct) - geoNum(a.sharePct))[0] || null;
+    const xs = territories.map((t) => geoNum(t.x));
+    const ys = territories.map((t) => geoNum(t.y));
+    const normalize = (values, size) => {
+      const min = Math.min(...values); const max = Math.max(...values);
+      const direct = min >= 0 && max <= 100;
+      return (v) => {
+        const base = direct ? geoNum(v) / 100
+          : (max > min ? (geoNum(v) - min) / (max - min) : 0.5);
+        return 6 + base * (size - 12);
+      };
+    };
+    let mapHtml = '<p class="online-note">Nenhum território no mapa ainda.</p>';
+    let legendHtml = '';
+    if (territories.length) {
+      const px = normalize(xs, 100);
+      const py = normalize(ys, 62);
+      const legend = new Map();
+      const circles = territories.map((t) => {
+        const top = topClaim(t);
+        const color = top ? geoColor(`${top.claimantType}:${top.claimantId}`) : '#b8c6d4';
+        const owner = top ? (top.claimantName || 'Sem nome') : 'Sem detentor';
+        if (!legend.has(owner)) legend.set(owner, color);
+        const mine = geoNum(t.mySharePct) > 0;
+        return `<g><title>${esc(t.name)} — maior detentor: ${esc(owner)}`
+          + `${top ? ` (${geoPct(top.sharePct)})` : ''}${mine ? ` · sua parte ${geoPct(t.mySharePct)}` : ''}</title>`
+          + `<circle cx="${px(t.x).toFixed(1)}" cy="${py(t.y).toFixed(1)}" r="4.6" fill="${color}"`
+          + ` stroke="${mine ? '#ffb03a' : '#ffffff'}" stroke-width="${mine ? 1.6 : 0.8}"/>`
+          + `<text x="${px(t.x).toFixed(1)}" y="${(py(t.y) + 8.4).toFixed(1)}" text-anchor="middle"`
+          + ` font-size="2.9" fill="#345">${esc(String(t.name || '').slice(0, 18))}</text></g>`;
+      }).join('');
+      mapHtml = `<svg viewBox="0 0 100 62" role="img" aria-label="Mapa político estilizado"
+        style="width:100%;height:auto;display:block;background:#eaf3fb;border-radius:12px">${circles}</svg>`;
+      legendHtml = `<p class="online-note">Cor = maior detentor · contorno laranja = você tem parte · `
+        + `${[...legend.entries()].map(([name, color]) =>
+          `<span style="color:${color}">●</span> ${esc(name)}`).join(' · ')}</p>`;
+    }
+    html += `<div class="online-card"><h3>🗺️ Mapa político</h3>
+      ${mapHtml}${legendHtml}
+      ${territories.length ? `<ul>${territories.map((t, i) => `<li>
+        <b>${esc(t.name)}</b>${t.region ? ` · ${esc(t.region)}` : ''}
+        ${t.geography ? `<br><span class="online-note">${esc(t.geography)}</span>` : ''}
+        <br>${t.resource ? `⛏️ ${esc(geoPretty(t.resource))}` : ''}${t.route ? ` · 🛣️ ${esc(geoPretty(t.route))}` : ''}
+        ${t.bloc ? ` · 🤝 bloco ${esc(geoPretty(t.bloc))}` : ''}
+        ${typeof t.center === 'string' && t.center ? ` · 📍 ${esc(t.center)}` : ''}
+        <br>Sua parte: <b>${geoPct(t.mySharePct)}</b>
+        ${arr(t.claims).length ? `<br><span class="online-note">Detentores: ${arr(t.claims)
+          .map((c) => `${esc(c.claimantName)} ${geoPct(c.sharePct)}`).join(' · ')}</span>`
+          : '<br><span class="online-note">Sem detentores ainda.</span>'}
+        <label class="field-label" for="geo-claim-share-${i}">Reivindicar parte (%)</label>
+        <input class="online-input" id="geo-claim-share-${i}" type="number" min="1" max="100" value="10">
+        <div class="online-row"><button class="act-btn" data-geo-claim="${i}">🧭 Reivindicar</button></div>
+        </li>`).join('')}</ul>` : ''}
+      </div>`;
+
+    // Disputas territoriais.
+    html += `<div class="online-card"><h3>⚖️ Disputas territoriais</h3>
+      ${disputes.length ? `<ul>${disputes.map((disp, i) => {
+        const iAmClaimant = geoIsMine(disp.claimantType, disp.claimantId, myId);
+        const iAmRespondent = geoIsMine(disp.respondentType, disp.respondentId, myId);
+        const party = iAmClaimant || iAmRespondent;
+        const open = geoIsOpen(disp.status);
+        return `<li><b>${esc(disp.territoryName || 'Território')}</b> · ${esc(disp.kind || 'disputa')}
+          · <b>${esc(disp.status || '')}</b><br>
+          ${esc(disp.claimantName || '—')} × ${esc(disp.respondentName || '—')}
+          ${disp.proposedShare !== undefined && disp.proposedShare !== null
+            ? ` · proposta ${geoPct(disp.proposedShare)}` : ''}
+          ${disp.resolution ? `<br><span class="online-note">Resolução: ${esc(geoText(disp.resolution))}</span>` : ''}
+          ${open ? `<label class="field-label" for="geo-dispute-share-${i}">Parte (%) p/ negociar</label>
+          <input class="online-input" id="geo-dispute-share-${i}" type="number" min="1" max="100" value="50">
+          <div class="online-row">
+            ${party ? `<button class="act-btn" data-geo-dispute="negociar:${i}">🤝 Negociar</button>` : ''}
+            ${iAmRespondent ? `<button class="act-btn primary" data-geo-dispute="aceitar:${i}">✅ Aceitar</button>
+            <button class="act-btn" data-geo-dispute="recusar:${i}">❌ Recusar</button>` : ''}
+            ${party ? `<button class="act-btn" data-geo-dispute="compartilhar:${i}">🧩 Compartilhar</button>` : ''}
+            ${!party ? `<button class="act-btn" data-geo-dispute="mediar:${i}">🕊️ Mediar</button>
+            <button class="act-btn" data-geo-dispute="arbitrar:${i}">⚖️ Arbitrar</button>` : ''}
+          </div>` : ''}
+          </li>`;
+      }).join('')}</ul>` : '<p>Nenhuma disputa aberta. Reivindicar um território disputado pode abrir uma.</p>'}
+      </div>`;
+
+    // Conflitos abstratos.
+    html += `<div class="online-card"><h3>💢 Conflitos (abstratos)</h3>
+      <p class="online-note">Embargos, sanções e pressão — sem combate, sem destruir cidades.
+      Limites do servidor: até <b>${esc(geoText(limits.maxActiveConflicts ?? '—'))}</b> conflitos ativos,
+      impacto coordenado com teto de <b>${geoPct(limits.coordinatedImpactCapPct)}</b> e
+      cooldown de <b>${esc(geoText(limits.conflictCooldownDays ?? '—'))} dia(s)</b> entre conflitos.</p>
+      ${conflicts.length ? `<ul>${conflicts.map((c, i) => {
+        const party = geoIsMine(null, c.initiatorId, myId)
+          || geoIsMine(c.targetType, c.targetId, myId);
+        const open = geoIsOpen(c.status);
+        return `<li><b>${esc(c.kindLabel || 'Conflito')}</b> · intensidade ${esc(geoText(c.intensity ?? '—'))}
+          · <b>${esc(c.status || '')}</b><br>
+          ${esc(c.initiatorName || '—')} → ${esc(c.targetName || '—')}
+          ${c.reason ? `<br><span class="online-note">Motivo: ${esc(c.reason)}</span>` : ''}
+          <br>Impacto de exportação: <b>${geoPct(c.exportImpactPct)}</b>
+          ${c.endsAt ? ` · termina em ${esc(geoDate(c.endsAt))}` : ''}
+          ${open ? `<div class="online-row">
+            ${party ? `<button class="act-btn primary" data-geo-conflict="cessar:${i}">🕊️ Cessar</button>
+            <button class="act-btn" data-geo-conflict="negociar:${i}">🤝 Negociar</button>` : ''}
+            ${!party ? `<button class="act-btn" data-geo-conflict="mediar:${i}">🕊️ Mediar</button>` : ''}
+          </div>` : ''}
+          </li>`;
+      }).join('')}</ul>` : '<p>Nenhum conflito registrado.</p>'}
+      <div class="section-title">Iniciar conflito abstrato</div>
+      <label class="field-label" for="geo-conflict-civ">Alvo: civilização simulada</label>
+      <select class="online-input" id="geo-conflict-civ">${civOptions}</select>
+      <label class="field-label" for="geo-conflict-player">…ou ID do jogador alvo (veja em Amigos/busca)</label>
+      <input class="online-input" id="geo-conflict-player" type="number" placeholder="ID do jogador">
+      <label class="field-label" for="geo-conflict-kind">Tipo</label>
+      <select class="online-input" id="geo-conflict-kind">
+        <option value="tensao">🧭 Tensão diplomática</option>
+        <option value="embargo">🚫 Embargo comercial</option>
+        <option value="sancao">📉 Sanção econômica</option>
+        <option value="bloqueio">🛣️ Bloqueio de rotas (gestão)</option>
+        <option value="pressao">📣 Pressão internacional</option>
+      </select>
+      <label class="field-label" for="geo-conflict-intensity">Intensidade</label>
+      <select class="online-input" id="geo-conflict-intensity">
+        <option value="1">1 — leve</option><option value="2">2 — média</option>
+        <option value="3">3 — forte</option>
+      </select>
+      <label class="field-label" for="geo-conflict-reason">Motivo (público)</label>
+      <input class="online-input" id="geo-conflict-reason" maxlength="200">
+      <div class="online-row"><button class="act-btn danger" id="geo-conflict-create">Iniciar conflito</button></div>
+      </div>`;
+
+    // Pactos.
+    html += `<div class="online-card"><h3>🤝 Pactos</h3>
+      ${pacts.length ? `<ul>${pacts.map((p, i) => {
+        const iAmProposer = geoIsMine(null, p.proposerId, myId);
+        const iAmCounterparty = geoIsMine(p.counterpartyType, p.counterpartyId, myId);
+        const open = geoIsOpen(p.status);
+        return `<li><b>${esc(p.kindLabel || 'Pacto')}</b> · <b>${esc(p.status || '')}</b>
+          · ${esc(geoText(p.durationDays ?? '—'))} dias<br>
+          Com: <b>${esc(p.counterpartyName || '—')}</b>${iAmProposer ? ' (proposto por você)' : ''}
+          ${p.endsAt ? ` · termina em ${esc(geoDate(p.endsAt))}` : ''}
+          ${open ? `<div class="online-row">
+            ${iAmCounterparty ? `<button class="act-btn primary" data-geo-pact="aceitar:${i}">✅ Aceitar</button>
+            <button class="act-btn" data-geo-pact="recusar:${i}">❌ Recusar</button>` : ''}
+            ${iAmProposer || iAmCounterparty
+              ? `<button class="act-btn" data-geo-pact="sair:${i}">🚪 Sair do pacto</button>` : ''}
+          </div>` : ''}
+          </li>`;
+      }).join('')}</ul>` : '<p>Nenhum pacto ainda.</p>'}
+      <div class="section-title">Propor pacto</div>
+      <label class="field-label" for="geo-pact-civ">Contraparte: civilização simulada</label>
+      <select class="online-input" id="geo-pact-civ">${civOptions}</select>
+      <label class="field-label" for="geo-pact-player">…ou ID do jogador (veja em Amigos/busca)</label>
+      <input class="online-input" id="geo-pact-player" type="number" placeholder="ID do jogador">
+      <label class="field-label" for="geo-pact-kind">Tipo</label>
+      <select class="online-input" id="geo-pact-kind">
+        <option value="defesa">🛡️ Defesa (proteção)</option>
+        <option value="comercio">🏪 Comércio</option>
+        <option value="ciencia">🔬 Ciência</option>
+        <option value="infraestrutura">🏗️ Infraestrutura</option>
+        <option value="ajuda">❤️ Ajuda mútua</option>
+        <option value="mediacao">🕊️ Mediação</option>
+      </select>
+      <label class="field-label" for="geo-pact-days">Duração (dias)</label>
+      <input class="online-input" id="geo-pact-days" type="number" min="1" value="30">
+      <div class="online-row"><button class="act-btn primary" id="geo-pact-create">Propor pacto</button></div>
+      </div>`;
+
+    // Assembleia global.
+    const stability = d.assembly ? d.assembly.stabilityIndex : null;
+    html += `<div class="online-card"><h3>🏛️ Assembleia global</h3>
+      <p>Índice de estabilidade global: <b>${stability === null || stability === undefined
+        ? '—' : esc(geoText(stability))}</b></p>
+      ${resolutions.length ? `<ul>${resolutions.map((res, i) => {
+        const open = geoIsOpen(res.status);
+        return `<li><b>${esc(res.title || 'Resolução')}</b> · ${esc(res.kind || '')}
+          · <b>${esc(res.status || '')}</b><br>
+          <span class="online-note">por ${esc(res.authorName || '—')}
+          ${res.endsAt ? ` · votação até ${esc(geoDate(res.endsAt))}` : ''}
+          · quórum ${geoPct(res.quorumPct)}</span>
+          ${res.body ? `<br>${esc(res.body)}` : ''}
+          <br>✅ Peso sim: <b>${fmt(geoNum(res.yesWeight))}</b> · ❌ peso não: <b>${fmt(geoNum(res.noWeight))}</b>
+          ${res.myVote ? ` · seu voto: <b>${esc(geoText(res.myVote))}</b>` : ''}
+          ${res.result ? `<br><span class="online-note">Resultado: ${esc(geoText(res.result))}</span>` : ''}
+          ${open ? `<div class="online-row">
+            <button class="act-btn primary" data-geo-vote="sim:${i}">✅ Votar sim</button>
+            <button class="act-btn" data-geo-vote="nao:${i}">❌ Votar não</button>
+            <button class="act-btn" data-geo-resolution-close="${i}">Encerrar votação</button>
+          </div>` : ''}
+          </li>`;
+      }).join('')}</ul>` : '<p>Nenhuma resolução na assembleia ainda.</p>'}
+      <div class="section-title">Nova proposta</div>
+      <label class="field-label" for="geo-resolution-kind">Tipo</label>
+      <select class="online-input" id="geo-resolution-kind">
+        <option value="paz">🕊️ Paz e mediação</option>
+        <option value="comercio">🏪 Comércio justo</option>
+        <option value="ciencia">🔬 Ciência aberta</option>
+        <option value="ambiente">🌿 Meio ambiente</option>
+        <option value="ajuda">❤️ Ajuda humanitária</option>
+        <option value="infraestrutura">🏗️ Infraestrutura global</option>
+        <option value="direitos">⚖️ Direitos e qualidade de vida</option>
+      </select>
+      <label class="field-label" for="geo-resolution-title">Título</label>
+      <input class="online-input" id="geo-resolution-title" maxlength="120">
+      <label class="field-label" for="geo-resolution-body">Texto da proposta</label>
+      <textarea class="online-input" id="geo-resolution-body" rows="3" maxlength="1000"></textarea>
+      <div class="online-row"><button class="act-btn primary" id="geo-resolution-create">Enviar proposta</button></div>
+      </div>`;
+
+    // Crises e ajuda humanitária.
+    html += `<div class="online-card"><h3>🚨 Crises e ajuda</h3>
+      ${crises.length ? `<ul>${crises.map((c, i) => {
+        const goal = geoNum(c.goalCoins);
+        const raised = geoNum(c.raisedCoins);
+        const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+        const open = geoIsOpen(c.status);
+        return `<li><b>${esc(c.title || 'Crise')}</b> · ${esc(c.kindLabel || '')}
+          · <b>${esc(c.status || '')}</b><br>
+          <span class="online-note">${c.region ? `${esc(c.region)} · ` : ''}gravidade ${esc(geoText(c.severity ?? '—'))}
+          ${c.endsAt ? ` · até ${esc(geoDate(c.endsAt))}` : ''}</span>
+          <br>🪙 ${fmt(raised)} / ${fmt(goal)} (${pct}%)
+          <div style="background:#e3edf5;border-radius:8px;height:10px;margin:4px 0">
+            <div style="background:#2f9e6e;border-radius:8px;height:10px;width:${pct}%"></div></div>
+          ${open ? `<label class="field-label" for="geo-crisis-coins-${i}">Contribuir (moedas)</label>
+          <input class="online-input" id="geo-crisis-coins-${i}" type="number" min="1" value="500">
+          <div class="online-row"><button class="act-btn primary" data-geo-crisis-aid="${i}">❤️ Enviar ajuda</button></div>` : ''}
+          </li>`;
+      }).join('')}</ul>` : '<p>Nenhuma crise aberta agora. 🙏</p>'}
+      </div>`;
+
+    // Corrida tecnológica.
+    html += `<div class="online-card"><h3>🔬 Corrida tecnológica</h3>
+      ${techRace.length ? `<ul>${techRace.slice(0, 15).map((row, i) =>
+        `<li>${i + 1}. <b>${esc(row.name)}</b>${simLabel(row.simulated)}
+        · Nv. ${esc(geoText(row.techLevel ?? 0))} · ${fmt(geoNum(row.techPoints))} pts
+        · 🏅 ${fmt(geoNum(row.patents))} patentes</li>`).join('')}</ul>`
+        : '<p>Ninguém na corrida ainda — invista em tecnologia acima!</p>'}
+      </div>`;
+
+    // Inteligência estratégica (com incerteza rotulada).
+    const risks = arr(intel.risks);
+    html += `<div class="online-card"><h3>🕵️ Inteligência estratégica</h3>
+      <p class="online-note">Leituras do servidor com <b>incerteza</b>: previsão não é garantia.</p>
+      <div class="section-title">⚠️ Riscos</div>
+      ${risks.length ? `<ul>${risks.map((risk) => `<li>
+        <b>${esc(risk.title || 'Risco')}</b> · nível ${esc(geoText(risk.level ?? '—'))}
+        ${risk.detail ? `<br>${esc(risk.detail)}` : ''}
+        ${risk.uncertainty ? `<br><span class="online-note">Incerteza: ${esc(geoText(risk.uncertainty))}</span>` : ''}
+        </li>`).join('')}</ul>` : '<p class="online-note">Nenhum risco destacado.</p>'}
+      <div class="section-title">🔔 Alertas</div>${geoGenericItems(intel.alerts)}
+      <div class="section-title">🔮 Previsões</div>${geoGenericItems(intel.forecasts)}
+      <div class="section-title">🛣️ Rotas</div>${geoGenericItems(intel.routes)}
+      </div>`;
+
+    // Histórico diplomático + apelações.
+    html += `<div class="online-card"><h3>📜 Histórico diplomático</h3>
+      ${history.length ? `<ul>${history.slice(0, 20).map((h) => `<li>
+        <b>${esc(h.title || 'Evento')}</b>${h.category ? ` · ${esc(h.category)}` : ''}
+        ${h.createdAt ? `<br><span class="online-note">${esc(geoDate(h.createdAt))}</span>` : ''}
+        ${h.detail ? `<br>${esc(h.detail)}` : ''}</li>`).join('')}</ul>`
+        : '<p>Nenhum registro diplomático ainda.</p>'}
+      <div class="section-title">⚖️ Apelações</div>
+      ${appeals.length ? `<ul>${appeals.map((a) => `<li>
+        <b>${esc(a.kind || 'Apelação')}</b> #${esc(geoText(a.entityId ?? '—'))}
+        · <b>${esc(a.status || '')}</b>
+        ${a.reason ? `<br>${esc(a.reason)}` : ''}
+        ${a.resolution ? `<br><span class="online-note">Decisão: ${esc(geoText(a.resolution))}</span>` : ''}
+        </li>`).join('')}</ul>` : '<p>Nenhuma apelação sua.</p>'}
+      <label class="field-label" for="geo-appeal-kind">Tipo</label>
+      <select class="online-input" id="geo-appeal-kind">
+        <option value="conflito">💢 Conflito</option><option value="disputa">⚖️ Disputa</option>
+        <option value="pacto">🤝 Pacto</option><option value="resolucao">🏛️ Resolução</option>
+        <option value="outro">Outro</option>
+      </select>
+      <label class="field-label" for="geo-appeal-entity">ID do item (conflito/disputa/pacto/resolução)</label>
+      <input class="online-input" id="geo-appeal-entity" type="number">
+      <label class="field-label" for="geo-appeal-reason">Motivo da apelação</label>
+      <textarea class="online-input" id="geo-appeal-reason" rows="3" maxlength="500"></textarea>
+      <div class="online-row"><button class="act-btn" id="geo-appeal-create">Enviar apelação</button></div>
+      </div>`;
+
+    onlineTabBody(html);
+
+    // ----- Ações -----
+    const bind = (selector, fn) => document.querySelectorAll(selector)
+      .forEach((b) => { b.onclick = () => fn(b); });
+    const geoPost = async (path, payload, okMsg, opts = {}) => {
+      if (opts.sync) {
+        const sync = await onlineSyncNow();
+        if (!sync || !sync.ok) {
+          toast('Não consegui sincronizar sua cidade antes da ação — nada foi cobrado.');
+          return null;
+        }
+      }
+      const res = await onlineClient.geoAct(path, payload, opts.method || 'POST');
+      toast(res.ok ? okMsg : (res.error || 'A ação foi recusada pelo servidor.'));
+      if (res.ok) {
+        if (opts.adopt) await liveWorldAdoptCloud();
+        onlineRender();
+      }
+      return res;
+    };
+    const readCoins = (id) => {
+      const value = Math.floor(Number($(id).value));
+      if (!(value > 0)) { toast('Informe um valor de moedas maior que zero.'); return null; }
+      return value;
+    };
+    const readShare = (id) => {
+      const value = Number($(id).value);
+      if (!(value >= 1 && value <= 100)) { toast('A parte deve ficar entre 1% e 100%.'); return null; }
+      return value;
+    };
+    const readTarget = (civSelectId, playerInputId) => {
+      const playerId = Number($(playerInputId).value);
+      if (playerId > 0) return { type: playerType, id: playerId };
+      const civIndex = $(civSelectId).value;
+      if (civIndex !== '' && civs[Number(civIndex)]) {
+        const civ = civs[Number(civIndex)];
+        return { type: civ.type || 'civilization', id: civ.id };
+      }
+      toast('Escolha uma civilização simulada ou informe o ID do jogador.');
+      return null;
+    };
+
+    $('geo-policy-apply').onclick = () => geoPost('/api/geopolitics/policy',
+      { policy: $('geo-policy').value }, '🧭 Política externa aplicada!', { method: 'PUT' });
+    $('geo-influence-optin').onchange = async (event) => {
+      const res = await onlineClient.geoInfluenceOptIn(event.target.checked);
+      toast(res.ok
+        ? (event.target.checked ? 'Você aparece no ranking de influência.' : 'Você saiu do ranking de influência.')
+        : (res.error || 'Não foi possível salvar.'));
+      if (!res.ok) event.target.checked = !event.target.checked;
+    };
+    bind('[data-geo-invest]', (b) => {
+      const coins = readCoins('geo-invest-coins');
+      if (coins === null) return;
+      const labels = { defesa: '🛡️ Investimento em defesa registrado!',
+        seguranca: '🚓 Investimento em segurança registrado!',
+        tecnologia: '🔬 Investimento em tecnologia registrado!' };
+      geoPost('/api/geopolitics/invest', { area: b.dataset.geoInvest, coins },
+        labels[b.dataset.geoInvest] || 'Investimento registrado!',
+        { sync: true, adopt: true });
+    });
+    bind('[data-geo-claim]', (b) => {
+      const territory = territories[Number(b.dataset.geoClaim)];
+      const sharePct = readShare(`geo-claim-share-${b.dataset.geoClaim}`);
+      if (!territory || sharePct === null) return;
+      geoPost(`/api/geopolitics/territories/${encodeURIComponent(territory.id)}/claim`,
+        { sharePct }, `🧭 Reivindicação de ${sharePct}% em ${territory.name} registrada!`);
+    });
+    bind('[data-geo-dispute]', (b) => {
+      const [action, index] = b.dataset.geoDispute.split(':');
+      const disp = disputes[Number(index)];
+      if (!disp) return;
+      const payload = { action };
+      if (action === 'negociar') {
+        const sharePct = readShare(`geo-dispute-share-${index}`);
+        if (sharePct === null) return;
+        payload.sharePct = sharePct;
+      }
+      const labels = { negociar: '🤝 Proposta de negociação enviada!',
+        aceitar: '✅ Disputa aceita!', recusar: '❌ Proposta recusada.',
+        mediar: '🕊️ Mediação registrada!', arbitrar: '⚖️ Arbitragem pedida!',
+        compartilhar: '🧩 Compartilhamento proposto!' };
+      geoPost(`/api/geopolitics/disputes/${encodeURIComponent(disp.id)}/action`,
+        payload, labels[action] || 'Ação registrada!');
+    });
+    bind('[data-geo-conflict]', (b) => {
+      const [action, index] = b.dataset.geoConflict.split(':');
+      const conflict = conflicts[Number(index)];
+      if (!conflict) return;
+      if (action === 'cessar' && !confirm('Cessar este conflito abstrato?')) return;
+      const labels = { cessar: '🕊️ Conflito cessado!', mediar: '🕊️ Mediação registrada!',
+        negociar: '🤝 Negociação proposta!' };
+      geoPost(`/api/geopolitics/conflicts/${encodeURIComponent(conflict.id)}/action`,
+        { action }, labels[action] || 'Ação registrada!');
+    });
+    $('geo-conflict-create').onclick = () => {
+      const target = readTarget('geo-conflict-civ', 'geo-conflict-player');
+      if (!target) return;
+      if (!confirm('Iniciar este conflito abstrato? Ele tem teto de impacto e cooldown, '
+        + 'e ninguém perde a cidade.')) return;
+      geoPost('/api/geopolitics/conflicts', {
+        targetType: target.type, targetId: target.id,
+        kind: $('geo-conflict-kind').value,
+        intensity: $('geo-conflict-intensity').value,
+        reason: $('geo-conflict-reason').value,
+      }, '💢 Conflito abstrato iniciado.');
+    };
+    bind('[data-geo-pact]', (b) => {
+      const [action, index] = b.dataset.geoPact.split(':');
+      const pact = pacts[Number(index)];
+      if (!pact) return;
+      if (action === 'sair' && !confirm('Sair deste pacto?')) return;
+      const labels = { aceitar: '✅ Pacto aceito!', recusar: '❌ Pacto recusado.',
+        sair: '🚪 Você saiu do pacto.' };
+      geoPost(`/api/geopolitics/pacts/${encodeURIComponent(pact.id)}/action`,
+        { action }, labels[action] || 'Ação registrada!');
+    });
+    $('geo-pact-create').onclick = () => {
+      const target = readTarget('geo-pact-civ', 'geo-pact-player');
+      if (!target) return;
+      geoPost('/api/geopolitics/pacts', {
+        counterpartyType: target.type, counterpartyId: target.id,
+        kind: $('geo-pact-kind').value,
+        durationDays: Math.max(1, Math.floor(Number($('geo-pact-days').value) || 30)),
+      }, '🤝 Pacto proposto!');
+    };
+    bind('[data-geo-vote]', (b) => {
+      const [vote, index] = b.dataset.geoVote.split(':');
+      const res = resolutions[Number(index)];
+      if (!res) return;
+      geoPost(`/api/geopolitics/assembly/resolutions/${encodeURIComponent(res.id)}/vote`,
+        { vote }, vote === 'sim' ? '✅ Voto sim registrado!' : '❌ Voto não registrado!');
+    });
+    bind('[data-geo-resolution-close]', (b) => {
+      const res = resolutions[Number(b.dataset.geoResolutionClose)];
+      if (!res) return;
+      if (!confirm('Encerrar a votação desta resolução?')) return;
+      geoPost(`/api/geopolitics/assembly/resolutions/${encodeURIComponent(res.id)}/close`,
+        {}, '🏛️ Votação encerrada.');
+    });
+    $('geo-resolution-create').onclick = () => {
+      if (!$('geo-resolution-title').value.trim()) { toast('Dê um título à proposta.'); return; }
+      geoPost('/api/geopolitics/assembly/resolutions', {
+        title: $('geo-resolution-title').value,
+        body: $('geo-resolution-body').value,
+        kind: $('geo-resolution-kind').value,
+      }, '🏛️ Proposta enviada à assembleia!');
+    };
+    bind('[data-geo-crisis-aid]', (b) => {
+      const crisis = crises[Number(b.dataset.geoCrisisAid)];
+      const coins = readCoins(`geo-crisis-coins-${b.dataset.geoCrisisAid}`);
+      if (!crisis || coins === null) return;
+      geoPost(`/api/geopolitics/crises/${encodeURIComponent(crisis.id)}/aid`,
+        { coins }, '❤️ Ajuda humanitária enviada!', { sync: true, adopt: true });
+    });
+    $('geo-appeal-create').onclick = () => {
+      const entityId = Number($('geo-appeal-entity').value);
+      if (!(entityId > 0)) { toast('Informe o ID do item da apelação.'); return; }
+      if (!$('geo-appeal-reason').value.trim()) { toast('Explique o motivo da apelação.'); return; }
+      geoPost('/api/geopolitics/appeals', {
+        kind: $('geo-appeal-kind').value, entityId,
+        reason: $('geo-appeal-reason').value,
+      }, '⚖️ Apelação enviada para análise.');
+    };
+  } catch (error) {
+    // Resposta inesperada do servidor não pode quebrar o painel Online.
+    onlineTabBody(`<div class="online-card"><h3>🧭 Geopolítica</h3>
+      <p class="online-error">Recebi uma resposta inesperada do servidor e não consegui
+      montar esta aba (${esc(error && error.message ? error.message : 'erro desconhecido')}).
+      As outras abas continuam funcionando.</p>
+      <div class="online-row"><button class="act-btn primary" id="geo-retry">Tentar de novo</button></div></div>`);
+    $('geo-retry').onclick = () => onlineRender();
+  }
 }
 
 // ---------- Fase 7: PWA instalável (só via HTTP(S)) ----------
