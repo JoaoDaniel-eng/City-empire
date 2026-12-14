@@ -428,13 +428,13 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('F14 servidor: versão 1.17.0-beta, schema v18, feature e mapa público', async () => {
-  assert.equal(BETA_VERSION, '1.18.0-beta');
-  assert.equal(SCHEMA_VERSION, 19);
+  assert.equal(BETA_VERSION, '1.19.0-beta');
+  assert.equal(SCHEMA_VERSION, 20);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.18.0-beta');
+  assert.equal(version.data.version, '1.19.0-beta');
   assert.equal(version.data.features.cosmicCooperation, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 19);
+  assert.equal(health.data.schemaVersion, 20);
   const map = await api('/api/cosmos/map');
   assert.equal(map.status, 200, JSON.stringify(map.data));
   assert.equal(map.data.systems.length, COSMOS_SYSTEMS_SERVER.length);
@@ -547,13 +547,13 @@ test('F14 servidor: cancelamento devolve escrow, admin, backup v11, exclusão', 
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 19);
+  assert.equal(backup.schemaVersion, 20);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all('SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 19);
+  assert.equal(Number(migrations[0].v), 20);
   await fresh.close();
   // Exclusão de conta devolve escrow aos contribuintes.
   const D = await register('diego@exemplo.com');

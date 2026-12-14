@@ -1,5 +1,34 @@
 # City Empire — Histórico de alterações
 
+## 1.19.0-beta — Fase 24, governança cósmica e ordem universal (14/12/2026)
+- **6 tipos de organizações interestelares** (federação, comunidade
+  econômica, organização científica, aliança comercial, instituição
+  ambiental, administrativa) com objetivos/regras próprios,
+  membros/representantes, identidade, histórico e civilizações
+  simuladas rotuladas sob as mesmas regras, sem vantagem.
+- **Assembleias e votação anti-manipulação**: quórum/maioria
+  qualificada/prazo por tipo, peso por tempo de adesão/idade da
+  conta/contribuição com teto de 1,75 e concentração ≤25% (4+
+  membros); **votação nunca transfere recursos automaticamente** —
+  orçamento aprovado apenas autoriza gasto explícito dentro do fundo.
+- **8 leis interestelares** (comércio, exploração, mineração,
+  colonização, ambiente, infraestrutura, ciência, circulação) com
+  consequências reais e limitadas explicadas antes/depois,
+  vigência, expiração e revogação por assembleia.
+- **Diplomacia avançada**: tratados com contraproposta, sanções
+  abstratas limitadas/reversíveis com teto coordenado de 15% e
+  disputas resolvidas sempre diplomaticamente (negociação,
+  mediação, arbitragem, administração compartilhada).
+- **Fundos coletivos transparentes** com ledger auditável, cotas só
+  com consentimento, investimentos autorizados e **6 projetos de
+  interesse coletivo** em escrow com benefícios proporcionais e
+  teto de 125%; servidor com escrow/idempotência/mutex e cleanup
+  devolvendo escrow/fundo.
+- **Segurança**: heurísticas sinalizam revisão humana sem punição
+  automática, com apelação; histórico diplomático completo.
+- Schema v20 aditivo; 18 testes novos (472 no total). Auditoria do
+  pacote 20–24 em `docs/AUDITORIA-PACOTE-20-24.md`.
+
 ## 1.18.0-beta — Fase 23, fenômenos cósmicos e ciência avançada (14/12/2026)
 - **10 fenômenos cósmicos fictícios/inspirados exploráveis** (nebulosa,
   sistema binário, pulsar, remanescente de supernova, estrela de

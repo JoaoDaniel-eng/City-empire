@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 const MIGRATIONS = [
   `
@@ -1685,6 +1685,154 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_phen23_contributions_project ON phen23_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_phen23_history_created ON phen23_history(id);
   `,
+  // Fase 24: governança cósmica/ordem universal (organizações
+  // interestelares, assembleias com peso anti-manipulação, leis,
+  // fundos com ledger, projetos em escrow, diplomacia, heurísticas
+  // sem punição automática). Migração apenas ADITIVA: tabelas
+  // gov24_* novas; civilizações simuladas vivem no world_state.
+  `
+  CREATE TABLE IF NOT EXISTS gov24_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    share_opt_in INTEGER NOT NULL DEFAULT 0,
+    declared_stage INTEGER NOT NULL DEFAULT 0,
+    declared_orgs INTEGER NOT NULL DEFAULT 0,
+    declared_laws INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_orgs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    motto TEXT,
+    quorum_pct INTEGER NOT NULL DEFAULT 50,
+    approval_pct INTEGER NOT NULL DEFAULT 55,
+    vote_days INTEGER NOT NULL DEFAULT 7,
+    dues_day INTEGER NOT NULL DEFAULT 0,
+    fund_balance INTEGER NOT NULL DEFAULT 0,
+    authorized_budget INTEGER NOT NULL DEFAULT 0,
+    leader_id INTEGER NOT NULL,
+    leader_since INTEGER NOT NULL,
+    leader_terms INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_members (
+    org_id INTEGER NOT NULL REFERENCES gov24_orgs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL DEFAULT 'representante',
+    representative TEXT,
+    joined_at INTEGER NOT NULL,
+    contributed INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (org_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS gov24_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES gov24_orgs(id) ON DELETE CASCADE,
+    proposer_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    payload_json TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    result TEXT
+  );
+  CREATE TABLE IF NOT EXISTS gov24_votes (
+    proposal_id INTEGER NOT NULL REFERENCES gov24_proposals(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    vote TEXT NOT NULL,
+    weight INTEGER NOT NULL DEFAULT 0,
+    flips INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (proposal_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS gov24_laws (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES gov24_orgs(id) ON DELETE CASCADE,
+    law_id TEXT NOT NULL,
+    area TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'enacted',
+    enacted_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES gov24_orgs(id) ON DELETE CASCADE,
+    actor_id INTEGER,
+    kind TEXT NOT NULL,
+    amount INTEGER NOT NULL DEFAULT 0,
+    balance_after INTEGER NOT NULL DEFAULT 0,
+    note TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES gov24_orgs(id) ON DELETE CASCADE,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS gov24_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES gov24_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_agreements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    subtype TEXT NOT NULL,
+    from_id INTEGER NOT NULL,
+    to_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    payload_json TEXT,
+    ends_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_flags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    detail TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    appeal TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS gov24_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_gov24_members_user ON gov24_members(user_id);
+  CREATE INDEX IF NOT EXISTS idx_gov24_proposals_org ON gov24_proposals(org_id, status);
+  CREATE INDEX IF NOT EXISTS idx_gov24_votes_proposal ON gov24_votes(proposal_id);
+  CREATE INDEX IF NOT EXISTS idx_gov24_ledger_org ON gov24_ledger(org_id, id);
+  CREATE INDEX IF NOT EXISTS idx_gov24_projects_org ON gov24_projects(org_id, status);
+  CREATE INDEX IF NOT EXISTS idx_gov24_contributions_project ON gov24_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_gov24_agreements_parties ON gov24_agreements(from_id, to_id, status);
+  CREATE INDEX IF NOT EXISTS idx_gov24_flags_user ON gov24_flags(user_id, status);
+  CREATE INDEX IF NOT EXISTS idx_gov24_history_created ON gov24_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1729,7 +1877,11 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 22 (megaconstruções): tabelas com id gerado pelo banco
   'mega22_projects', 'mega22_contributions', 'mega22_history',
   // Fase 23 (fenômenos/ciência): tabelas com id gerado pelo banco
-  'phen23_projects', 'phen23_contributions', 'phen23_history']);
+  'phen23_projects', 'phen23_contributions', 'phen23_history',
+  // Fase 24 (governança cósmica): tabelas com id gerado pelo banco
+  'gov24_orgs', 'gov24_proposals', 'gov24_laws', 'gov24_ledger',
+  'gov24_projects', 'gov24_contributions', 'gov24_agreements',
+  'gov24_flags', 'gov24_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

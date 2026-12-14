@@ -624,9 +624,9 @@ async function scienceOf(token) {
 }
 
 test('F23 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.18.0-beta');
-  assert.equal(BETA_VERSION, '1.18.0-beta');
-  assert.equal(SCHEMA_VERSION, 19);
+  assert.equal(CLIENT_VERSION, '1.19.0-beta');
+  assert.equal(BETA_VERSION, '1.19.0-beta');
+  assert.equal(SCHEMA_VERSION, 20);
   assert.equal(Object.keys(PHEN23_KINDS_SERVER).length, 4);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -638,8 +638,8 @@ test('F23 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana23@exemplo.com');
   userB = await register('bia23@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.18.0-beta');
-  assert.equal(health.data.schemaVersion, 19);
+  assert.equal(health.data.version, '1.19.0-beta');
+  assert.equal(health.data.schemaVersion, 20);
   const version = await api('/api/version');
   assert.equal(version.data.features.cosmicPhenomena, true);
   const report = await api('/api/phenomena/report');
@@ -806,12 +806,12 @@ test('F23 backup v19 inclui tabelas phen23_* e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 19);
+  assert.equal(backup.schemaVersion, 20);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 19);
+  assert.equal(Number(migrations[0].v), 20);
   server.close();
 });

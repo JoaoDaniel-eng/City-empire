@@ -76,6 +76,11 @@ export const BACKUP_TABLES = [
   // Fase 23 (fenômenos/ciência; projetos antes das contribuições)
   'phen23_settings', 'phen23_profiles', 'phen23_projects',
   'phen23_contributions', 'phen23_history',
+  // Fase 24 (governança cósmica; pais antes dos filhos)
+  'gov24_settings', 'gov24_profiles', 'gov24_orgs', 'gov24_members',
+  'gov24_proposals', 'gov24_votes', 'gov24_laws', 'gov24_ledger',
+  'gov24_projects', 'gov24_contributions', 'gov24_agreements',
+  'gov24_flags', 'gov24_history',
 ];
 
 function checksumOf(tables) {

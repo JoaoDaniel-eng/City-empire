@@ -609,9 +609,19 @@ export function civilizationClassification(state, now) {
     integracao: roundC(clampC(logScale(sp.counters.tradeVolume + co.counters.tradeVolume, 2000000) * 0.6
       + sp.routes.length * 3 + co.interstellarRoutes.length * 5
       + co.agreements.length * 3
+      // Fase 24: organizações/tratados interestelares somam integração.
+      + Math.min(12, ((state.governance24 && state.governance24.counters
+        && state.governance24.counters.orgsJoined) || 0) * 2
+        + ((state.governance24 && state.governance24.counters
+          && state.governance24.counters.treaties) || 0) * 2)
       + ((state.expansion && state.expansion.routes) || []).length * 3
       + ((state.expansion && state.expansion.hubs) || []).length * 2, 0, 100)),
     administracao: roundC(clampC((state.managers || []).length * 6
+      // Fase 24: leis/projetos coletivos somam administração (teto).
+      + Math.min(10, ((state.governance24 && state.governance24.counters
+        && state.governance24.counters.lawsEnacted) || 0) * 2
+        + ((state.governance24 && state.governance24.counters
+          && state.governance24.counters.projectsDone) || 0) * 2)
       + sp.colonies.reduce((s, c) => s + c.adminLevel, 0) * 2
       + (co.discoveries.done.includes('computacao_avancada') ? 15 : 0)
       + builtTotal * 3, 0, 100)),

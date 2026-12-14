@@ -347,6 +347,11 @@ export const MISSION_I18N = {
   a_phen23_pesquisa: ['🧪 Knowledge frontier', 'Complete 4 long Phase 23 research projects', '🧪 Frontera del conocimiento', 'Completa 4 investigaciones largas de la Fase 23'],
   a_phen23_descoberta: ['✨ Rare discovery', 'Register 2 non-repeatable rare discoveries', '✨ Descubrimiento raro', 'Registra 2 descubrimientos raros no repetibles'],
   a_phen23_colaborativa: ['🤝 Science without borders', 'Complete 1 collaborative science project', '🤝 Ciencia sin fronteras', 'Completa 1 proyecto de ciencia colaborativa'],
+  a_gov24_org: ['🏛️ Universal order', 'Join or found 2 interstellar organizations', '🏛️ Orden universal', 'Únete o funda 2 organizaciones interestelares'],
+  a_gov24_lei: ['📜 Cosmic legislator', 'Pass 2 interstellar laws in assembly', '📜 Legislador cósmico', 'Aprueba 2 leyes interestelares en asamblea'],
+  a_gov24_projeto: ['🏗️ Collective interest', 'Complete 1 interstellar collective project', '🏗️ Interés colectivo', 'Completa 1 proyecto colectivo interestelar'],
+  a_gov24_tratado: ['🤝 Advanced diplomacy', 'Sign 2 interstellar treaties', '🤝 Diplomacia avanzada', 'Firma 2 tratados interestelares'],
+  a_gov24_voto: ['🗳️ Voice in the assembly', 'Vote in 5 interstellar assemblies', '🗳️ Voz en la asamblea', 'Vota en 5 asambleas interestelares'],
 };
 
 let currentLanguage = 'pt-BR';

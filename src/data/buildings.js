@@ -257,6 +257,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_phen23_pesquisa', title: '🧪 Fronteira do conhecimento', desc: 'Conclua 4 pesquisas longas da Fase 23', metric: 'phen23Research', target: 4, rewardCoins: 320000, rewardGems: 140 },
   { id: 'a_phen23_descoberta', title: '✨ Descoberta rara', desc: 'Registre 2 descobertas raras não repetitivas', metric: 'phen23Discoveries', target: 2, rewardCoins: 400000, rewardGems: 170 },
   { id: 'a_phen23_colaborativa', title: '🤝 Ciência sem fronteiras', desc: 'Conclua 1 projeto de ciência colaborativa', metric: 'phen23Joint', target: 1, rewardCoins: 350000, rewardGems: 150 },
+  { id: 'a_gov24_org', title: '🏛️ Ordem universal', desc: 'Adira ou funde 2 organizações interestelares', metric: 'gov24Orgs', target: 2, rewardCoins: 250000, rewardGems: 110 },
+  { id: 'a_gov24_lei', title: '📜 Legislador cósmico', desc: 'Aprove 2 leis interestelares em assembleia', metric: 'gov24Laws', target: 2, rewardCoins: 300000, rewardGems: 130 },
+  { id: 'a_gov24_projeto', title: '🏗️ Interesse coletivo', desc: 'Conclua 1 projeto coletivo interestelar', metric: 'gov24Projects', target: 1, rewardCoins: 350000, rewardGems: 150 },
+  { id: 'a_gov24_tratado', title: '🤝 Diplomacia avançada', desc: 'Assine 2 tratados interestelares', metric: 'gov24Treaties', target: 2, rewardCoins: 280000, rewardGems: 120 },
+  { id: 'a_gov24_voto', title: '🗳️ Voz na assembleia', desc: 'Vote em 5 assembleias interestelares', metric: 'gov24Votes', target: 5, rewardCoins: 200000, rewardGems: 90 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

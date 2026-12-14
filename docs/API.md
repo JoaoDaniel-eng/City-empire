@@ -607,3 +607,58 @@ sincronizado. Schema v19 aditivo (`phen23_*`). Feature flag:
 | POST | `/api/phenomena/projects/:id/resume` | Retomar (dono), sem custo |
 | POST | `/api/phenomena/projects/:id/cancel` | Cancelar (dono) devolvendo 90% do escrow proporcional |
 | GET | `/api/admin/phenomena/summary` | (admin) Resumo de fenômenos/ciência e contagens |
+
+## Fase 24 — governança cósmica e ordem universal
+
+As 6 civilizações simuladas rotuladas participam de 6 organizações
+interestelares simuladas (uma por tipo) sob os mesmos quóruns,
+pesos e tetos do jogador, sem vantagem; `/api/world` expõe a visão
+em `governance`. Entre jogadores reais: organizações com fundo
+coletivo e ledger auditável (saldo após cada operação), assembleias
+com quórum/maioria/prazo e peso anti-manipulação (idade da conta e
+tempo de adesão 0,25→0,5→1, contribuição até +0,5,
+representante/líder +0,25, teto 1,75 e concentração ≤25% com 4+
+membros; abaixo disso 100/n). **Votação nunca transfere recursos
+automaticamente**: orçamento aprovado apenas autoriza; gastar exige
+ação explícita dentro do saldo contribuído voluntariamente, com
+teto de 60% do fundo por operação. Leis vigentes têm efeitos reais
+limitados na camada (ex.: comércio justo reduz taxa de projetos de
+10% para 5%). Projetos coletivos em escrow com shares
+proporcionais; conclusão divide prestígio não comprável, ciência no
+pool existente e excedente; cancelar/expirar devolve 90% (95% com
+comércio justo). Tratados aceitam contraproposta; sanções abstratas
+têm teto coordenado de 15% e são reversíveis; disputas resolvem
+diplomaticamente. Heurísticas geram flags para revisão humana sem
+punição automática, com apelação e revisão admin. Cleanup de conta
+liquida projetos, devolve escrow e dissolve organizações próprias
+distribuindo o fundo. Ranking só com opt-in; estágio/organizações/
+leis declarados são lidos do save sincronizado. Schema v20 aditivo
+(`gov24_*`). Feature flag: `cosmicGovernance`. ~Zero jogadores
+reais, declarado nas respostas.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/governance` | (público) Organizações/civilizações simuladas, catálogos, regras e estabilidade |
+| GET | `/api/governance/report` | (público) Mesmo relatório de governança do servidor |
+| GET | `/api/governance/civilizations/:id` | (público) Detalhe de uma civilização simulada |
+| GET | `/api/governance/overview` | Meu prestígio/opt-ins/dados do save, organizações, propostas, projetos, acordos, flags, histórico e ranking opt-in |
+| POST | `/api/governance/privacy` | Opt-in de ranking |
+| POST | `/api/governance/orgs` | Fundar organização (tipo/nome/moedas ao fundo), idempotente |
+| POST | `/api/governance/orgs/:id/join` / `leave` | Aderir / sair (liderança com membros não abandona) |
+| POST | `/api/governance/orgs/:id/contribute` | Contribuir voluntariamente ao fundo, idempotente, com tetos |
+| POST | `/api/governance/orgs/:id/representative` | Definir representante |
+| POST | `/api/governance/orgs/:id/proposals` | Propor lei/revogação/orçamento/projeto/regulamento/eleição |
+| POST | `/api/governance/orgs/:id/projects` | Criar projeto coletivo (moedas próprias e/ou fatia autorizada do fundo), idempotente |
+| POST | `/api/governance/proposals/:id/vote` | Votar sim/não/abstenção (trocável até encerrar) |
+| POST | `/api/governance/proposals/:id/close` | Encerrar assembleia (prazo ou todos votaram) |
+| POST | `/api/governance/projects/:id/contribute` | Contribuir em escrow, idempotente |
+| POST | `/api/governance/projects/:id/cancel` | Cancelar (liderança) devolvendo 90%/95% do escrow |
+| POST | `/api/governance/treaties` | Propor tratado a outro jogador |
+| POST | `/api/governance/agreements/:id/respond` | Aceitar/contrapropor/recusar tratado |
+| POST | `/api/governance/agreements/:id/lift` | Levantar sanção / encerrar tratado |
+| POST | `/api/governance/agreements/:id/resolve` | Resolver disputa diplomaticamente |
+| POST | `/api/governance/sanctions` | Sanção abstrata limitada (teto coordenado de 15%) |
+| POST | `/api/governance/disputes` | Abrir disputa diplomática |
+| POST | `/api/governance/flags/:id/appeal` | Apelar de flag de heurística |
+| GET | `/api/admin/governance/summary` | (admin) Resumo de governança e contagens |
+| POST | `/api/admin/governance/flags/:id/review` | (admin) Revisar flag (arquivar/manter aviso, sem punição automática) |

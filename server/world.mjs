@@ -66,6 +66,8 @@ import { tickMegastructures, megastructuresView }
   from './megastructures.mjs';
 import { ensurePhenomenaState, tickPhenomena, phenomenaView }
   from './phenomena.mjs';
+import { ensureGovernanceState, tickGovernance, governanceView }
+  from './governance.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -835,6 +837,9 @@ function tickDay(state, history) {
   // Fase 23: fenômenos/ciência das civilizações simuladas no mesmo
   // catálogo/tetos — agregado e determinístico.
   tickPhenomena(state, history);
+  // Fase 24: governança cósmica das civilizações simuladas nas
+  // mesmas regras/tetos — agregado e determinístico.
+  tickGovernance(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1137,6 +1142,38 @@ export function validateWorldState(state) {
       bad('phenomena23.history acima do teto');
     }
   }
+  // Fase 24 (quando presente): contadores/prestígio dentro dos tetos.
+  if (state.governance24 && state.governance24.civs) {
+    for (const [civId, rec] of Object.entries(state.governance24.civs)) {
+      if (!(rec.organizations >= 0 && rec.organizations <= 4)) {
+        bad(`governance24.${civId}.organizations fora do teto`);
+      }
+      if (!(rec.laws >= 0 && rec.laws <= 8)) {
+        bad(`governance24.${civId}.laws fora do teto`);
+      }
+      if (!(rec.contributed >= 0)) {
+        bad(`governance24.${civId}.contributed negativo`);
+      }
+      if (!(rec.prestige >= 0)) {
+        bad(`governance24.${civId}.prestige negativo`);
+      }
+    }
+    if (Array.isArray(state.governance24.history)
+        && state.governance24.history.length > 200) {
+      bad('governance24.history acima do teto');
+    }
+    if (Array.isArray(state.governance24.orgs)) {
+      for (const org of state.governance24.orgs) {
+        if (!(org.fundBalance >= 0
+          && org.fundBalance <= 200000000)) {
+          bad(`governance24.${org.id}.fundBalance fora do teto`);
+        }
+        if (!(org.stability >= 0 && org.stability <= 100)) {
+          bad(`governance24.${org.id}.stability fora do teto`);
+        }
+      }
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1198,6 +1235,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     megastructures: megastructuresView(state),
     // Fase 23: fenômenos/ciência das civilizações simuladas.
     phenomena: phenomenaView(state),
+    // Fase 24: governança cósmica das civilizações simuladas.
+    governance: governanceView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,

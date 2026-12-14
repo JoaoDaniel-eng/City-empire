@@ -108,6 +108,15 @@ import {
   planPhen23Joint, contributePhen23Joint, fundPhen23JointStage,
   setPhen23JointStatus, respondPhen23Event,
 } from '../core/phenomena.js';
+import {
+  gov24Panel, joinGov24Org, leaveGov24Org, foundGov24Org,
+  setGov24DuesConsent, contributeGov24Fund, investGov24Fund,
+  proposeGov24, voteGov24, closeGov24Proposal, createGov24Project,
+  contributeGov24Project, fundGov24ProjectFromFund,
+  cancelGov24Project, proposeGov24Treaty, respondGov24Treaty,
+  endGov24Treaty, applyGov24Sanction, liftGov24Sanction,
+  openGov24Dispute, resolveGov24Dispute, appealGov24Flag,
+} from '../core/governance.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1864,6 +1873,7 @@ const WORLD_TABS = [
   ['posplanetaria21', '🌌 Pós-planetária'],
   ['megaconstrucoes22', '🏗️ Megaconstruções'],
   ['fenomenos23', '🔭 Fenômenos & ciência'],
+  ['governanca24', '🏛️ Governança cósmica'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -4088,6 +4098,264 @@ function renderPhen23(body, now) {
 }
 
 
+// ---------- Fase 24: governança cósmica e ordem universal (offline) ----------
+function renderGov24(body, now) {
+  const p = gov24Panel(state, now);
+  const rep = p.report;
+  const enc = (v) => encodeURIComponent(v);
+  let html = `<p class="stat-rows">🏛️ <b>Governança cósmica & ordem universal</b>
+    · dia ${fmt(p.day)} · organizações <b>${rep.organizations}</b>
+    (suas <b>${rep.myOrganizations}</b>) · leis vigentes <b>${rep.lawsActive}</b>
+    · assembleias abertas <b>${rep.proposalsOpen}</b>
+    · projetos coletivos <b>${rep.projectsActive}</b> ativos/${rep.projectsDone} concluídos
+    · tratados <b>${rep.treatiesActive}</b> · prestígio <b>${fmt(p.prestige)}</b> (não comprável)<br>
+    ⚖️ Estabilidade universal <b>${rep.stability}/100</b> · fundos coletivos 🪙 <b>${fmt(rep.fundTotal)}</b>
+    · efeitos diários: receita 🪙 ${fmt(p.effects.benefitDay)} − custos 🪙 ${fmt(p.effects.costDay)}
+    = líquido 🪙 <b>${fmt(p.effects.netDay)}</b>${p.effects.scienceDay ? ` · +${p.effects.scienceDay} ciência/dia` : ''}</p>
+    <p class="online-note">${escHtml(p.honestyNote)}</p>
+    <p class="online-note">🗳️ ${escHtml(p.voteRule)}</p>
+    <p class="online-note">💰 ${escHtml(p.fundRule)}</p>
+    <p class="online-note">🛡️ ${escHtml(p.securityRule)}</p>
+    ${p.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    <div class="section-title">✅ Consentimento de cotas</div>
+    <p class="stat-rows">Cotas automáticas: <b>${p.consent.autoDues ? `autorizadas até 🪙 ${fmt(p.consent.duesCapDay)}/dia` : 'desligadas (nada é debitado sem você)'}</b></p>
+    <div class="panel-actions">
+      <button class="act-btn primary" id="gov24-dues-on">Autorizar cotas até 🪙 20.000/dia</button>
+      <button class="act-btn" id="gov24-dues-off">Desligar cotas automáticas</button>
+    </div>`;
+  html += `<div class="section-title">🏛️ Organizações interestelares</div>`;
+  for (const org of p.organizations) {
+    const weights = org.weights.map((w) => {
+      const member = org.members.find((m) => m.id === w.memberId);
+      return `${escHtml(member ? member.name : w.memberId)} · ${escHtml(member ? member.representative : '')} · peso ${w.cappedWeight} (${w.sharePct}%)`;
+    }).join('<br>');
+    const myActions = org.mine
+      ? `<button class="act-btn primary" data-gov24-contribute="${enc(org.id)}">Contribuir 🪙 500.000 ao fundo</button>
+         <button class="act-btn" data-gov24-budget="${enc(org.id)}">Propor orçamento 🪙 2.000.000</button>
+         <button class="act-btn" data-gov24-election="${enc(org.id)}">Propor minha eleição</button>
+         ${org.def.lawAreas.map((area) => {
+           const law = p.lawsCatalog.find((l) => l.area === area
+             && !org.laws.some((x) => x.lawId === l.id && x.status === 'enacted'));
+           return law ? `<button class="act-btn" data-gov24-law="${enc(org.id)}|${law.id}">Propor lei: ${escHtml(law.name)}</button>` : '';
+         }).join('')}
+         ${org.laws.filter((l) => l.status === 'enacted').map((l) =>
+           `<button class="act-btn" data-gov24-revoke="${enc(org.id)}|${l.lawId}">Propor revogação: ${escHtml(l.def.name)}</button>`).join('')}
+         ${org.def.projectKinds.map((kind) =>
+           `<button class="act-btn" data-gov24-project-create="${enc(org.id)}|${kind}">Projeto: ${escHtml(p.projectKinds[kind].name)}</button>`).join('')}
+         <button class="act-btn" data-gov24-invest="${enc(org.id)}">Investir 🪙 500.000 do fundo (autorizado)</button>
+         <button class="act-btn" data-gov24-leave="${enc(org.id)}">Sair</button>`
+      : `<button class="act-btn primary" data-gov24-join="${enc(org.id)}" ${org.gate.ok ? '' : 'disabled'}>Aderir com representante</button>`;
+    html += worldCard(`${escHtml(org.name)} <span class="online-note">(${escHtml(org.def.name)}${org.mine ? ' · você é membro' : ''})</span>`,
+      `“${escHtml(org.motto)}” · Objetivo: ${escHtml(org.objective)}<br>
+       Regras: ${org.rules.map(escHtml).join(' · ')}<br>
+       Liderança: <b>${escHtml((org.members.find((m) => m.id === org.leaderId) || {}).name || org.leaderId)}</b>
+       (mandato desde o dia ${fmt(org.leaderSinceDay)}, ${org.leaderTerms} mandato(s), máx 2)
+       · quórum ${org.quorumPct}% · maioria ${org.approvalPct}% · prazo ${org.voteDays} dias
+       · cota 🪙 ${fmt(org.duesDay)}/dia (só com consentimento)<br>
+       💰 Fundo coletivo 🪙 <b>${fmt(org.fund.balance)}</b> · orçamento autorizado 🪙 ${fmt(org.fund.authorizedBudget)}
+       · estabilidade <b>${org.stabilityInfo.score}/100</b> · maior peso ${org.stabilityInfo.maxWeightSharePct}% (teto 25%)<br>
+       Membros/representantes/pesos:<br>${weights}
+       ${org.gate.ok || org.mine ? '' : `<br>⛔ Requer: ${escHtml(org.gate.missing.join('; '))}`}
+       ${org.ledger.length ? `<br><span class="online-note">Ledger recente: ${org.ledger.slice(0, 4).map((e) => `dia ${fmt(e.day)} ${escHtml(e.kind)} ${e.amount >= 0 ? '+' : ''}🪙 ${fmt(e.amount)} → saldo 🪙 ${fmt(e.balanceAfter)}`).join(' · ')}</span>` : ''}`,
+      myActions);
+  }
+  html += `<div class="section-title">🌱 Fundar organização</div>
+    <div class="panel-actions">${Object.entries(p.orgTypes).map(([type, def]) =>
+      `<button class="act-btn" data-gov24-found="${type}">Fundar ${escHtml(def.name)} · 🪙 ${fmt(def.foundingCost)} ao fundo</button>`).join('')}</div>
+    <p class="online-note">A contribuição fundadora entra no fundo coletivo (ledger); civilizações simuladas afins podem aderir sob as mesmas regras.</p>`;
+  html += `<div class="section-title">🗳️ Assembleias e votações</div>`
+    + (p.proposals.map((proposal) => worldCard(
+      `${escHtml(proposal.title)} <span class="online-note">(${escHtml(proposal.orgName)} · ${escHtml(proposal.status)})</span>`,
+      `Prazo até o dia ${fmt(proposal.endsDay)} · placar sim ${proposal.tally ? proposal.tally.yes : 0}
+       × não ${proposal.tally ? proposal.tally.no : 0} × abstenção ${proposal.tally ? proposal.tally.abstain : 0}
+       · quórum ${proposal.tally ? proposal.tally.quorumPct : 0}%/${proposal.tally ? proposal.tally.quorumNeededPct : 0}%
+       · maioria ${proposal.tally ? proposal.tally.approvalPct : 0}%/${proposal.tally ? proposal.tally.approvalNeededPct : 0}%
+       ${proposal.myVote ? `· seu voto: <b>${escHtml(proposal.myVote)}</b>` : ''}
+       ${proposal.result ? `<br>${escHtml(proposal.result)}` : ''}
+       <br><span class="online-note">Votar nunca transfere recursos; orçamento aprovado só autoriza gasto futuro.</span>`,
+      proposal.status === 'open'
+        ? `<button class="act-btn primary" data-gov24-vote="${enc(proposal.id)}|sim">Votar sim</button>
+           <button class="act-btn" data-gov24-vote="${enc(proposal.id)}|nao">Votar não</button>
+           <button class="act-btn" data-gov24-vote="${enc(proposal.id)}|abstencao">Abstenção</button>
+           <button class="act-btn" data-gov24-close="${enc(proposal.id)}">Encerrar (prazo/todos votaram)</button>`
+        : '')).join('')
+      || '<p class="online-note">Nenhuma assembleia ainda. Adira a uma organização e proponha uma lei, orçamento ou projeto.</p>');
+  html += `<div class="section-title">📜 Legislação interestelar</div>`
+    + (p.laws.map((law) => `<p class="stat-rows"><b>${escHtml(law.def.name)}</b>
+      (${escHtml(p.lawAreas[law.def.area])} · ${escHtml(law.orgName)} · ${escHtml(law.status)}
+      · vigência até o dia ${fmt(law.expiresDay)})<br>
+      <span class="online-note">${escHtml(law.def.desc)} Consequências: ${escHtml(law.explanation)}</span></p>`).join('')
+      || '<p class="online-note">Nenhuma lei registrada.</p>');
+  html += `<div class="section-title">🏗️ Projetos de interesse coletivo</div>`
+    + (p.projects.map((project) => worldCard(
+      `${escHtml(project.name)} <span class="online-note">(${escHtml(project.orgName)} · ${escHtml(project.status)})</span>`,
+      `${escHtml(project.def.desc)}<br>Escrow 🪙 ${fmt(project.escrow)} de 🪙 ${fmt(project.goalCoins)}
+       (${project.progressPct}%) · gasto 🪙 ${fmt(project.spent)} · benefícios pagos 🪙 ${fmt(project.benefitPaid)}
+       (teto 125% da meta)<br>Shares: ${project.shares.map((s) => `${escHtml(s.id)} ${s.sharePct}%`).join(' · ') || '—'}`,
+      project.status === 'planning'
+        ? `<button class="act-btn primary" data-gov24-project-contribute="${enc(project.id)}">Contribuir escrow 🪙 1.000.000</button>
+           <button class="act-btn" data-gov24-project-fund="${enc(project.id)}">Financiar 🪙 1.000.000 do fundo autorizado</button>
+           <button class="act-btn" data-gov24-project-cancel="${enc(project.id)}">Cancelar (reembolso 90%)</button>`
+        : '')).join('')
+      || '<p class="online-note">Nenhum projeto coletivo ainda.</p>');
+  html += `<div class="section-title">🤝 Diplomacia avançada</div>`;
+  for (const civ of p.npc) {
+    html += worldCard(`${escHtml(civ.name)} <span class="online-note">(simulada · relação ${civ.relation})</span>`,
+      `Organizações ${civ.organizations} · lideranças ${civ.leaderships} · contribuído 🪙 ${fmt(civ.contributed)} · prestígio ${civ.prestige}<br>
+       <span class="online-note">${escHtml(civ.note)}</span>`,
+      `${Object.entries(p.treatyKinds).map(([kind, def]) =>
+        `<button class="act-btn" data-gov24-treaty="${civ.id}|${kind}">${escHtml(def.name)}</button>`).join('')}
+       <button class="act-btn" data-gov24-dispute="${civ.id}">Abrir disputa diplomática</button>
+       <button class="act-btn" data-gov24-sanction="${civ.id}">Sanção abstrata nível 1 (4%, reversível)</button>`);
+  }
+  if (p.treaties.length) {
+    html += `<div class="section-title">📜 Tratados</div>`
+      + p.treaties.map((t) => worldCard(
+        `${escHtml(t.def.name)} — ${escHtml(t.civName)} (simulada) <span class="online-note">(${escHtml(t.status)})</span>`,
+        `Termos: ${t.terms.durationDays} dias · custo 🪙 ${fmt(t.terms.dailyCost)}/dia · benefício 🪙 ${fmt(t.terms.dailyBenefit)}/dia
+         ${t.terms.scienceDay ? `· +${t.terms.scienceDay} ciência/dia` : ''}
+         ${t.counterTerms ? `<br>Contraproposta: ${t.counterTerms.durationDays} dias · custo 🪙 ${fmt(t.counterTerms.dailyCost)}/dia · benefício 🪙 ${fmt(t.counterTerms.dailyBenefit)}/dia` : ''}
+         <br><span class="online-note">${escHtml(t.note || t.def.desc)}</span>`,
+        t.status === 'counter'
+          ? `<button class="act-btn primary" data-gov24-treaty-accept="${enc(t.id)}">Aceitar contraproposta</button>
+             <button class="act-btn" data-gov24-treaty-reject="${enc(t.id)}">Recusar</button>`
+          : t.status === 'active'
+            ? `<button class="act-btn" data-gov24-treaty-end="${enc(t.id)}">Encerrar tratado</button>` : '')).join('');
+  }
+  if (p.sanctions.length) {
+    html += `<div class="section-title">⚖️ Sanções abstratas (teto coordenado 15%)</div>`
+      + p.sanctions.map((s) => `<p class="stat-rows">${escHtml(s.fromId)} → ${escHtml(s.toId)}
+        · ${s.pct}% · ${escHtml(s.status)} · até o dia ${fmt(s.endsDay)} · custo acumulado 🪙 ${fmt(s.totalCost)}
+        ${s.status === 'active' ? `<button class="act-btn" data-gov24-sanction-lift="${enc(s.id)}">Levantar (reverter)</button>` : ''}</p>`).join('');
+  }
+  if (p.disputes.length) {
+    html += `<div class="section-title">🕊️ Disputas (resolução sempre diplomática)</div>`
+      + p.disputes.map((d) => worldCard(
+        `${escHtml(d.topic)} — ${escHtml(d.civName)} (simulada) <span class="online-note">(${escHtml(d.status)})</span>`,
+        escHtml(d.resolution || 'Negocie, peça mediação, arbitragem ou administração compartilhada.'),
+        d.status !== 'resolved'
+          ? `<button class="act-btn primary" data-gov24-dispute-resolve="${enc(d.id)}|negociar">Negociar 50%</button>
+             <button class="act-btn" data-gov24-dispute-resolve="${enc(d.id)}|mediacao">Mediação</button>
+             <button class="act-btn" data-gov24-dispute-resolve="${enc(d.id)}|arbitragem">Arbitragem</button>
+             <button class="act-btn" data-gov24-dispute-resolve="${enc(d.id)}|compartilhada">Administração compartilhada</button>`
+          : '')).join('');
+  }
+  html += `<div class="section-title">🛡️ Segurança e apelações</div>`
+    + (p.security.flags.map((flag) => `<p class="stat-rows"><b>${escHtml(flag.kind)}</b>
+      · ${escHtml(flag.status)} · dia ${fmt(flag.day)}<br>
+      <span class="online-note">${escHtml(flag.detail)}</span>
+      ${flag.status === 'open' ? `<button class="act-btn" data-gov24-appeal="${enc(flag.id)}">Apelar</button>` : ''}</p>`).join('')
+      || '<p class="online-note">Nenhuma sinalização. Heurísticas só sinalizam para revisão, sem punição automática.</p>');
+  if (p.series.length) {
+    html += `<div class="section-title">📈 Série mensal de estabilidade</div>`
+      + p.series.slice(0, 8).map((s) => `<p class="stat-rows">Dia ${fmt(s.day)}:
+        estabilidade ${s.stability}/100 · fundos 🪙 ${fmt(s.fundTotal)} · leis ${s.laws}</p>`).join('');
+  }
+  html += `<div class="section-title">📜 Histórico diplomático completo</div>`
+    + (p.history.slice(0, 30).map((h) => `<p class="stat-rows">Dia ${fmt(h.day)}
+      <span class="online-note">[${escHtml(h.category)}]</span> <b>${escHtml(h.title)}</b><br>
+      <span class="online-note">${escHtml(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `<p class="online-note">Governança entre jogadores reais: Online → 🏛️ Governança (servidor autoritativo, escrow/idempotência). ~Zero jogadores reais hoje.</p>`;
+  body.innerHTML = html;
+  const dec = (v) => decodeURIComponent(v);
+  const bind = (selector, fn) => body.querySelectorAll(selector)
+    .forEach((btn) => { btn.onclick = () => fn(btn); });
+  const duesOn = body.querySelector('#gov24-dues-on');
+  if (duesOn) duesOn.onclick = () => worldAct(
+    setGov24DuesConsent(state, true, 20000, Date.now()),
+    'Cotas consentidas com teto. ✅');
+  const duesOff = body.querySelector('#gov24-dues-off');
+  if (duesOff) duesOff.onclick = () => worldAct(
+    setGov24DuesConsent(state, false, 0, Date.now()),
+    'Cotas automáticas desligadas.');
+  bind('[data-gov24-join]', (btn) => worldAct(joinGov24Org(state,
+    dec(btn.dataset.gov24Join), {}, Date.now()), 'Adesão registrada. 🏛️'));
+  bind('[data-gov24-leave]', (btn) => worldAct(leaveGov24Org(state,
+    dec(btn.dataset.gov24Leave), Date.now()), 'Saída registrada.'));
+  bind('[data-gov24-found]', (btn) => worldAct(foundGov24Org(state,
+    btn.dataset.gov24Found, {}, Date.now()), 'Organização fundada! 🏛️'));
+  bind('[data-gov24-contribute]', (btn) => worldAct(
+    contributeGov24Fund(state, dec(btn.dataset.gov24Contribute),
+      500000, Date.now()), 'Contribuição ao fundo registrada. 💰'));
+  bind('[data-gov24-budget]', (btn) => worldAct(proposeGov24(state,
+    dec(btn.dataset.gov24Budget), 'orcamento',
+    { amount: 2000000 }, Date.now()), 'Orçamento em assembleia. 🗳️'));
+  bind('[data-gov24-election]', (btn) => worldAct(proposeGov24(state,
+    dec(btn.dataset.gov24Election), 'eleicao',
+    { candidateId: 'voce' }, Date.now()), 'Eleição em assembleia. 🗳️'));
+  bind('[data-gov24-law]', (btn) => {
+    const [orgId, lawId] = btn.dataset.gov24Law.split('|');
+    worldAct(proposeGov24(state, dec(orgId), 'lei', { lawId },
+      Date.now()), 'Lei em assembleia. 📜');
+  });
+  bind('[data-gov24-revoke]', (btn) => {
+    const [orgId, lawId] = btn.dataset.gov24Revoke.split('|');
+    worldAct(proposeGov24(state, dec(orgId), 'revogacao', { lawId },
+      Date.now()), 'Revogação em assembleia. ↩️');
+  });
+  bind('[data-gov24-project-create]', (btn) => {
+    const [orgId, kind] = btn.dataset.gov24ProjectCreate.split('|');
+    worldAct(createGov24Project(state, dec(orgId), kind, Date.now()),
+      'Projeto coletivo criado. 🏗️');
+  });
+  bind('[data-gov24-invest]', (btn) => worldAct(investGov24Fund(state,
+    dec(btn.dataset.gov24Invest), 500000, Date.now()),
+    'Investimento do fundo registrado. 📈'));
+  bind('[data-gov24-vote]', (btn) => {
+    const [proposalId, vote] = btn.dataset.gov24Vote.split('|');
+    worldAct(voteGov24(state, dec(proposalId), vote, Date.now()),
+      'Voto registrado (sem transferir recursos). 🗳️');
+  });
+  bind('[data-gov24-close]', (btn) => worldAct(
+    closeGov24Proposal(state, dec(btn.dataset.gov24Close), Date.now()),
+    'Assembleia encerrada. 🏛️'));
+  bind('[data-gov24-project-contribute]', (btn) => worldAct(
+    contributeGov24Project(state,
+      dec(btn.dataset.gov24ProjectContribute), 1000000, Date.now()),
+    'Escrow do projeto registrado. 💰'));
+  bind('[data-gov24-project-fund]', (btn) => worldAct(
+    fundGov24ProjectFromFund(state,
+      dec(btn.dataset.gov24ProjectFund), 1000000, Date.now()),
+    'Fundo financiou dentro do orçamento autorizado. 💰'));
+  bind('[data-gov24-project-cancel]', (btn) => worldAct(
+    cancelGov24Project(state, dec(btn.dataset.gov24ProjectCancel),
+      Date.now()), 'Projeto cancelado (reembolso 90%).'));
+  bind('[data-gov24-treaty]', (btn) => {
+    const [civId, kind] = btn.dataset.gov24Treaty.split('|');
+    worldAct(proposeGov24Treaty(state, civId, kind, {}, Date.now()),
+      'Proposta diplomática enviada. 🤝');
+  });
+  bind('[data-gov24-treaty-accept]', (btn) => worldAct(
+    respondGov24Treaty(state, dec(btn.dataset.gov24TreatyAccept),
+      true, Date.now()), 'Tratado assinado. 📜'));
+  bind('[data-gov24-treaty-reject]', (btn) => worldAct(
+    respondGov24Treaty(state, dec(btn.dataset.gov24TreatyReject),
+      false, Date.now()), 'Contraproposta recusada.'));
+  bind('[data-gov24-treaty-end]', (btn) => worldAct(
+    endGov24Treaty(state, dec(btn.dataset.gov24TreatyEnd), Date.now()),
+    'Tratado encerrado diplomaticamente.'));
+  bind('[data-gov24-dispute]', (btn) => worldAct(openGov24Dispute(
+    state, btn.dataset.gov24Dispute, 'rota comercial compartilhada',
+    Date.now()), 'Disputa aberta (resolução diplomática). 🕊️'));
+  bind('[data-gov24-dispute-resolve]', (btn) => {
+    const [disputeId, mode] = btn.dataset.gov24DisputeResolve
+      .split('|');
+    worldAct(resolveGov24Dispute(state, dec(disputeId), mode, 50,
+      Date.now()), 'Resolução diplomática registrada. 🕊️');
+  });
+  bind('[data-gov24-sanction]', (btn) => worldAct(
+    applyGov24Sanction(state, btn.dataset.gov24Sanction, 1, {},
+      Date.now()), 'Sanção abstrata aplicada (reversível). ⚖️'));
+  bind('[data-gov24-sanction-lift]', (btn) => worldAct(
+    liftGov24Sanction(state, dec(btn.dataset.gov24SanctionLift),
+      Date.now()), 'Sanção levantada. ⚖️'));
+  bind('[data-gov24-appeal]', (btn) => worldAct(appealGov24Flag(state,
+    dec(btn.dataset.gov24Appeal),
+    'Solicito revisão: ação legítima dentro das regras.',
+    Date.now()), 'Apelação registrada (sem punição automática). 🛡️'));
+}
+
 function renderPost21(body, now) {
   const p = postPanel(state, now);
   const st = p.stage;
@@ -4344,6 +4612,7 @@ function renderWorld() {
   if (worldTab === 'posplanetaria21') { renderPost21(body, now); return; }
   if (worldTab === 'megaconstrucoes22') { renderMega22(body, now); return; }
   if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
+  if (worldTab === 'governanca24') { renderGov24(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

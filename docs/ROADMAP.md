@@ -2,7 +2,7 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.18.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.19.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
@@ -29,10 +29,17 @@ fenômenos cósmicos e ciência avançada (10 fenômenos exploráveis,
 centros científicos especializados, pesquisa longa em etapas,
 descobertas raras, materiais de alta tecnologia com conservação,
 ciência colaborativa com divisão de resultados/IP e centro de
-conhecimento — `docs/FASE23.md`);
+conhecimento — `docs/FASE23.md`) e, na Fase 24, governança cósmica
+e ordem universal (6 tipos de organizações interestelares,
+assembleias com peso anti-manipulação e votação sem transferência
+automática, 8 leis com consequências reais, diplomacia com sanções
+limitadas/reversíveis e mediação, fundos com ledger auditável,
+projetos coletivos em escrow, segurança sem punição automática e
+histórico diplomático — `docs/FASE24.md`);
 ainda sem AAB, conta Play ou jogadores
-reais. Pacote sequencial 15–19 **concluído**; auditoria integrada em
-`docs/AUDITORIA-PACOTE-15-19.md`.
+reais. Pacotes sequenciais 15–19 e 20–24 **concluídos**; auditorias
+integradas em `docs/AUDITORIA-PACOTE-15-19.md` e
+`docs/AUDITORIA-PACOTE-20-24.md`.
 Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)

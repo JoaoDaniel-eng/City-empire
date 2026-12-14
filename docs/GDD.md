@@ -1086,3 +1086,44 @@ conflitos apenas abstratos; nada destrói progresso; ~zero
 jogadores reais declarado; saves preservados (campo e schema
 aditivos). Detalhes, evidências e limitações honestas em
 `docs/FASE23.md`.
+
+### Registro Fase 24 (1.19.0-beta, 14/12/2026)
+
+Governança cósmica e ordem universal integradas sem duplicar
+sociedade (F11), geopolítica (F12), governança interestelar (F14)
+nem organizações globais (F19): 6 tipos de organizações
+interestelares (federações, comunidades econômicas, organizações
+científicas, alianças comerciais, instituições ambientais e
+administrativas) com objetivos/regras próprios, membros/
+representantes, identidade e histórico, civilizações simuladas
+rotuladas sob as mesmas regras sem vantagem; governança coletiva
+com assembleias, representantes, votações, propostas, tratados,
+regulamentações e orçamentos coletivos — quórum/prazo/peso
+anti-manipulação (conta nova/repetida pesa menos, teto por membro
+e de concentração), anti-concentração de poder e votação que nunca
+transfere recursos automaticamente sem regra prévia e
+consentimento; legislação interestelar em 8 áreas (comércio,
+exploração, mineração, colonização, proteção ambiental,
+propriedade de infraestrutura, cooperação científica, circulação
+de recursos) com proposta/aprovação/vigência/revogação e
+consequências econômicas/diplomáticas reais e limitadas explicadas
+antes/depois; diplomacia avançada com acordos de longo prazo,
+tratados econômicos/científicos, mediação, negociação com
+proposta/contraproposta, sanções abstratas limitadas/reversíveis
+com teto coordenado, alianças estratégicas e resolução de disputas
+sempre diplomática; economia de organizações transparente com
+fundos coletivos, investimentos, projetos, infraestrutura,
+contribuições e histórico administrativo/financeiro auditável
+(servidor com escrow/idempotência/mutex, nada criado do nada,
+cleanup devolve escrow); 6 projetos de interesse coletivo com
+metas/contribuições/benefícios proporcionais/histórico;
+segurança/estabilidade com limites e heurísticas sinalizando
+revisão humana sem punição automática injusta, moderação/apelações
+e auditoria; histórico diplomático completo; interface vertical
+com resumo primeiro e estados honestos offline/sem login;
+integração total, agregados, desempenho medido e offline no teto
+de 8h. Conflitos apenas abstratos; nada destrói progresso; ~zero
+jogadores reais declarado; saves preservados (campo e schema
+aditivos). Detalhes, evidências e limitações honestas em
+`docs/FASE24.md`; auditoria do pacote 20–24 em
+`docs/AUDITORIA-PACOTE-20-24.md`.

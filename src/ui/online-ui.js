@@ -122,6 +122,7 @@ function onlineTabsHtml() {
     ['posplanetaria', '🌌 Pós-planetária'],
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
+    ['governanca', '🏛️ Governança'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -182,6 +183,7 @@ async function onlineRender() {
     expansao: onlineRenderExpansion20, posplanetaria: onlineRenderPost21,
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
+    governanca: onlineRenderGov24,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -3805,6 +3807,264 @@ async function onlineRenderPhen23() {
         : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
     });
   }
+}
+
+// Fase 24: governança cósmica no servidor (organizações, assembleias
+// com peso anti-manipulação, leis, fundos com ledger, projetos em
+// escrow, diplomacia, heurísticas sem punição automática, NPCs
+// simulados rotulados).
+async function onlineRenderGov24() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/governance/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0,
+      error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🏛️ Este servidor ainda não tem a governança cósmica (Fase 24). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar da governança cósmica.'
+        : '🏛️ Servidor indisponível agora. A governança offline continua no Painel Global 🌍 (aba 🏛️ Governança cósmica).';
+    onlineTabBody(`<div class="online-card"><h3>🏛️ Governança cósmica</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="gov24-retry">Tentar de novo</button>
+      <button class="act-btn" id="gov24-account">👤 Ir para a conta</button></div></div>`);
+    $('gov24-retry').onclick = () => onlineRender();
+    $('gov24-account').onclick = () => {
+      onlineTab = 'conta'; onlineRender();
+    };
+    return;
+  }
+  const d = r.data;
+  const gv = d.governance || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🏛️ Governança cósmica & ordem universal (servidor)</h3>
+    <p>Organizações interestelares entre jogadores reais com
+    <b>assembleias, legislação, fundos coletivos com ledger e
+    projetos em escrow</b>; votação com <b>peso anti-manipulação</b>
+    e <b>nunca transfere recursos automaticamente</b>. Civilizações
+    concorrentes são <b>simuladas</b> rotuladas, nas mesmas regras.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio: <b>${d.me.prestige}</b>
+    · estágio do save: <b>${d.me.declaredStage}</b>
+    · organizações (save): <b>${d.me.declaredOrgs || 0}</b>
+    · leis aprovadas (save): <b>${d.me.declaredLaws || 0}</b>
+    · estabilidade universal simulada: <b>${gv.stability ?? '—'}/100</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="gov24-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">🗳️ ${esc(d.voteRule || gv.voteRule || '')}</p>
+    <p class="online-note">💰 ${esc(d.fundRule || gv.fundRule || '')}</p>
+    <p class="online-note">🛡️ ${esc(d.securityRule || gv.securityRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🏳️ Organizações simuladas (mesmas regras)</h3>`
+    + (gv.organizations || []).map((org) => `<p><b>${esc(org.name)}</b>
+      (${esc(org.typeName)}) — membros simulados ${org.members.length}
+      · liderança ${esc(org.leaderName)} (simulada)
+      · fundo 🪙 ${fmt(org.fundBalance)} · leis ${org.lawsActive}
+      · projetos ${org.projectsDone} · estabilidade ${org.stability}/100</p>`).join('')
+    + `<p class="online-note">Simuladas e rotuladas; ~zero jogadores reais hoje — organizações de jogadores começam vazias, sem fingir membros.</p></div>`;
+  html += `<div class="online-card"><h3>🌱 Fundar organização interestelar</h3>
+    <div class="online-row">${Object.entries(gv.orgTypes || {})
+      .map(([type, def]) => `<button class="act-btn" data-gov24-found="${type}">${esc(def.name)} · 🪙 ${fmt(def.foundingCost)} ao fundo</button>`).join('')}</div>
+    <p class="online-note">A contribuição fundadora entra no fundo coletivo com ledger auditável.</p></div>`;
+  if ((d.organizations || []).length) {
+    html += `<div class="online-card"><h3>🏛️ Organizações de jogadores</h3>`
+      + d.organizations.map((org) => `<p><b>${esc(org.name)}</b>
+        (${esc(org.typeName)}${org.mine ? ' · você é membro' : ''})
+        — fundo 🪙 ${fmt(org.fundBalance)} · orçamento autorizado 🪙 ${fmt(org.authorizedBudget)}
+        · quórum ${org.quorumPct}% · maioria ${org.approvalPct}%
+        · estabilidade ${org.stability}/100 · maior peso ${org.maxWeightSharePct}% (teto 25%)<br>
+        <span class="online-note">Membros/representantes/pesos: ${org.members.map((m) =>
+          `${esc(m.name)} (${esc(m.representative || 'representante')}, peso ${m.cappedWeight}/${m.sharePct}%)`).join(' · ') || '—'}<br>
+        Leis vigentes: ${org.laws.map((l) => esc(l.name)).join(' · ') || 'nenhuma'}<br>
+        Ledger recente: ${org.ledger.slice(0, 4).map((e) =>
+          `${esc(e.kind)} ${e.amount >= 0 ? '+' : ''}🪙 ${fmt(e.amount)} → 🪙 ${fmt(e.balanceAfter)}`).join(' · ') || '—'}</span></p>
+        <div class="online-row">
+          ${org.mine ? `<button class="act-btn primary" data-gov24-contribute="${org.id}">💰 Contribuir 🪙 250.000 ao fundo</button>
+            <button class="act-btn" data-gov24-budget="${org.id}">Propor orçamento 🪙 1.000.000</button>
+            ${org.lawAreas.map((area) => {
+              const lawEntry = Object.entries(gv.laws || {})
+                .find(([, law]) => law.area === area
+                  && !org.laws.some((x) => x.area === area));
+              return lawEntry ? `<button class="act-btn" data-gov24-law="${org.id}|${lawEntry[0]}">Propor lei: ${esc(lawEntry[1].name)}</button>` : '';
+            }).join('')}
+            ${org.projectKinds.map((kind) =>
+              `<button class="act-btn" data-gov24-project="${org.id}|${kind}">Projeto: ${esc((gv.projectKinds[kind] || {}).name || kind)}</button>`).join('')}
+            <button class="act-btn" data-gov24-leave="${org.id}">Sair</button>`
+          : `<button class="act-btn primary" data-gov24-join="${org.id}">Aderir</button>`}
+        </div>`).join('') + `</div>`;
+  }
+  if ((d.proposals || []).length) {
+    html += `<div class="online-card"><h3>🗳️ Assembleias</h3>`
+      + d.proposals.map((p) => `<p><b>${esc(p.title)}</b>
+        (${esc(p.orgName)} · ${esc(p.status)})
+        · placar sim ${p.tally ? p.tally.yes : 0} × não ${p.tally ? p.tally.no : 0}
+        × abstenção ${p.tally ? p.tally.abstain : 0}
+        · quórum ${p.tally ? p.tally.quorumPct : 0}%/${p.tally ? p.tally.quorumNeededPct : 0}%
+        ${p.myVote ? `· seu voto: <b>${esc(p.myVote)}</b>` : ''}
+        ${p.result ? `<br><span class="online-note">${esc(p.result)}</span>` : ''}</p>
+        ${p.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-gov24-vote="${p.id}|sim">Votar sim</button>
+          <button class="act-btn" data-gov24-vote="${p.id}|nao">Votar não</button>
+          <button class="act-btn" data-gov24-vote="${p.id}|abstencao">Abstenção</button>
+          <button class="act-btn" data-gov24-close="${p.id}">Encerrar assembleia</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🏗️ Projetos de interesse coletivo (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}
+        · prestígio ${project.prestigeReward} + ciência ${fmt(project.scienceReward)} divididos<br>
+        <span class="online-note">Shares: ${project.shares.map((sh) =>
+          `${esc(sh.name)} ${sh.sharePct}%`).join(' · ') || '—'}</span></p>
+        <div class="online-row">
+          ${project.status === 'open' ? `<button class="act-btn primary" data-gov24-project-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>` : ''}
+          ${project.mine && project.status === 'open' ? `<button class="act-btn" data-gov24-project-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>`).join('') + `</div>`;
+  }
+  if ((d.agreements || []).length) {
+    html += `<div class="online-card"><h3>🤝 Diplomacia (tratados/sanções/disputas)</h3>`
+      + d.agreements.map((a) => `<p><b>${esc(a.kind)}: ${esc(a.subtype)}</b>
+        · ${esc(a.status)} · de ${a.fromId} para ${a.toId}
+        ${a.payload && a.payload.pct ? `· ${a.payload.pct}% (teto coordenado 15%)` : ''}
+        ${a.payload && a.payload.topic ? `· ${esc(a.payload.topic)}` : ''}</p>
+        <div class="online-row">
+          ${a.kind === 'tratado' && ['proposed', 'counter'].includes(a.status)
+            ? `<button class="act-btn primary" data-gov24-agreement-accept="${a.id}">Aceitar tratado</button>
+               <button class="act-btn" data-gov24-agreement-counter="${a.id}">Contraproposta</button>
+               <button class="act-btn" data-gov24-agreement-reject="${a.id}">Recusar</button>` : ''}
+          ${a.kind === 'sancao' && a.status === 'active'
+            ? `<button class="act-btn" data-gov24-agreement-lift="${a.id}">Levantar sanção</button>` : ''}
+          ${a.kind === 'disputa' && a.status === 'open'
+            ? `<button class="act-btn primary" data-gov24-agreement-resolve="${a.id}">Resolver por mediação</button>` : ''}
+        </div>`).join('') + `</div>`;
+  }
+  if ((d.flags || []).length) {
+    html += `<div class="online-card"><h3>🛡️ Segurança (sem punição automática)</h3>`
+      + d.flags.map((flag) => `<p><b>${esc(flag.kind)}</b> · ${esc(flag.status)}<br>
+        <span class="online-note">${esc(flag.detail)}</span>
+        ${flag.status === 'open' ? `<button class="act-btn" data-gov24-appeal="${flag.id}">Apelar</button>` : ''}</p>`).join('')
+      + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Histórico diplomático</h3>`
+    + ((d.history || []).slice(0, 15).map((h) =>
+      `<p>• <b>${esc(h.title)}</b><br><span class="online-note">${esc(h.detail || '')}</span></p>`).join('')
+      || '<p class="online-note">Sem registros de jogadores ainda (~zero jogadores reais).</p>')
+    + ((gv.history || []).slice(0, 8).map((h) =>
+      `<p>• Ano ${h.year} — <b>${esc(h.title)}</b> (simulado)<br><span class="online-note">${esc(h.body)}</span></p>`).join(''))
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking de prestígio de governança (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio · estágio ${row.stageIndex}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('gov24-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/governance/privacy', {
+      method: 'POST',
+      body: { rankingOptIn: !d.me.rankingOptIn,
+        shareOptIn: d.me.shareOptIn } }),
+    'Privacidade salva.');
+  const bind = (selector, fn) => document.querySelectorAll(selector)
+    .forEach((btn) => { btn.onclick = () => fn(btn); });
+  bind('[data-gov24-found]', async (btn) => {
+    await onlineSyncNow();
+    const def = (gv.orgTypes || {})[btn.dataset.gov24Found] || {};
+    act(onlineClient.api('/api/governance/orgs', {
+      method: 'POST',
+      body: { type: btn.dataset.gov24Found, coins: def.foundingCost,
+        idempotencyKey: makeIdempotencyKey('gov24-org') } }),
+    'Organização fundada (fundo com ledger). 🏛️');
+  });
+  bind('[data-gov24-join]', (btn) => act(onlineClient.api(
+    `/api/governance/orgs/${btn.dataset.gov24Join}/join`,
+    { method: 'POST', body: {} }), 'Adesão registrada. 🏛️'));
+  bind('[data-gov24-leave]', (btn) => act(onlineClient.api(
+    `/api/governance/orgs/${btn.dataset.gov24Leave}/leave`,
+    { method: 'POST', body: {} }), 'Saída registrada.'));
+  bind('[data-gov24-contribute]', async (btn) => {
+    await onlineSyncNow();
+    act(onlineClient.api(
+      `/api/governance/orgs/${btn.dataset.gov24Contribute}/contribute`,
+      { method: 'POST', body: { coins: 250000,
+        idempotencyKey: makeIdempotencyKey('gov24-fund') } }),
+    'Contribuição ao fundo registrada. 💰');
+  });
+  bind('[data-gov24-budget]', (btn) => act(onlineClient.api(
+    `/api/governance/orgs/${btn.dataset.gov24Budget}/proposals`,
+    { method: 'POST', body: { kind: 'orcamento',
+      amount: 1000000 } }), 'Orçamento em assembleia. 🗳️'));
+  bind('[data-gov24-law]', (btn) => {
+    const [orgId, lawId] = btn.dataset.gov24Law.split('|');
+    act(onlineClient.api(`/api/governance/orgs/${orgId}/proposals`,
+      { method: 'POST', body: { kind: 'lei', lawId } }),
+    'Lei em assembleia. 📜');
+  });
+  bind('[data-gov24-project]', async (btn) => {
+    await onlineSyncNow();
+    const [orgId, kind] = btn.dataset.gov24Project.split('|');
+    const def = (gv.projectKinds || {})[kind] || {};
+    act(onlineClient.api(`/api/governance/orgs/${orgId}/projects`,
+      { method: 'POST', body: { kind, coins: 500000,
+        goalCoins: def.goalCoins || 1000000,
+        idempotencyKey: makeIdempotencyKey('gov24-project') } }),
+    'Projeto coletivo criado em escrow. 🏗️');
+  });
+  bind('[data-gov24-vote]', (btn) => {
+    const [proposalId, vote] = btn.dataset.gov24Vote.split('|');
+    act(onlineClient.api(
+      `/api/governance/proposals/${proposalId}/vote`,
+      { method: 'POST', body: { vote } }),
+    'Voto registrado (sem transferir recursos). 🗳️');
+  });
+  bind('[data-gov24-close]', (btn) => act(onlineClient.api(
+    `/api/governance/proposals/${btn.dataset.gov24Close}/close`,
+    { method: 'POST', body: {} }), 'Assembleia encerrada. 🏛️'));
+  bind('[data-gov24-project-contribute]', async (btn) => {
+    await onlineSyncNow();
+    act(onlineClient.api(
+      `/api/governance/projects/${btn.dataset.gov24ProjectContribute}/contribute`,
+      { method: 'POST', body: { coins: 250000,
+        idempotencyKey: makeIdempotencyKey('gov24-contrib') } }),
+    'Escrow registrado. 💰');
+  });
+  bind('[data-gov24-project-cancel]', (btn) => act(onlineClient.api(
+    `/api/governance/projects/${btn.dataset.gov24ProjectCancel}/cancel`,
+    { method: 'POST', body: {} }),
+  'Projeto cancelado (reembolso 90%).'));
+  for (const [attr, decision, msg] of [
+    ['gov24AgreementAccept', 'accept', 'Tratado assinado. 📜'],
+    ['gov24AgreementCounter', 'counter', 'Contraproposta enviada. 🤝'],
+    ['gov24AgreementReject', 'reject', 'Proposta recusada.']]) {
+    bind(`[data-${attr.replace(/[A-Z]/g,
+      (c) => '-' + c.toLowerCase())}]`, (btn) => act(
+      onlineClient.api(
+        `/api/governance/agreements/${btn.dataset[attr]}/respond`,
+        { method: 'POST', body: { decision } }), msg));
+  }
+  bind('[data-gov24-agreement-lift]', (btn) => act(onlineClient.api(
+    `/api/governance/agreements/${btn.dataset.gov24AgreementLift}/lift`,
+    { method: 'POST', body: {} }), 'Sanção levantada. ⚖️'));
+  bind('[data-gov24-agreement-resolve]', (btn) => act(
+    onlineClient.api(
+      `/api/governance/agreements/${btn.dataset.gov24AgreementResolve}/resolve`,
+      { method: 'POST', body: { mode: 'mediacao' } }),
+    'Disputa resolvida por mediação. 🕊️'));
+  bind('[data-gov24-appeal]', (btn) => act(onlineClient.api(
+    `/api/governance/flags/${btn.dataset.gov24Appeal}/appeal`,
+    { method: 'POST', body: { text: 'Solicito revisão: ação '
+      + 'legítima dentro das regras.' } }),
+  'Apelação registrada (sem punição automática). 🛡️'));
 }
 
 // Fase 21: cooperação pós-planetária no servidor (projetos conjuntos
