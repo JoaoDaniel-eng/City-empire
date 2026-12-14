@@ -1813,7 +1813,7 @@ let worldHistoryFilter = 'todas';
 let worldTradeForm = { civId: 'porto_claro', productId: 'goods', qty: 50, direction: 'export' };
 const WORLD_TABS = [
   ['vivo', '🌍 Mundo vivo'], ['resumo', '🏠 Resumo local'], ['civilizacoes', '👑 Civilizações'],
-  ['autonomas', '🏳️ Civilizações autônomas'],
+  ['autonomas', '🏳️ Civilizações autônomas'], ['ecossistemas', '🌿 Ecossistemas'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -1996,6 +1996,164 @@ function renderCivilizations(body, now) {
   $('civ15-chronology-filter').onchange = (event) => {
     civ15ChronologyFilter = event.target.value; renderWorld();
   };
+}
+
+// ---------- Fase 16: ecossistemas/biodiversidade/clima (offline) ----------
+let eco16Region = 'vale_central';
+function renderEcosystems(body, now) {
+  const panel = ecosystemsPanel(state, now);
+  const region = panel.regions.find((r) => r.id === eco16Region)
+    || panel.regions[0];
+  const idx = panel.indices;
+  let html = `<p class="stat-rows">🌿 <b>Ecossistemas e equilíbrio ambiental</b>
+    — dia ${fmt(panel.day)} · ano ${panel.year} · estação: <b>${escHtml(panel.season.name)}</b>
+    · anomalia climática <b>${idx.climateAnomaly >= 0 ? '+' : ''}${idx.climateAnomaly}°C</b> (simulada)<br>
+    <span class="online-note">${escHtml(panel.honestyNote)}</span></p>
+    <div class="section-title">📊 Relatório ambiental</div>
+    ${needBar('🦋 Biodiversidade média', idx.biodiversity)}
+    ${needBar('🌬️ Qualidade do ar', idx.air)}
+    ${needBar('💧 Água', idx.water)}
+    ${needBar('🌱 Solo', idx.soil)}
+    ${needBar('🌳 Cobertura vegetal', idx.vegetation)}
+    ${needBar('🏭 Emissões (menor é melhor)', idx.emissions)}
+    ${needBar('♻️ Sustentabilidade', idx.sustainability)}
+    ${needBar('🛡️ Áreas protegidas (média)', idx.protectedShare)}
+    <p class="stat-rows">Recursos naturais: <b>${Math.round(idx.resources)}/100</b>
+    · renováveis: <b>${Math.round(idx.renewableShare)}%</b>
+    · saúde média dos ecossistemas: <b>${Math.round(idx.health)}/100</b><br>
+    <b>Causas:</b> ${panel.causes.map(escHtml).join(' ')}</p>
+    ${civSparkline(panel.series, 'biodiversity', 'Biodiversidade (histórico)')}
+    ${civSparkline(panel.series, 'sustainability', 'Sustentabilidade (histórico)')}
+    <p class="stat-rows">🏙️ <b>Impacto das suas cidades:</b> poluição
+    <b>${Math.round(panel.playerPressure.pollution)}</b> · emissões
+    <b>${Math.round(panel.playerPressure.emissions)}</b> · uso de água
+    <b>${Math.round(panel.playerPressure.waterUse)}</b> · desmatamento
+    <b>${Math.round(panel.playerPressure.deforestation)}</b> · resíduos
+    <b>${Math.round(panel.playerPressure.waste)}</b> · ocupação urbana
+    <b>${Math.round(panel.playerPressure.urbanShare)}%</b><br>
+    Consequências limitadas: satisfação ${panel.derived.satisfaction >= 0 ? '+' : ''}${panel.derived.satisfaction}
+    · saúde ${panel.derived.health >= 0 ? '+' : ''}${panel.derived.health}
+    · agricultura ×${panel.derived.agriculture} · turismo ×${panel.derived.tourism}
+    ${panel.derived.econLimitPct ? `· limite econômico local das áreas protegidas: −${panel.derived.econLimitPct}%` : ''}</p>`;
+  if (panel.pendingEvent) {
+    const ev = panel.pendingEvent;
+    html += `<div class="section-title">⚠️ Evento ambiental: ${escHtml(ev.def.name)}</div>
+      <p class="stat-rows">Região: <b>${escHtml(ev.regionName)}</b> — condição real da simulação.
+      Escolha a resposta:</p>
+      <div class="panel-actions">${ev.def.options.map((o) =>
+        `<button class="act-btn" data-eco16-event="${o.id}">${escHtml(o.label)}${o.coins ? ` (🪙 ${fmt(-o.coins)})` : ''}</button>`).join('')}</div>`;
+  }
+  html += `<div class="section-title">🗺️ Ecossistemas por região</div>
+    ${panel.regions.map((r) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${r.emoji} ${escHtml(r.name)}${r.owner !== 'player' ? ' <small>(civilização simulada)</small>' : ''}</div>
+      <div class="desc">${escHtml(r.biome)} · 🌡️ ${r.temperature}°C · 💧 água ${Math.round(r.water)}
+      · 🌳 vegetação ${Math.round(r.vegetation)} · 🦋 biodiversidade <b>${Math.round(r.biodiversity)}</b>
+      · saúde <b>${Math.round(r.health)}</b> · 🛡️ protegido ${Math.round(r.protectedShare)}%<br>
+      Espécies/características: ${r.species.map(escHtml).join(', ')} · riqueza agregada ≈ ${r.speciesRichness}<br>
+      <span class="online-note">${r.causes.map(escHtml).join(' · ')}</span></div></div></div>
+      <div class="actions"><button data-eco16-region="${r.id}" class="${r.id === region.id ? 'primary' : ''}">🔎 Detalhes</button></div>
+    </div>`).join('')}`;
+  html += `<div class="section-title">${region.emoji} ${escHtml(region.name)} em detalhe</div>
+    <p class="stat-rows">🌡️ Temperatura <b>${region.temperature}°C</b> · umidade ${Math.round(region.humidity)}%
+    · precipitação ${Math.round(region.precip)} · solo ${Math.round(region.soil)}
+    · recursos ${Math.round(region.resources)} · poluição ${Math.round(region.pollution)}
+    · emissões ${Math.round(region.emissions)} · ocupação urbana ${Math.round(region.urbanShare)}%<br>
+    Estresses: seca ${Math.round(region.stress.drought)} · enchente ${Math.round(region.stress.flood)}
+    · calor ${Math.round(region.stress.heat)}<br>
+    Pressão humana: poluição ${Math.round(region.pressure.pollution)} · emissões ${Math.round(region.pressure.emissions)}
+    · água ${Math.round(region.pressure.waterUse)} · desmatamento ${Math.round(region.pressure.deforestation)}
+    · resíduos ${Math.round(region.pressure.waste)}</p>
+    <div class="section-title">🔗 Cadeia ecológica (grupos agregados)</div>
+    ${Object.entries(region.groups).map(([g, v]) =>
+      needBar(region.groupLabels[g], v)).join('')}
+    <p class="online-note">Vegetação alimenta herbívoros e polinizadores; predadores
+    equilibram herbívoros; água limpa sustenta aquáticos/costeiros. Refúgios e
+    corredores impedem colapso em cascata — tudo agregado, sem simular indivíduo a indivíduo.</p>`;
+  html += `<div class="section-title">♻️ Projetos de sustentabilidade</div>
+    ${panel.projects.length ? panel.projects.map((p) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(p.def.name)}</div>
+      <div class="desc">${p.regionId === 'global' ? 'Global' : escHtml((panel.regions.find((r) => r.id === p.regionId) || {}).name || p.regionId)}
+      · faltam <b>${Math.ceil(p.daysLeft)} dias</b> · manutenção 🪙 ${p.def.upkeepDay}/dia${p.paused ? ' · ⏸️ pausado (sem moedas p/ manutenção)' : ''}</div>
+      </div></div><div class="actions"><button data-eco16-cancel="${p.id}">Cancelar projeto</button></div></div>`).join('')
+      : '<p class="stat-rows">Nenhum projeto ativo. Sustentabilidade tem custo e benefício mensuráveis:</p>'}
+    <label class="field-label">Projeto</label>
+    <select class="online-input" id="eco16-project-kind">${panel.projectCatalog
+      .map((p) => `<option value="${p.id}">${escHtml(p.name)} — 🪙 ${fmt(p.coins)} + ${p.upkeepDay}/dia · ${p.days} dias</option>`).join('')}</select>
+    <label class="field-label">Região (projetos globais ignoram)</label>
+    <select class="online-input" id="eco16-project-region">${panel.regions
+      .map((r) => `<option value="${r.id}" ${r.id === region.id ? 'selected' : ''}>${r.emoji} ${escHtml(r.name)}</option>`).join('')}</select>
+    <div class="panel-actions"><button class="act-btn primary" id="eco16-project-start">Iniciar projeto</button></div>`;
+  html += `<div class="section-title">🛡️ Áreas protegidas</div>
+    ${panel.protectedAreas.length ? panel.protectedAreas.map((a) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${escHtml(a.def.name)} — ${escHtml(a.regionName)}</div>
+      <div class="desc">+${a.def.share}% protegido · limite econômico local −${a.def.econLimitPct}%
+      · manutenção 🪙 ${a.def.upkeepDay}/dia · turismo/ciência incluídos</div>
+      </div></div><div class="actions"><button data-eco16-remove="${a.id}">Remover proteção</button></div></div>`).join('')
+      : '<p class="stat-rows">Nenhuma área protegida criada por você ainda.</p>'}
+    <label class="field-label">Tipo de proteção</label>
+    <select class="online-input" id="eco16-protected-kind">${panel.protectedCatalog
+      .map((p) => `<option value="${p.id}">${escHtml(p.name)} — 🪙 ${fmt(p.coins)} · +${p.share}% · limite −${p.econLimitPct}%</option>`).join('')}</select>
+    <label class="field-label">Região</label>
+    <select class="online-input" id="eco16-protected-region">${panel.regions
+      .map((r) => `<option value="${r.id}" ${r.id === region.id ? 'selected' : ''}>${r.emoji} ${escHtml(r.name)}</option>`).join('')}</select>
+    <div class="panel-actions"><button class="act-btn primary" id="eco16-protected-create">Criar área protegida</button></div>`;
+  html += `<div class="section-title">🪐 Ecossistemas extraterrestres (ficção rotulada)</div>
+    ${panel.planets.map((p) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${p.emoji} ${escHtml(p.name)} <small>(fictício)</small></div>
+      <div class="desc">${escHtml(p.note)}<br>
+      🌡️ ${p.temperature}°C · 💧 água ${Math.round(p.water)} · habitabilidade ${Math.round(p.habitability)}
+      · recursos ${Math.round(p.resources)} · conhecimento ${Math.round(p.knowledge)} · estudo ${Math.round(p.studied)}%<br>
+      Vida: <b>${escHtml(p.lifeStatus.replaceAll('_', ' '))}</b>${p.lifeStatus !== 'sem_vida_conhecida'
+        ? ` · vegetação ${Math.round(p.vegetation)} · fauna ${Math.round(p.fauna)} · biodiversidade ${Math.round(p.biodiversity)}`
+        : ' — nenhuma vida presumida'}${p.colonyPop ? ` · colônia ${fmt(p.colonyPop)} hab.` : ''}</div>
+      </div></div><div class="actions"><button data-eco16-study="${p.destId}">🔭 Estudar ambiente (🪙 8.000)</button></div></div>`).join('')}`;
+  html += `<div class="section-title">📜 Histórico ambiental</div>
+    <p class="stat-rows">${panel.history.length
+      ? panel.history.slice(0, 20).map((h) =>
+        `Dia ${fmt(h.day)} · <b>${escHtml(h.title)}</b><br><span class="online-note">${escHtml(h.detail)}</span>`).join('<br>')
+      : 'Sem eventos ainda: projetos, proteções, clima e espécies aparecem aqui.'}</p>
+    <p class="online-note">Projetos concluídos: ${panel.counters.projectsCompleted}
+    · áreas protegidas criadas: ${panel.counters.protectedCreated}
+    · eventos resolvidos: ${panel.counters.eventsResolved}
+    · espécies recuperadas: ${panel.counters.speciesRecovered}
+    · planetas estudados: ${panel.counters.planetsStudied}</p>`;
+  body.innerHTML = html;
+  body.querySelectorAll('[data-eco16-region]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); eco16Region = btn.dataset.eco16Region; renderWorld(); };
+  });
+  body.querySelectorAll('[data-eco16-event]').forEach((btn) => {
+    btn.onclick = () => {
+      const result = resolveEcoEvent(state, btn.dataset.eco16Event, Date.now());
+      worldAct(result, result.ok ? result.option.note : null);
+    };
+  });
+  $('eco16-project-start').onclick = () => {
+    const result = startEcoProject(state, $('eco16-project-kind').value,
+      $('eco16-project-region').value, Date.now());
+    worldAct(result, result.ok ? 'Projeto de sustentabilidade iniciado! 🌿' : null);
+  };
+  body.querySelectorAll('[data-eco16-cancel]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      cancelEcoProject(state, btn.dataset.eco16Cancel, Date.now()),
+      'Projeto cancelado; manutenção encerrada.');
+  });
+  $('eco16-protected-create').onclick = () => {
+    const result = createProtectedArea(state, $('eco16-protected-kind').value,
+      $('eco16-protected-region').value, Date.now());
+    worldAct(result, result.ok
+      ? `Área protegida criada! Limite econômico local −${result.econLimitPct}% declarado. 🛡️` : null);
+  };
+  body.querySelectorAll('[data-eco16-remove]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      removeProtectedArea(state, btn.dataset.eco16Remove, Date.now()),
+      'Proteção removida (sem reembolso).');
+  });
+  body.querySelectorAll('[data-eco16-study]').forEach((btn) => {
+    btn.onclick = () => {
+      const result = studyPlanetEcosystem(state, btn.dataset.eco16Study, Date.now());
+      worldAct(result, result.ok ? 'Estudo ambiental registrado! 🔭' : null);
+    };
+  });
 }
 
 // ---------- Fase 10: aba 🌍 Mundo vivo (servidor, com espelho offline) ----------
@@ -2466,6 +2624,7 @@ function renderWorld() {
   if (worldTab === 'espaco') { renderSpace(body, now); return; }
   if (worldTab === 'cosmico') { renderCosmos(body, now); return; }
   if (worldTab === 'autonomas') { renderCivilizations(body, now); return; }
+  if (worldTab === 'ecossistemas') { renderEcosystems(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

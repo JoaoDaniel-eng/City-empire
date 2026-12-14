@@ -823,6 +823,16 @@ export function refreshWorldDerived(state, now, knownMetrics) {
   }
   // Fase 13: benefícios orbitais/coloniais limitados (cache calculado em
   // space.js; lido aqui sem import p/ não criar ciclo novo).
+  // Fase 16: consequências ambientais limitadas (cache de ecosystems.js;
+  // lido aqui sem import p/ não criar ciclo novo — padrão da Fase 13).
+  const ecoFx = state.ecosystems && state.ecosystems.derivedCache;
+  if (ecoFx && typeof ecoFx === 'object') {
+    addFx({ satisfaction: clampW(numW(ecoFx.satisfaction), -3, 3),
+      env: clampW(numW(ecoFx.env), -3, 4),
+      productivity: clampW(numW(ecoFx.productivity), -0.03, 0.03),
+      maintenance: clampW(numW(ecoFx.maintenance), -0.02, 0.04),
+      tourism: clampW(numW(ecoFx.demand), -0.03, 0.05) });
+  }
   const spaceFx = state.space && state.space.derivedCache;
   if (spaceFx && typeof spaceFx === 'object') {
     addFx({ trade: clampW(numW(spaceFx.trade), 0, 0.07),

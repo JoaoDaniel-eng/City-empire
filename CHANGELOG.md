@@ -1,5 +1,36 @@
 # City Empire — Histórico de alterações
 
+## 1.11.0-beta — Fase 16, ecossistemas complexos e biodiversidade (14/12/2026)
+- **Ecossistemas regionais dinâmicos**: Vale Central (suas cidades) + uma
+  região por civilização simulada, com temperatura, umidade,
+  precipitação, água, vegetação, solo, recursos, biodiversidade,
+  poluição, emissões e saúde reagindo à atividade humana e ao clima —
+  integrados ao ambiente global e à engenharia planetária existentes.
+- **Cadeias ecológicas agregadas estáveis**: vegetação, polinizadores,
+  herbívoros, predadores, aquáticos e costeiros com equilíbrio
+  predador-presa, polinização e regeneração, piso de refúgio e causas
+  identificáveis — sem extinção em cascata inevitável nem explosão.
+- **Impacto urbano mensurável**: poluição, desmatamento, água, emissões,
+  resíduos e ocupação da sua cidade real afetam satisfação, saúde,
+  agricultura, turismo e custos de forma proporcional e limitada.
+- **Clima gradual**: estações do calendário, anomalia que sobe devagar
+  com emissões (e cai com vegetação/renováveis), seca/enchente/calor
+  sustentados.
+- **Sustentabilidade e proteção**: 8 projetos (reflorestamento,
+  reciclagem, energia limpa, espécies, solos, água, agricultura
+  sustentável, emissões) com custo/manutenção offline e escrow no
+  servidor; parques, reservas, corredores, centros de pesquisa e
+  programas limitando a economia local (percentual declarado) e
+  gerando turismo/ciência.
+- **Planetas fictícios rotulados**: estudo de ambientes desconhecidos;
+  vida nativa só onde a simulação justifica (Europa/Auriga) e após
+  estudo — nunca presumida; ecossistema introduzido só com colônia e
+  habitabilidade reais.
+- **Relatório ambiental** com índices, causas e série histórica; nova
+  aba **🌿 Ecossistemas** no Painel Global e no Online (servidor
+  autoritativo, prestígio ambiental, ranking opt-in, admin auditado);
+  4 conquistas novas. ~Zero jogadores reais declarado.
+
 ## 1.10.0-beta — Fase 15, civilizações autônomas e IA avançada (14/12/2026)
 - As **6 civilizações simuladas** existentes evoluem sozinhas (sem
   duplicar): **bandeira/símbolo gerados por código**, história, cultura,

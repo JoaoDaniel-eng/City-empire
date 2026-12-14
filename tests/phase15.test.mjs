@@ -301,12 +301,19 @@ let app; let server; let base; let adminToken;
 let A; let C;
 const ADMIN = { email: 'admin@exemplo.com', password: 'senha-admin-123' };
 async function api(path, { method = 'GET', token, body } = {}) {
-  const res = await fetch(base + path, {
+  const init = {
     method,
     headers: { 'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  };
+  let res;
+  try { res = await fetch(base + path, init); } catch (err) {
+    // Socket keep-alive pode expirar durante simulações longas que
+    // bloqueiam o event loop; GET idempotente tenta uma vez de novo.
+    if (method !== 'GET') throw err;
+    res = await fetch(base + path, init);
+  }
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
 function makeSave({ coins = 500000 } = {}) {
@@ -347,14 +354,14 @@ before(async () => {
 });
 after(async () => { server.close(); await app.db.close(); });
 
-test('F15 servidor: versão 1.10.0-beta, schema v11, endpoints públicos', async () => {
-  assert.equal(BETA_VERSION, '1.10.0-beta');
-  assert.equal(SCHEMA_VERSION, 11);
+test('F15 servidor: versão atual, schema >= v11, endpoints públicos', async () => {
+  assert.ok(BETA_VERSION >= '1.11.0-beta');
+  assert.ok(SCHEMA_VERSION >= 11);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.10.0-beta');
+  assert.equal(version.data.version, BETA_VERSION);
   assert.equal(version.data.features.autonomousCivilizations, true);
   const health = await api('/health');
-  assert.equal(health.data.schemaVersion, 11);
+  assert.equal(health.data.schemaVersion, SCHEMA_VERSION);
   const list = await api('/api/civilizations');
   assert.equal(list.status, 200, JSON.stringify(list.data));
   assert.equal(list.data.civilizations.length, 6);
@@ -464,14 +471,14 @@ test('F15 servidor: admin, backup v11 com tabelas novas e exclusão de conta', a
     assert.ok(BACKUP_TABLES.includes(table), `backup inclui ${table}`);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 11);
+  assert.equal(backup.schemaVersion, SCHEMA_VERSION);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   const restored = await restoreBackup(fresh, backup);
   assert.equal(restored.ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 11);
+  assert.equal(Number(migrations[0].v), SCHEMA_VERSION);
   await fresh.close();
   // Exclusão devolve escrow do projeto aberto do dono.
   const D = await register('diego15@exemplo.com');

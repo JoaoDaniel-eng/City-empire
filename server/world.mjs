@@ -54,6 +54,8 @@
 
 import { ensureCivilizationState, tickCivilizations, civilizationView }
   from './civilizations.mjs';
+import { ensureEcosystemState, tickEcosystems, ecosystemView }
+  from './ecosystems.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -341,6 +343,9 @@ export function createWorldState({ seed = 'city-empire-world', civCount = 6 } = 
   // Fase 15: identidade/personalidade/economia/sociedade/lideranças/
   // objetivos das mesmas 6 civilizações (aditivo, sem duplicar).
   ensureCivilizationState(state);
+  // Fase 16: ecossistemas regionais/planetários sobre o ambiente
+  // global existente (aditivo, sem duplicar).
+  ensureEcosystemState(state);
   return state;
 }
 
@@ -782,6 +787,9 @@ function tickDay(state, history) {
   // Fase 15: civilizações autônomas (economia/sociedade/decisões semanais
   // escalonadas/diplomacia e governança mensais) — agregado e determinístico.
   tickCivilizations(state, history);
+  // Fase 16: ecossistemas/biodiversidade/clima por região e planeta
+  // (agregado, determinístico; alimenta o ambiente global existente).
+  tickEcosystems(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -886,6 +894,38 @@ export function validateWorldState(state) {
   for (const f of ['water', 'biodiversity', 'pollution', 'vegetation', 'soil', 'sustainability']) {
     if (!(env[f] >= 0 && env[f] <= 100)) bad(`environment.${f} fora de 0..100`);
   }
+  // Fase 16 (quando presente): ecossistemas dentro das faixas.
+  if (state.ecosystems && state.ecosystems.regions) {
+    for (const [civId, r] of Object.entries(state.ecosystems.regions)) {
+      for (const f of ['water', 'vegetation', 'soil', 'resources',
+        'biodiversity', 'pollution', 'emissions', 'health']) {
+        if (!(r[f] >= 0 && r[f] <= 100)) bad(`ecosystems.${civId}.${f} fora de 0..100`);
+      }
+      if (!(r.protectedShare >= 0 && r.protectedShare <= 60)) {
+        bad(`ecosystems.${civId}.protectedShare fora de 0..60`);
+      }
+      for (const [g, v] of Object.entries(r.groups || {})) {
+        if (!(v >= 0 && v <= 100)) bad(`ecosystems.${civId}.groups.${g} fora de 0..100`);
+      }
+    }
+    for (const [destId, planet] of Object.entries(state.ecosystems.planets || {})) {
+      for (const f of ['water', 'resources', 'habitability', 'vegetation',
+        'fauna', 'biodiversity', 'pollution']) {
+        if (!(planet[f] >= 0 && planet[f] <= 100)) {
+          bad(`ecosystems.planets.${destId}.${f} fora de 0..100`);
+        }
+      }
+      if (planet.lifeStatus === 'sem_vida_conhecida'
+          && (planet.vegetation > 0 || planet.fauna > 0
+            || planet.biodiversity > 0)) {
+        bad(`ecosystems.planets.${destId} com vida presumida sem justificativa`);
+      }
+    }
+    if (Array.isArray(state.ecosystems.series)
+        && state.ecosystems.series.length > 40) {
+      bad('ecosystems.series acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -931,6 +971,8 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
       startedDay: e.startedDay, endsDay: e.endsDay, severity: e.severity })),
     environment: Object.fromEntries(Object.entries(state.environment)
       .map(([k, v]) => [k, typeof v === 'number' ? round2(v) : v])),
+    // Fase 16: ecossistemas por região/planeta + relatório ambiental.
+    ecosystems: ecosystemView(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -963,6 +1005,7 @@ export function createWorldService(db, options = {}) {
     try { state = JSON.parse(row.state_json); }
     catch { throw corruptError('state_json não é JSON válido'); }
     ensureCivilizationState(state); // migração aditiva Fase 15
+    ensureEcosystemState(state); // migração aditiva Fase 16
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

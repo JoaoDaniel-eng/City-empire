@@ -52,6 +52,9 @@ export const BACKUP_TABLES = [
   // Fase 15 (civilizações autônomas; projetos antes das contribuições)
   'civ_settings', 'civ_profiles', 'civ_player_relations', 'civ_proposals',
   'civ_joint_projects', 'civ_joint_contributions', 'civ_history',
+  // Fase 16 (ecossistemas; projetos antes das contribuições)
+  'eco_settings', 'eco_profiles', 'eco_projects', 'eco_contributions',
+  'eco_protected_areas', 'eco_history',
 ];
 
 function checksumOf(tables) {

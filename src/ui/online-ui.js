@@ -117,6 +117,7 @@ function onlineTabsHtml() {
     ['sociedade', '🌐 Sociedade'],
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
     ['cosmos', '🌌 Coop. cósmica'], ['civilizacoes', '🏳️ Civilizações'],
+    ['ecossistemas', '🌿 Ecossistemas'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -172,6 +173,7 @@ async function onlineRender() {
     sociedade: onlineRenderSociety,
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
     cosmos: onlineRenderCosmosCoop, civilizacoes: onlineRenderCivilizations,
+    ecossistemas: onlineRenderEcosystems,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -2858,3 +2860,151 @@ async function onlineRenderCivilizations() {
       { method: 'POST', body: {} }), 'Escrow devolvido aos dois lados.');
   });
 }
+
+// Fase 16: ecossistemas no servidor (mundo vivo autoritativo).
+async function onlineRenderEcosystems() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/ecosystems/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌿 Este servidor ainda não tem os ecossistemas (Fase 16). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para investir em ecossistemas.'
+        : '🌿 Servidor indisponível agora. O espelho offline continua no Painel Global 🌍 (aba 🌿 Ecossistemas).';
+    onlineTabBody(`<div class="online-card"><h3>🌿 Ecossistemas</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="eco-retry">Tentar de novo</button>
+      <button class="act-btn" id="eco-account">👤 Ir para a conta</button></div></div>`);
+    $('eco-retry').onclick = () => onlineRender();
+    $('eco-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const eco = d.ecosystems || {};
+  const idx = eco.indices || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌿 Ecossistemas (servidor)</h3>
+    <p>Ecossistemas regionais das 6 civilizações <b>simuladas</b> evoluem no
+    servidor: cadeias ecológicas agregadas, clima por estações, impacto urbano
+    e planetas fictícios rotulados — por regras determinísticas.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>📊 Biodiversidade <b>${Math.round(idx.biodiversity || 0)}</b>
+    · ar <b>${Math.round(idx.air || 0)}</b> · água <b>${Math.round(idx.water || 0)}</b>
+    · solo <b>${Math.round(idx.soil || 0)}</b> · vegetação <b>${Math.round(idx.vegetation || 0)}</b>
+    · emissões <b>${Math.round(idx.emissions || 0)}</b>
+    · sustentabilidade <b>${Math.round(idx.sustainability || 0)}</b>
+    · clima <b>${(idx.climateAnomaly || 0) >= 0 ? '+' : ''}${idx.climateAnomaly || 0}°C</b><br>
+    <span class="online-note">${(eco.causes || []).map(esc).join(' ')}</span></p>
+    <p>🏅 Meu prestígio ambiental: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) p/ investir'}</p>
+    <label class="online-check"><input type="checkbox" id="eco-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio ambiental</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking ambiental (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  html += `<div class="online-card"><h3>🗺️ Regiões (civilizações simuladas)</h3>
+    ${(eco.regions || []).map((region) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(region.region)} <small>(${esc(region.civName)}, simulada)</small></div>
+      <div class="desc">${esc(region.biome)} · 🌡️ ${region.temperature}°C
+      · 🦋 biodiversidade <b>${Math.round(region.biodiversity)}</b>
+      · saúde <b>${Math.round(region.health)}</b> · 💧 água ${Math.round(region.water)}
+      · 🌳 vegetação ${Math.round(region.vegetation)} · 🛡️ protegido ${Math.round(region.protectedShare)}%<br>
+      Cadeia: ${Object.entries(region.groups || {}).map(([g, v]) =>
+        `${esc((region.groupLabels || {})[g] || g)} ${Math.round(v)}`).join(' · ')}<br>
+      <span class="online-note">${(region.causes || []).map(esc).join(' · ')}</span></div>
+      </div></div></div>`).join('')}
+    <div class="section-title">🪐 Planetas (ficção rotulada)</div>
+    <p>${(eco.planets || []).map((p) => `${esc(p.emoji)} <b>${esc(p.name)}</b>: ${esc(p.lifeStatus.replaceAll('_', ' '))} · habitabilidade ${Math.round(p.habitability)}`).join('<br>')}</p>
+    </div>`;
+  html += `<div class="online-card"><h3>♻️ Projetos de sustentabilidade (escrow)</h3>
+    ${(d.projects || []).map((project) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+      <div class="desc">Status <b>${esc(project.status)}</b> · meta 🪙 ${fmt(project.goalCoins)}
+      · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)<br>
+      <span class="online-note">${esc(project.note)}</span></div></div></div>
+      ${project.status === 'open' ? `<div class="actions">
+        <input class="online-input" type="number" min="1" value="20000" id="eco-contrib-${project.id}" style="max-width:130px">
+        <button data-eco-contribute="${project.id}">Contribuir (escrow)</button>
+        <button data-eco-cancel="${project.id}">Cancelar e devolver escrow</button></div>` : ''}
+      </div>`).join('') || '<p class="online-note">Nenhum projeto ambiental ainda.</p>'}
+    <div class="section-title">Novo projeto</div>
+    <label class="field-label">Região</label>
+    <select class="online-input" id="eco-project-civ">${(eco.regions || [])
+      .map((region) => `<option value="${region.civId}">${esc(region.region)} (${esc(region.civName)}, simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="eco-project-kind">${Object.entries(eco.projectKinds || {})
+      .map(([id, def]) => `<option value="${id}">${esc(def.name)} — ${esc(def.desc)}</option>`).join('')}</select>
+    <input class="online-input" id="eco-project-title" maxlength="80" placeholder="Ex.: Reflorestar o vale">
+    <label class="field-label">Meta (moedas)</label>
+    <input class="online-input" id="eco-project-goal" type="number" min="1000" value="100000">
+    <div class="online-row"><button class="act-btn primary" id="eco-project-create">Abrir projeto</button></div>
+    </div>`;
+  html += `<div class="online-card"><h3>🛡️ Áreas protegidas</h3>
+    ${(d.protectedAreas || []).map((area) => `<div class="manager-card"><div class="head"><div>
+      <div class="name">${esc(area.kindLabel)}</div>
+      <div class="desc">+${area.share}% protegido · limite econômico local −${area.econLimitPct}% declarado</div>
+      </div></div><div class="actions">
+      <button data-eco-remove="${area.id}">Remover proteção</button></div></div>`).join('')
+      || '<p class="online-note">Nenhuma área protegida sua ainda.</p>'}
+    <label class="field-label">Região</label>
+    <select class="online-input" id="eco-protected-civ">${(eco.regions || [])
+      .map((region) => `<option value="${region.civId}">${esc(region.region)} (${esc(region.civName)}, simulada)</option>`).join('')}</select>
+    <label class="field-label">Tipo (custo sai da cidade sincronizada)</label>
+    <select class="online-input" id="eco-protected-kind">${Object.entries(eco.protectedKinds || {})
+      .map(([id, def]) => `<option value="${id}">${esc(def.name)} — 🪙 ${fmt(def.coins)} · +${def.share}% · limite −${def.econLimitPct}%</option>`).join('')}</select>
+    <div class="online-row"><button class="act-btn primary" id="eco-protected-create">Criar área protegida</button></div>
+    </div>`;
+  onlineTabBody(html);
+  $('eco-ranking-optin').onchange = (event) => act(
+    onlineClient.api('/api/ecosystems/ranking', { method: 'POST',
+      body: { optIn: event.target.checked } }), 'Preferência salva.');
+  $('eco-project-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/ecosystems/projects', { method: 'POST', body: {
+      civId: $('eco-project-civ').value, kind: $('eco-project-kind').value,
+      title: $('eco-project-title').value,
+      goalCoins: Number($('eco-project-goal').value) || 0,
+      idempotencyKey: makeIdempotencyKey('eco-project') } }),
+    'Projeto ambiental aberto! 🌿');
+  };
+  document.querySelectorAll('[data-eco-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/ecosystems/projects/${btn.dataset.ecoContribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`eco-contrib-${btn.dataset.ecoContribute}`).value) || 0,
+          idempotencyKey: makeIdempotencyKey('eco-contrib') } }),
+      'Contribuição registrada em escrow.');
+    };
+  });
+  document.querySelectorAll('[data-eco-cancel]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/ecosystems/projects/${btn.dataset.ecoCancel}/cancel`,
+      { method: 'POST', body: {} }), 'Escrow devolvido.');
+  });
+  $('eco-protected-create').onclick = async () => {
+    await onlineSyncNow();
+    act(onlineClient.api('/api/ecosystems/protected-areas', { method: 'POST',
+      body: { civId: $('eco-protected-civ').value,
+        kind: $('eco-protected-kind').value,
+        idempotencyKey: makeIdempotencyKey('eco-protected') } }),
+    'Área protegida criada! 🛡️');
+  };
+  document.querySelectorAll('[data-eco-remove]').forEach((btn) => {
+    btn.onclick = () => act(onlineClient.api(
+      `/api/ecosystems/protected-areas/${btn.dataset.ecoRemove}/remove`,
+      { method: 'POST', body: {} }), 'Proteção removida (sem reembolso).');
+  });
+}
+

@@ -14,7 +14,7 @@ export const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.10.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional',
+    version: '1.11.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -80,7 +80,7 @@ export const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.10.0-beta · Civilizations & eras offline · installable PWA · cloud optional',
+    version: '1.11.0-beta · Civilizations & eras offline · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -146,7 +146,7 @@ export const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.10.0-beta · Civilizaciones y eras sin conexión · PWA instalable · nube opcional',
+    version: '1.11.0-beta · Civilizaciones y eras sin conexión · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -311,6 +311,10 @@ export const MISSION_I18N = {
   a_civ_projeto_conjunto: ['🤝 Joint project', 'Complete 1 joint project with a civilization', '🤝 Proyecto conjunto', 'Completa 1 proyecto conjunto con una civilización'],
   a_civ_ajuda: ['🛟 Helping hand', 'Offer 50k coins in aid to civilizations', '🛟 Mano amiga', 'Ofrece 50 mil monedas de ayuda a civilizaciones'],
   a_civ_diplomata: ['🕊️ Diplomat', 'Have 5 proposals accepted by civilizations', '🕊️ Diplomático', 'Logra 5 propuestas aceptadas por civilizaciones'],
+  a_eco_primeiro_projeto: ['🌿 Guardian of the valley', 'Complete 1 sustainability project', '🌿 Guardián del valle', 'Completa 1 proyecto de sostenibilidad'],
+  a_eco_area_protegida: ['🏞️ Protected land', 'Create 3 protected areas', '🏞️ Tierra protegida', 'Crea 3 áreas protegidas'],
+  a_eco_biodiversidade: ['🦋 Living balance', 'Reach average biodiversity 75', '🦋 Equilibrio vivo', 'Alcanza biodiversidad media 75'],
+  a_eco_eventos: ['🌦️ Environmental response', 'Resolve 5 environmental events', '🌦️ Respuesta ambiental', 'Resuelve 5 eventos ambientales'],
 };
 
 let currentLanguage = 'pt-BR';

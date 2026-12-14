@@ -24,6 +24,7 @@ const js = [
   'src/core/space.js',
   'src/core/cosmos.js',
   'src/core/civilizations.js',
+  'src/core/ecosystems.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

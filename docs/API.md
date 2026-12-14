@@ -374,3 +374,30 @@ Civilizações são simuladas e rotuladas (`simulated`). Feature flag:
 | POST | `/api/civilizations/joint-projects/:id/cancel` | Cancelar (dono) devolvendo escrow aos dois lados |
 | POST | `/api/civilizations/ranking` | Opt-in do ranking público de prestígio diplomático |
 | GET | `/api/admin/civilizations/summary` | (admin) Resumo das civilizações e contagens |
+
+## Fase 16 — ecossistemas e biodiversidade
+
+Ecossistemas regionais das 6 civilizações simuladas evoluem no tick do
+servidor (cadeias ecológicas agregadas, clima ligado ao calendário/
+estações, pressão conforme a personalidade, planetas fictícios
+rotulados — vida nunca presumida); `/api/world` expõe a visão em
+`ecosystems`. Interação do jogador é autoritativa com idempotência:
+projetos de sustentabilidade com escrow da cidade sincronizada e
+efeito real na região ao concluir; áreas protegidas debitam a cidade,
+aumentam a participação protegida e declaram o limite econômico local.
+Feature flag: `ecosystems`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/ecosystems` | (público) Relatório ambiental: índices, causas, regiões, planetas, série |
+| GET | `/api/ecosystems/report` | (público) Mesmo relatório ambiental |
+| GET | `/api/ecosystems/regions/:civId` | (público) Região ecológica de uma civilização simulada |
+| GET | `/api/ecosystems/overview` | Meu prestígio/cidade, ecossistemas, meus projetos/áreas, ranking opt-in |
+| POST | `/api/ecosystems/projects` | Abrir projeto de sustentabilidade (região/tipo/título/meta), idempotente |
+| POST | `/api/ecosystems/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta conclui, aplica efeito e dá prestígio |
+| POST | `/api/ecosystems/projects/:id/cancel` | Cancelar (dono) devolvendo o escrow |
+| POST | `/api/ecosystems/protected-areas` | Criar área protegida (débito da cidade sincronizada, teto de participação), idempotente |
+| POST | `/api/ecosystems/protected-areas/:id/remove` | Remover proteção revertendo a participação (sem reembolso) |
+| POST | `/api/ecosystems/ranking` | Opt-in do ranking público de prestígio ambiental |
+| GET | `/api/admin/ecosystems/summary` | (admin) Resumo dos ecossistemas e contagens |
+

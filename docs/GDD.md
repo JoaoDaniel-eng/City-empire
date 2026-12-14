@@ -816,3 +816,29 @@ destruição de progresso; civilizações simuladas rotuladas (~zero
 jogadores reais). Offline essencial no teto de 8h; saves preservados
 (campo aditivo). Detalhes, evidências e limitações honestas em
 `docs/FASE15.md`.
+
+---
+
+## REGISTRO DE FASE — Fase 16 (1.11.0-beta, 14/12/2026)
+
+Ecossistemas complexos, biodiversidade e equilíbrio ambiental, dentro
+das decisões deste GDD (sem alterá-las): ecossistemas dinâmicos por
+região (jogador + civilizações simuladas) e por planeta/destino,
+integrados ao ambiente global e à engenharia planetária existentes;
+cadeias ecológicas agregadas estáveis com causas identificáveis (sem
+extinção em cascata inevitável nem explosão infinita, nunca organismo
+a organismo); impacto mensurável das cidades/colônias com
+consequências proporcionais e limitadas; clima gradual ligado ao
+calendário/estações com extremos sustentados; sustentabilidade com
+custos/benefícios e proteção ambiental limitando a atividade
+econômica local com percentual declarado; ecossistemas
+extraterrestres fictícios rotulados, vida apenas onde a simulação
+justifica e após estudo, nunca presumida; eventos ambientais de
+condições reais espaçados com decisões; relatórios ambientais com
+histórico e causas; civilizações autônomas afetando e sofrendo o
+ambiente conforme a personalidade. Determinístico por regras, sem API
+externa; sem destruição punitiva de progresso; ~zero jogadores reais
+declarado. Offline essencial no teto de 8h; saves preservados (campo
+aditivo). Detalhes, evidências e limitações honestas em
+`docs/FASE16.md`.
+

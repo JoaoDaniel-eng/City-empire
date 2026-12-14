@@ -23,8 +23,9 @@ import { createGeopoliticsService } from './geopolitics.mjs';
 import { createSpaceService } from './space.mjs';
 import { createCosmosService } from './cosmos.mjs';
 import { createCivilizationsService } from './civilizations.mjs';
+import { createEcosystemsService } from './ecosystems.mjs';
 
-export const BETA_VERSION = '1.10.0-beta';
+export const BETA_VERSION = '1.11.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -111,6 +112,9 @@ export async function createApp(options = {}) {
   // Fase 15: civilizações autônomas (interação do jogador com as 6 civs
   // simuladas do mundo vivo; o motor de evolução roda no tick do mundo).
   const civilizations = createCivilizationsService(db, { world, filterExtraTerms });
+  // Fase 16: ecossistemas/biodiversidade/clima (motor no tick do mundo
+  // vivo; interação do jogador com escrow/idempotência).
+  const ecosystems = createEcosystemsService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -827,7 +831,7 @@ export async function createApp(options = {}) {
             purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true,
             persistentWorld: true, globalSociety: true, geopolitics: true,
             spaceCooperation: true, cosmicCooperation: true,
-            autonomousCivilizations: true } });
+            autonomousCivilizations: true, ecosystems: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1044,6 +1048,9 @@ export async function createApp(options = {}) {
         // Fase 15: cancela projetos conjuntos com devolução de escrow
         // (jogador e tesouro da civilização) e apaga relações/propostas.
         await civilizations.cleanupUser(user.id);
+        // Fase 16: devolve escrows de projetos ambientais e remove
+        // áreas protegidas do jogador (revertendo a participação).
+        await ecosystems.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2570,6 +2577,13 @@ export async function createApp(options = {}) {
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 
+      // ----- Fase 16: ecossistemas (módulo ecosystems.mjs) -----
+      if (path.startsWith('/api/ecosystems')
+          || path.startsWith('/api/admin/ecosystems/')) {
+        const handled = await ecosystems.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -3104,7 +3118,7 @@ export async function createApp(options = {}) {
   }
 
   const server = createServer((req, res) => { handle(req, res); });
-  return { server, db, metrics, backupNow, checkAlerts, world, civilizations,
+  return { server, db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
 }
 
