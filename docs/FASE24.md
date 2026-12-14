@@ -240,6 +240,27 @@ PNGs ficam no workspace (snapshot do conector é UTF-8).
   contribuição do criador para share/reembolso, com a origem
   coletiva no ledger (documentado; refinamento futuro possível).
 
-## Produção
+## Produção verificada (14/12/2026)
 
-_(preenchido após snapshot-push/deploy — ver seção final)_
+Snapshot-push em dois commits (código/docs/testes
+`926409d9e10c045e88f4336d1bddbe564d61dab3`, 43 arquivos; build
+`01a8a9e791738dac2e721290ccba60feb10d2036`), deploy automático no
+Render. Verificado em https://city-empire-6o3n.onrender.com:
+
+- `/health`: 1.19.0-beta, schema v20, Postgres, production.
+- `/` e `/sobre`: HTTP 200 com build da Fase 24.
+- `/api/version`: `cosmicGovernance: true`.
+- `/api/world`: campo `governance` com 6 civilizações simuladas e
+  6 organizações simuladas.
+- `/api/governance/report`: 200, simulados rotulados e nota de
+  honestidade (~zero jogadores reais).
+- Conta descartável: criada, save sincronizado, overview com
+  ranking vazio antes do opt-in; organização fundada com débito/
+  fundo/ledger conferidos; orçamento proposto/votado/encerrado
+  provando que a votação não transferiu recursos (moedas e fundo
+  inalterados); projeto coletivo em escrow concluído com divisão;
+  opt-in de ranking testado; **conta excluída ao final** (cleanup
+  dissolveu a organização e liquidou o projeto).
+- Resíduos: registros históricos da conta descartável podem
+  permanecer em tabelas de histórico, sem conta ativa associada —
+  declarado, como nas fases anteriores.

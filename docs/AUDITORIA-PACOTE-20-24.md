@@ -24,8 +24,11 @@ Commits registrados nos docs das fases: F20
 `6b22de02b7d082d6116dabf76c3b33030d7d5aae` (+ build); F22
 `f57db9a466535d459b517facd7b358326875899e` (+ build); F23
 `996161fd7754a0f414e66e49e7c2d344e9ccb6a5` (código/docs/testes) e
-`260d6ab5dd943030c08508d13931584d5cb18eb3` (build); F24 ver
-`docs/FASE24.md` (seção Produção).
+`260d6ab5dd943030c08508d13931584d5cb18eb3` (build); F24
+`926409d9e10c045e88f4336d1bddbe564d61dab3` (código/docs/testes) e
+`01a8a9e791738dac2e721290ccba60feb10d2036` (build), produção
+verificada com conta descartável excluída ao final (detalhes em
+`docs/FASE24.md`).
 
 Padrão honesto de testes em todo o pacote: em algumas suítes
 completas sob contenção de CPU, 2–5 testes pré-existentes
