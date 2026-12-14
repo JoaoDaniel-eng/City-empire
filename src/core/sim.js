@@ -9,6 +9,14 @@ import {
   CITY_SPECIALIZATIONS, CITY_THEMES, DIFFICULTIES, POLICIES, CHARACTERS,
   NARRATIVE_EVENTS, SPACE_MISSIONS, TRADE_RESOURCES,
 } from '../data/buildings.js';
+// Fase 8: inteligência determinística offline (assistente/economia/automação).
+// Import circular controlado: intel.js só chama funções daqui em tempo de
+// execução (nunca na carga do módulo), e vice-versa.
+import {
+  ensureIntel, intelNormalizeCityFields, intelEconomyFactors,
+  intelCityTick, intelEmpireTick, intelOffline, intelPolicyBefore,
+  intelRecordPolicy,
+} from './intel.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -439,7 +447,7 @@ export function computeStats(state, now) {
     * (policyOf(state, 'incentive').maintenanceMult || 1);
   logisticsCap *= (1 + bonuses.logistics) * (1 + Math.min(0.5, satellite));
   const employmentRatio = housing === 0 ? 0 : Math.min(1, jobs / Math.max(1, housing * 0.5));
-  const populationTarget = housing === 0 ? 0 : Math.round(housing * (0.5 + 0.5 * employmentRatio));
+  let populationTarget = housing === 0 ? 0 : Math.round(housing * (0.5 + 0.5 * employmentRatio));
   const population = Math.min(housing, Math.floor(state.population || 0));
   const workforce = Math.round(population * 0.5);
   const employed = Math.min(workforce, jobs);
@@ -467,6 +475,19 @@ export function computeStats(state, now) {
     meioAmbiente: environmentQuality,
   };
   const needsAvg = Object.values(needs).reduce((a, v) => a + v, 0) / Object.keys(needs).length;
+  // Fase 8: fatores econômicos coerentes (preços/consumo/grupos/atratividade),
+  // neutros em cidade pequena e sempre com limites rígidos (ver intel.js).
+  const economy = intelEconomyFactors(state, {
+    population, housing, employmentRatio, unemploymentRate, needs,
+    environmentQuality, satisfaction: clamp(Math.round(25 + needsAvg * 0.55), 5, 100), stockGoods: stock.goods,
+    processRate, goodsDemand, logisticsCap,
+    populationByClass: housing > 0 ? {
+      baixa: Math.round(population * housingByClass.baixa / housing),
+      media: Math.round(population * housingByClass.media / housing),
+      alta: Math.round(population * housingByClass.alta / housing),
+    } : { baixa: 0, media: 0, alta: 0 },
+  });
+  populationTarget = Math.min(housing, Math.round(populationTarget * economy.populationTargetFactor));
   let satisfaction = 25 + needsAvg * 0.55 + clamp(satisfactionSum, -20, 25) * 0.5;
   if (housing > 0) satisfaction += jobs > 0 ? 5 : -10;
   if (energyDeficit) satisfaction -= 15;
@@ -476,6 +497,7 @@ export function computeStats(state, now) {
     + (policyOf(state, 'taxRate').satisfaction || 0)
     + (policyOf(state, 'incentive').satisfaction || 0)
     + terrainBonus(state, 'satisfaction');
+  satisfaction += economy.satisfactionDelta;
   let effectProductivity = 0;
   for (const e of state.activeEffects || []) {
     if (e.until > now) { satisfaction += e.satisfaction || 0; effectProductivity += e.productivity || 0; }
@@ -489,15 +511,15 @@ export function computeStats(state, now) {
   const cityLevel = 1 + BALANCE.cityLevelThresholds.filter((t) => population >= t).length;
   // Finanças por minuto
   const taxes = (population * BALANCE.taxPerPopMin + commerceRate * BALANCE.commerceTaxRate)
-    * (1 + bonuses.tax) * (policyOf(state, 'taxRate').taxMult || 1);
+    * (1 + bonuses.tax) * (policyOf(state, 'taxRate').taxMult || 1) * economy.consumption;
   const salaries = jobs * BALANCE.wagePerJobMin * (1 - automation);
   const finance = { taxes, salaries, maintenance, net: taxes - salaries - maintenance,
     revenueRate: totalRate * productivity };
   // Estoque/comércio: fator conforme produtos disponíveis vs demanda
   const commerceStockFactor = goodsDemand === 0 ? 1
-    : clamp(BALANCE.commerceNoStockFactor
+    : clamp((BALANCE.commerceNoStockFactor
       + (BALANCE.commerceFullStockFactor - BALANCE.commerceNoStockFactor)
-      * clamp(stock.goods / Math.max(1, goodsDemand * 10), 0, 1), 0.5, 1.3);
+      * clamp(stock.goods / Math.max(1, goodsDemand * 10), 0, 1)) * economy.demandFactor, 0.5, 1.35);
   const populationByClass = { baixa: 0, media: 0, alta: 0 };
   const populationByRegion = { centro: 0, residencial: 0, comercial: 0, industrial: 0 };
   if (housing > 0) {
@@ -515,7 +537,7 @@ export function computeStats(state, now) {
     serviceCap, serviceCoverage, serviceByRegion, foodCap, commerceCap,
     rawRate, processRate, goodsDemand, storageCap, logisticsCap,
     stock: { raw: stock.raw || 0, goods: stock.goods || 0 },
-    commerceStockFactor, finance, managerBonuses: bonuses, readyCount: readyBuildings.length,
+    commerceStockFactor, finance, economy, managerBonuses: bonuses, readyCount: readyBuildings.length,
     tech: { aiBoost, automation, satellite },
     approval: clamp(Math.round(25 + satisfaction * 0.65
       + (policyOf(state, 'taxRate').approval || 0)
@@ -667,6 +689,7 @@ function accrueCore(state, now, rng) {
   const stats = computeStats(state, now);
   movePopulation(state, stats, dtMin);
   const chain = simulateChainAndFinance(state, stats, dtMin, 1, now);
+  intelCityTick(state, stats, dtMin, now); // Fase 8: preços/dívida/grupos (O(1))
   gainManagerXp(state, dtMin);
   for (const b of state.buildings) {
     if (!isReady(b, now)) continue;
@@ -685,7 +708,10 @@ function accrueCore(state, now, rng) {
 
 export function accrue(state, now, rng) {
   const dtMin = accrueCore(state, now, rng);
-  if (dtMin > 0) accrueEmpire(state, now, dtMin);
+  if (dtMin > 0) {
+    accrueEmpire(state, now, dtMin);
+    intelEmpireTick(state, dtMin, now); // Fase 8: estrangulado (5/30/60 min sim.)
+  }
   return dtMin;
 }
 export function collectBuilding(state, id, now) {
@@ -827,6 +853,9 @@ export function applyOffline(state, now) {
   if (result.elapsedMs > 60000) {
     processTradeRoutes(state, (result.effectiveMs / 60000) * BALANCE.offlineEfficiency, now);
   }
+  // Fase 8: mundo dinâmico offline dentro do teto de 8h (concorrentes,
+  // demanda, ofertas) + resumo "enquanto você estava fora".
+  result.worldSummary = intelOffline(state, result, now);
   syncActiveCity(state);
   return result;
 }
@@ -988,7 +1017,9 @@ const CITY_FIELDS = ['territory', 'gridSize', 'cityName', 'population', 'buildin
   'managers', 'achievementsClaimed', 'collectibles', 'period', 'event', 'crisis',
   'lastCrisisAt', 'activeEffects', 'financeAccum', 'treasuryDeficit', 'coinFraction',
   'citySpecialization', 'cityTheme', 'citySeed', 'terrain', 'policies',
-  'spaceMissions', 'spaceResources', 'lastTick', 'lastSeen'];
+  'spaceMissions', 'spaceResources', 'lastTick', 'lastSeen',
+  // Fase 8 (por cidade): grupos populacionais, dívida e índice de preços.
+  'popGroups', 'debt', 'intelCity'];
 let nextCityUid = 1;
 let nextRouteUid = 1;
 let nextScenarioUid = 1;
@@ -1129,6 +1160,7 @@ function normalizeCitySnapshot(snap, now) {
   snap.spaceResources = snap.spaceResources || 0;
   snap.lastTick = snap.lastTick || now;
   snap.lastSeen = snap.lastSeen || snap.lastTick;
+  intelNormalizeCityFields(snap); // Fase 8
   return snap;
 }
 export function ensureEmpire(state, now) {
@@ -1154,6 +1186,7 @@ export function ensureEmpire(state, now) {
     ? e.narrative : { pending: null, lastAt: 0, history: [] };
   if (!Array.isArray(e.narrative.history)) e.narrative.history = [];
   e.lastTradeAt = e.lastTradeAt || now;
+  ensureIntel(state, now); // Fase 8: assistente/automação/concorrentes/mundo
   nextCityUid = Math.max(nextCityUid,
     ...e.cities.map((c) => (parseInt(String(c.id).split('-')[1], 10) || 0) + 1), 2);
   nextRouteUid = Math.max(nextRouteUid,
@@ -1468,7 +1501,10 @@ export function setPolicy(state, kind, policyId) {
     return { ok: false, error: 'Política inválida.' };
   }
   if (!state.policies) state.policies = { taxRate: 'normal', incentive: 'nenhum' };
+  const before = state.policies[kind];
+  if (before !== policyId) intelPolicyBefore(state, state.lastTick || 0);
   state.policies[kind] = policyId;
+  if (before !== policyId) intelRecordPolicy(state, kind, before, policyId, state.lastTick || 0);
   syncActiveCity(state);
   return { ok: true, policies: { ...state.policies } };
 }
@@ -1644,7 +1680,8 @@ export function migrateState(parsed, now) {
   if (!parsed.policies) parsed.policies = { taxRate: 'normal', incentive: 'nenhum' };
   if (!Array.isArray(parsed.spaceMissions)) parsed.spaceMissions = [];
   parsed.spaceResources = parsed.spaceResources || 0;
-  ensureEmpire(parsed, now);
+  intelNormalizeCityFields(parsed); // Fase 8: save antigo ganha padrões
+  ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
   if (activeSnap && parsed.empire.cities.length === 1) {

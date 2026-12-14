@@ -405,6 +405,20 @@ export function drawScene(ctx, view, state, camera, opts) {
     }
   }
 
+  // Fase 8: destaque opcional do terreno sugerido pelo planejamento
+  if (opts.highlight) {
+    for (const h of opts.highlight) {
+      const c = isoToWorld(h.x + (h.size || 1) / 2, h.y + (h.size || 1) / 2);
+      const pulse = 0.75 + Math.sin(animTime / 280) * 0.25;
+      ctx.fillStyle = `rgba(255,212,59,${0.35 * pulse})`;
+      diamond(ctx, c.x, c.y, TILE_W * (h.size || 1), TILE_H * (h.size || 1));
+      ctx.fill();
+      ctx.strokeStyle = '#f08c00'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('📍', c.x, c.y - 14);
+    }
+  }
+
   // edifícios ordenados por profundidade
   const sorted = [...state.buildings].sort((a, b) => (a.x + a.y) - (b.x + b.y));
   for (const b of sorted) {

@@ -8,7 +8,7 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // minClientVersion/latestClientVersion em /api/version e /health; o
 // cliente compara e avisa o jogador quando precisa atualizar. Manter em
 // sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
-export const CLIENT_VERSION = '1.2.0-beta';
+export const CLIENT_VERSION = '1.3.0-beta';
 
 export function compareVersions(a, b) {
   const parse = (v) => String(v || '0').split('-')[0].split('.')

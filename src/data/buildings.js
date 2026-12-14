@@ -286,11 +286,17 @@ export const POLICIES = {
     { id: 'verde', name: 'Investimento verde', desc: 'Poluição −30% e +5 satisfação, manutenção +12%.', categoryBonus: {}, pollutionMult: 0.7, satisfaction: 5, maintenanceMult: 1.12, approval: 6 },
   ],
 };
+// Fase 8: personagens com papel, objetivo e interesses (reações contextuais
+// determinísticas em src/core/intel.js; relação/histórico persistidos).
 export const CHARACTERS = [
-  { id: 'marta', name: 'Marta, sua assessora', emoji: '👩‍💼', personality: 'Pragmática e leal; defende o caixa e a população.' },
-  { id: 'rui', name: 'Rui, o industrial', emoji: '🏭', personality: 'Ambicioso; quer fábricas, rotas e menos imposto.' },
-  { id: 'lia', name: 'Lia, a ambientalista', emoji: '🌱', personality: 'Idealista; cobra verde, parques e ar limpo.' },
-  { id: 'otto', name: 'Otto, o cientista', emoji: '🔭', personality: 'Visionário; empurra tecnologia e o programa espacial.' },
+  { id: 'marta', name: 'Marta, sua assessora', emoji: '👩‍💼', role: 'Assessora do prefeito', personality: 'Pragmática e leal; defende o caixa e a população.', goal: 'Caixa saudável sem perder satisfação', interests: ['financas', 'satisfacao', 'servicos'] },
+  { id: 'rui', name: 'Rui, o industrial', emoji: '🏭', role: 'Industrial', personality: 'Ambicioso; quer fábricas, rotas e menos imposto.', goal: 'Expandir a indústria e a logística', interests: ['industria', 'logistica', 'emprego'] },
+  { id: 'lia', name: 'Lia, a ambientalista', emoji: '🌱', role: 'Ambientalista', personality: 'Idealista; cobra verde, parques e ar limpo.', goal: 'Cidade verde com ar limpo', interests: ['ambiente', 'satisfacao'] },
+  { id: 'otto', name: 'Otto, o cientista', emoji: '🔭', role: 'Cientista', personality: 'Visionário; empurra tecnologia e o programa espacial.', goal: 'Era futurista e programa espacial', interests: ['inovacao', 'educacao'] },
+  { id: 'sofia', name: 'Sofia, a secretária de governo', emoji: '🗂️', role: 'Secretária de governo', personality: 'Organizada e direta; cobra serviços, cobertura e desperdício zero.', goal: 'Serviços cobrindo todos os bairros sem desperdício', interests: ['servicos', 'governanca', 'financas'] },
+  { id: 'valeria', name: 'Valéria, a empresária', emoji: '💼', role: 'Empresária do comércio', personality: 'Oportunista no bom sentido; fareja demanda, preço e turismo.', goal: 'Comércio forte e boas oportunidades de venda', interests: ['comercio', 'financas', 'turismo'] },
+  { id: 'dona_cleusa', name: 'Dona Cleusa, líder comunitária', emoji: '🏘️', role: 'Líder comunitária', personality: 'Voz dos bairros; cobra moradia, alimentação, saúde e emprego perto de casa.', goal: 'Bairros atendidos e ninguém para trás', interests: ['moradia', 'servicos', 'emprego', 'satisfacao'] },
+  { id: 'kenji', name: 'Kenji, representante internacional', emoji: '🌐', role: 'Representante internacional', personality: 'Diplomata; traz ofertas das cidades simuladas e acordos comerciais.', goal: 'Acordos e comércio com as cidades vizinhas', interests: ['comercio', 'diplomacia', 'inovacao'] },
 ];
 export const NARRATIVE_EVENTS = [
   { id: 'rui_expansao', character: 'rui', title: 'Rui pede incentivo industrial',

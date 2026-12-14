@@ -19,6 +19,7 @@ const js = [
   'src/data/buildings.js',
   'src/data/i18n.js',
   'src/core/sim.js',
+  'src/core/intel.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

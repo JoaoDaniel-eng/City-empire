@@ -1,6 +1,6 @@
 # City Empire — Status honesto por fase
 
-Última atualização: 2026-12-14 — **Fase 7 (1.2.0-beta)**: PWA instalável, landing oficial em /sobre, códigos promocionais, fidelidade, métricas de negócio e kit de marketing; 123/123 testes. Deploy anterior (1.1.1-beta) verificado: jogo no ar em https://city-empire-6o3n.onrender.com (Render free, Virgínia, serviço `srv-dcfsh8mq1p3s73ah98gg`), banco Neon `city-empire` (`dry-tree-38726139`, aws-us-east-1), código em https://github.com/JoaoDaniel-eng/City-empire (público, autorizado pelo Joao). Verificado em produção em 14/12/2026: /health ok com Postgres, cadastro, sync, eventos, rankings, login admin e exclusão da conta de teste. · Regra: nada é "concluído" sem teste (GDD §18.5).
+Última atualização: 2026-12-14 — **Fase 8 (1.3.0-beta)**: assistente do prefeito e inteligência determinística 100% offline (economia com preços/consumo/dívida, população por grupos, 8 personagens, governança, planejamento, logística, eventos contextuais, automação configurável, cidades simuladas e mundo offline); 144/144 testes. Detalhes em `docs/FASE8.md`. Fase anterior — **Fase 7 (1.2.0-beta)**: PWA instalável, landing oficial em /sobre, códigos promocionais, fidelidade, métricas de negócio e kit de marketing; 123/123 testes. Deploy anterior (1.1.1-beta) verificado: jogo no ar em https://city-empire-6o3n.onrender.com (Render free, Virgínia, serviço `srv-dcfsh8mq1p3s73ah98gg`), banco Neon `city-empire` (`dry-tree-38726139`, aws-us-east-1), código em https://github.com/JoaoDaniel-eng/City-empire (público, autorizado pelo Joao). Verificado em produção em 14/12/2026: /health ok com Postgres, cadastro, sync, eventos, rankings, login admin e exclusão da conta de teste. · Regra: nada é "concluído" sem teste (GDD §18.5).
 
 ## Fase 0 — Viabilidade técnica ✅
 
@@ -441,3 +441,37 @@ rotuladas, nada de plataforma/parceria fictícia.
 - [x] **123/123 testes** (109 anteriores + 14 da Fase 7); schema v5 aditivo
 - [ ] Playtest/divulgação inicial, conta Play + AAB, INPI e domínio
       dependem do Joao; iOS/Steam/Billing não iniciados (sem demanda medida)
+
+## Fase 8 — Inteligência determinística offline (1.3.0-beta) 🟢
+
+Detalhes, auditoria e números em `docs/FASE8.md`. IA por regras, 100%
+offline no cliente, custo R$ 0, sem serviço externo, nunca gasta gemas e
+nunca decide pelo jogador (automação só com permissão, teto e reserva).
+
+- [x] Auditoria da inteligência existente com custo medido (tick ~1,49 ms
+      com 200 prédios antes; ~1,9 ms com 220 prédios e automação ligada)
+- [x] Painel 🧠 Assistente do Prefeito (8 abas mobile): recomendações
+      priorizadas com motivo/consequência/custo/previsões, dispensar 24h
+- [x] Economia coerente: índice de preços oferta×demanda, desemprego→
+      consumo→arrecadação, salário real, cadeias de causa visíveis e
+      dívida municipal limitada com juros claros e teto anti-espiral
+- [x] População por 9 grupos (classe×idade) com satisfação/renda próprias
+      e migração agregada limitada entre cidades do império
+- [x] 8 personagens (Marta/Rui/Lia/Otto + secretária, empresária, líder
+      comunitária, representante internacional) com reações ao estado
+- [x] Governança: simulador de políticas, comparação, detector de
+      desperdícios, antes/depois e indicadores históricos
+- [x] Planejamento assistido: nota por terreno com motivos, cobertura por
+      região, zonas inadequadas, destaque 📍 no mapa, construção manual
+- [x] Logística diagnosticada (depósito, matéria-prima, produtos, frota,
+      demanda regional) com manual × automação
+- [x] 10 eventos contextuais por gatilho real com cooldown e registro
+- [x] Automação configurável: 6 regras, reserva, teto diário, histórico,
+      desfazer; desligada por padrão; zero gemas (trava testada)
+- [x] 5 cidades simuladas concorrentes rotuladas, ofertas, acordos e
+      ranking local; mundo offline dentro do teto de 8h com resumo
+- [x] Perfis de prioridade e transparência (histórico/permissões)
+- [x] **144/144 testes** (123 + 21 da Fase 8); save v3 aditivo com migração
+      testada; screenshots mobile do assistente e do planejamento
+- [ ] Playtest do Joao do assistente/automação e aparelhos Android reais;
+      EN/ES do corpo do painel (título já traduzido)

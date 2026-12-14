@@ -17,7 +17,7 @@ import { markdownToHtml, publicPageHtml, supportPageBody } from './site.mjs';
 import { LANDING_SHOTS_JPEG } from './landing-shots.mjs';
 import { MISSIONS, ACHIEVEMENTS } from '../src/data/buildings.js';
 
-export const BETA_VERSION = '1.2.0-beta';
+export const BETA_VERSION = '1.3.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador

@@ -1,5 +1,32 @@
 # City Empire — Histórico de alterações
 
+## 1.3.0-beta — Fase 8, inteligência determinística offline (14/12/2026)
+- Assistente do Prefeito (🧠 no HUD/Prefeitura/Relatórios): recomendações
+  priorizadas com motivo, consequência, custo e previsões de caixa/energia/
+  moradia; aceitar é toque do jogador, dispensar some por 24h. Perfis de
+  prioridade (crescimento, qualidade de vida, sustentabilidade, indústria,
+  equilíbrio fiscal, inovação, equilíbrio).
+- Economia coerente offline: índice de preços oferta×demanda, desemprego→
+  consumo→arrecadação, salário real, logística limitando a cadeia, cadeias
+  de causa visíveis e dívida municipal limitada (juros claros, teto
+  anti-espiral, amortização manual, sem gemas).
+- População por grupos (classe×idade) com satisfação/renda próprias e
+  migração agregada limitada entre cidades; 8 personagens sociais com
+  reações contextuais e histórico.
+- Governança inteligente: simulador de políticas antes de aplicar,
+  comparação de alternativas, detector de desperdícios, antes/depois.
+- Planejamento urbano assistido com nota por terreno e destaque no mapa;
+  diagnóstico de gargalos logísticos; 10 eventos contextuais por gatilho
+  real com cooldown.
+- Automação administrativa configurável (6 regras, reserva, teto diário,
+  histórico, desfazer; desligada por padrão; nunca gasta gemas).
+- 5 cidades simuladas concorrentes rotuladas (não são jogadores reais) com
+  ofertas, acordos e ranking local; mundo dinâmico offline dentro do teto
+  de 8h com resumo "enquanto você estava fora".
+- Transparência: histórico de recomendações/automação/eventos/políticas e
+  permissões explícitas. Save v3 aditivo com migração testada.
+- 144 testes automatizados (123 + 21 novos). Detalhes em docs/FASE8.md.
+
 ## 1.2.0-beta — Fase 7, expansão comercial e multiplataforma (14/12/2026)
 - PWA instalável: manifest + service worker (network-first p/ HTML, API e
   admin nunca cacheados), ícones maskable/apple, botão de instalação.

@@ -10,7 +10,7 @@ Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 7 — 1.2.0-beta, NO AR)
+## Como jogar agora (Fase 8 — 1.3.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -19,7 +19,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~325 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~458 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -28,7 +28,12 @@ conta de convidado automática, sincronização em nuvem, eventos, rankings,
 amigos/visitas/presentes, alianças, marketplace, mensagens, ligas,
 diplomacia, comunidade, notícias, suporte e avisos. O **império** (até 4
 cidades, comércio interno, cenários, era futurista e programa espacial)
-funciona 100% offline em Prefeitura → 👑 Império. Sem servidor, essa área
+funciona 100% offline em Prefeitura → 👑 Império. O botão **🧠 Assistente
+do Prefeito** (Fase 8) analisa a cidade 100% offline — recomendações com
+motivo e custo, economia com preços/consumo/dívida, população por grupos,
+governança, planejamento de terrenos, logística, automação configurável
+com limites e cidades simuladas vizinhas — sem decidir por você e sem
+gastar gemas. Sem servidor, essa área
 mostra indisponibilidade clara e o jogo offline continua completo — nada é
 simulado. Deploy (Render gratuito + Neon Postgres): [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
@@ -40,7 +45,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 123 testes: simulação + backend + Postgres + Fases 4–7
+npm test           # 144 testes: simulação + backend + Postgres + Fases 4–8
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

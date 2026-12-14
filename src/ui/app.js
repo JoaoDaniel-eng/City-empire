@@ -19,6 +19,13 @@ import {
   setPolicy, setCityTheme, setCitySpecialization, resolveNarrative, startSpaceMission,
   claimSpaceMission, generateTerrain,
 } from '../core/sim.js';
+import {
+  INTEL_PROFILES, AUTOMATION_RULES, INTEL_EVENTS, analyzeCity, scorePlacement,
+  dismissRecommendation, acceptRecommendation, setIntelProfile, updateAutomation,
+  runAutomation, undoAutomation, simulatePolicies, takeLoan, repayLoan,
+  competitorRanking, acceptCompetitorOffer, declineCompetitorOffer,
+  proposeAgreement, resolveIntelEvent, intelTransparency,
+} from '../core/intel.js';
 import { drawScene, isoToWorld, worldToTile, TILE_W, TILE_H } from './render.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
@@ -625,7 +632,7 @@ function refreshGhost() {
   $('place-confirm').disabled = !placing.valid;
   $('place-confirm').style.opacity = placing.valid ? '1' : '.45';
 }
-function endPlacing() { placing = null; $('placebar').className = ''; }
+function endPlacing() { placing = null; intelHighlight = null; $('placebar').className = ''; }
 $('place-cancel').onclick = () => { sfx.pop(); endPlacing(); };
 $('place-rotate').onclick = () => {
   if (!placing) return;
@@ -812,6 +819,8 @@ $('city-managers').onclick = () => { sfx.pop(); renderManagers(); };
 $('city-regions').onclick = () => { sfx.pop(); renderReport('regions'); };
 $('city-reports').onclick = () => { sfx.pop(); renderReportsHome(); };
 $('city-empire').onclick = () => { sfx.pop(); renderEmpire(); openSheet('sheet-empire'); };
+$('btn-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
+$('city-intel').onclick = () => { sfx.pop(); openIntel('assistente'); };
 $('hud-city').onclick = () => { sfx.pop(); renderCityPanel(); openSheet('sheet-city'); };
 $('city-name-save').onclick = () => {
   const r = renameCity(state, $('city-name-input').value);
@@ -885,7 +894,9 @@ function startGame() {
   if (pendingOffline) {
     const hours = Math.floor(pendingOffline.effectiveMs / 3600000);
     const mins = Math.floor((pendingOffline.effectiveMs % 3600000) / 60000);
-    $('offline-text').innerHTML = `Sua cidade trabalhou por <b>${hours}h ${mins}min</b>${pendingOffline.capped ? ' (teto offline de 8h)' : ''} enquanto você estava fora:`;
+    $('offline-text').innerHTML = `Sua cidade trabalhou por <b>${hours}h ${mins}min</b>${pendingOffline.capped ? ' (teto offline de 8h)' : ''} enquanto você estava fora:`
+      + (pendingOffline.worldSummary && pendingOffline.worldSummary.length
+        ? `<br><br>🌐 <b>O mundo também andou:</b><br>${pendingOffline.worldSummary.map(escHtml).join('<br>')}` : '');
     $('offline-gain').textContent = `+🪙 ${fmt(pendingOffline.coins)}`;
     openModal('modal-offline');
     pendingOffline = null;
@@ -933,6 +944,7 @@ function renderReportsHome() {
     ['🏭 Produção e estoques', 'production'], ['🛡️ Serviços públicos', 'services'],
     ['🧑‍💼 Gestores', 'managers'], ['🗺️ Regiões', 'regions'],
     ['🏙️ Desenvolvimento', 'development'], ['🧾 Histórico', 'ledger'],
+    ['🧠 Assistente do Prefeito', 'intel'],
   ];
   openReport('📊 Central de relatórios', 'A situação da sua cidade, sem sobrecarregar a tela.',
     `<div class="report-grid">${items.map(([label, id]) =>
@@ -942,6 +954,7 @@ function renderReportsHome() {
   });
 }
 function renderReport(kind) {
+  if (kind === 'intel') { openIntel('assistente'); return; }
   const now = Date.now();
   const st = computeStats(state, now);
   if (kind === 'ledger') { renderLedger(); openSheet('sheet-ledger'); return; }
@@ -1367,6 +1380,371 @@ function checkNarrative() {
   openModal('modal-crisis');
 }
 
+
+// ---------- Fase 8: Assistente do Prefeito / Inteligência offline ----------
+let intelTab = 'assistente';
+let intelPlanType = 'mercado';
+let intelHighlight = null;
+const INTEL_TABS = [
+  ['assistente', '🧠 Assistente'], ['economia', '🏷️ Economia'],
+  ['populacao', '👥 População'], ['governo', '🏛️ Governo'],
+  ['planejamento', '🗺️ Planejamento'], ['logistica', '🚚 Logística'],
+  ['automacao', '🤖 Automação'], ['mundo', '🌐 Mundo'],
+];
+function openIntel(tab) {
+  if (tab) intelTab = tab;
+  renderIntel();
+  openSheet('sheet-intel');
+}
+function intelCard(title, body, actions) {
+  return `<div class="manager-card"><div class="head"><div><div class="name">${title}</div>
+    <div class="desc">${body}</div></div></div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+}
+function renderIntel() {
+  const now = Date.now();
+  accrue(state, now);
+  const a = analyzeCity(state, now);
+  const st = a.stats; const eco = a.economy;
+  $('intel-tabs').innerHTML = INTEL_TABS.map(([id, label]) =>
+    `<button class="tab ${intelTab === id ? 'active' : ''}" data-intel-tab="${id}">${label}</button>`).join('');
+  document.querySelectorAll('[data-intel-tab]').forEach((btn) => {
+    btn.onclick = () => { sfx.pop(); intelTab = btn.dataset.intelTab; renderIntel(); };
+  });
+  const body = $('intel-body');
+  if (intelTab === 'assistente') {
+    const f = a.forecasts;
+    const recs = a.recommendations.length ? a.recommendations.map((r) => intelCard(
+      `${'⭐'.repeat(Math.min(5, r.priority))} ${escHtml(r.title)}`,
+      `<b>Motivo:</b> ${escHtml(r.reason)}<br><b>Consequência esperada:</b> ${escHtml(r.consequence)}`
+      + (r.costEstimate ? `<br><b>Custo estimado:</b> 🪙 ${fmt(r.costEstimate)} (você tem 🪙 ${fmt(state.coins)})` : ''),
+      `${r.action ? `<button data-rec-accept="${r.id}">✅ Fazer isso</button>` : ''}
+       <button data-rec-dismiss="${r.id}">🙈 Dispensar por 24h</button>`)).join('')
+      : '<p class="empty-note">🎉 Nenhuma recomendação urgente. A cidade está equilibrada no perfil atual.</p>';
+    body.innerHTML = `
+      <p class="stat-rows">👩‍💼 <b>Marta analisa, você decide.</b> Nada aqui é executado sem seu toque; dispensadas somem por 24h${a.dismissedCount ? ` (${a.dismissedCount} dispensada(s) agora)` : ''}.</p>
+      <label class="field-label" for="intel-profile">Perfil de prioridade</label>
+      <select id="intel-profile" class="intel-select">${Object.values(INTEL_PROFILES).map((p) =>
+        `<option value="${p.id}" ${state.intel.profile === p.id ? 'selected' : ''}>${p.name} — ${p.desc}</option>`).join('')}</select>
+      <div class="section-title">🔮 Previsões no ritmo atual</div>
+      <p class="stat-rows">
+        💰 Fluxo total: <b>${f.cashFlowPerMin >= 0 ? '+' : '−'}🪙 ${Math.abs(f.cashFlowPerMin)}/min</b>
+        (orçamento ${f.budgetNetPerMin >= 0 ? '+' : '−'}${Math.abs(f.budgetNetPerMin)} + produção coletável ${f.collectablePerMin})<br>
+        🪙 Caixa em 1h: <b>${fmt(f.cash1h)}</b> · 6h: <b>${fmt(f.cash6h)}</b> · 24h: <b>${fmt(f.cash24h)}</b>
+        ${f.cashZeroInHours ? `<br>⚠️ Nesse ritmo o caixa zera em <b>${f.cashZeroInHours}h</b>.` : ''}<br>
+        ⚡ Energia em <b>${f.energyUsePct}%</b> da capacidade ·
+        👥 alvo populacional <b>${fmt(f.populationTarget)}</b>${f.housingEtaHours ? ` · moradia lota em ~<b>${f.housingEtaHours}h</b>` : ''}
+        ${f.satisfactionTrend !== null ? `<br>😊 Satisfação ${f.satisfactionTrend >= 0 ? 'subiu' : 'caiu'} ${Math.abs(f.satisfactionTrend)} pts no período registrado.` : ''}
+      </p>
+      <div class="section-title">📌 Recomendações priorizadas (${a.profile.name})</div>
+      ${recs}`;
+    $('intel-profile').onchange = (e) => {
+      setIntelProfile(state, e.target.value, Date.now());
+      save(); renderIntel();
+    };
+    body.querySelectorAll('[data-rec-dismiss]').forEach((btn) => {
+      btn.onclick = () => { dismissRecommendation(state, btn.dataset.recDismiss, Date.now()); save(); renderIntel(); };
+    });
+    body.querySelectorAll('[data-rec-accept]').forEach((btn) => {
+      btn.onclick = () => {
+        const r = a.recommendations.find((x) => x.id === btn.dataset.recAccept);
+        if (!r || !r.action) return;
+        acceptRecommendation(state, r.id, Date.now());
+        save();
+        if (r.action.kind === 'build') {
+          const spots = scorePlacement(state, r.action.type, Date.now(), 1);
+          if (spots.length) startPlacingAt(r.action.type, spots[0].x, spots[0].y);
+          else startPlacing(r.action.type);
+        } else if (r.action.kind === 'repay') {
+          const res = repayLoan(state, Math.min(a.loan.principal, Math.floor(state.coins * 0.5)), Date.now());
+          toast(res.ok ? `Dívida amortizada: 🪙 ${fmt(res.amount)}.` : res.error);
+          save(); updateHUD(); renderIntel();
+        } else if (r.action.kind === 'panel') {
+          intelTab = r.action.tab; renderIntel();
+        }
+      };
+    });
+    return;
+  }
+  if (intelTab === 'economia') {
+    const loan = a.loan;
+    body.innerHTML = `
+      <p class="stat-rows">
+        🏷️ Índice de preços: <b>${eco.priceIndex}</b> (${eco.inflation >= 0 ? '+' : ''}${eco.inflation} vs. neutro 100) ·
+        consumo <b>${Math.round(eco.consumption * 100)}%</b> · demanda externa <b>${Math.round(state.intel.world.demandIndex * 100)}%</b><br>
+        💼 Desemprego <b>${Math.round(st.unemploymentRate * 100)}%</b> · salário real <b>🪙 ${eco.realWage}/dia</b> ·
+        atratividade <b>${eco.attractiveness ?? '—'}</b> (simuladas ${eco.competitorAttractiveness ?? '—'})
+      </p>
+      <div class="section-title">🔗 Cadeias de causa (por que isso acontece)</div>
+      ${a.causes.map((c) => intelCard(c.title, escHtml(c.text))).join('')}
+      <div class="section-title">🏦 Dívida pública / empréstimo municipal</div>
+      <p class="stat-rows">
+        Dívida atual: <b>🪙 ${fmt(loan.principal)}</b> · limite de crédito <b>🪙 ${fmt(loan.limit)}</b> ·
+        disponível <b>🪙 ${fmt(loan.available)}</b><br>
+        Juros: <b>${loan.currentRatePerDay || loan.ratePerDay}%/dia</b> capitalizados com teto de 150% do limite
+        (🪙 ${fmt(loan.interestPerDay)}/dia agora) · nota de crédito <b>${loan.creditScore}/100</b><br>
+        <span class="online-note">Empréstimo é moeda do jogo, sem dinheiro real e sem gemas. Só entra se você tocar.</span>
+      </p>
+      <div class="row-flex">
+        <input id="loan-amount" type="number" min="100" step="100" value="3000" aria-label="Valor do empréstimo">
+        <button class="act-btn primary" id="loan-take">Pegar empréstimo</button>
+        <button class="act-btn" id="loan-repay" ${loan.principal ? '' : 'disabled'}>Amortizar</button>
+      </div>`;
+    $('loan-take').onclick = () => {
+      const r = takeLoan(state, Number($('loan-amount').value), Date.now());
+      toast(r.ok ? `Empréstimo de 🪙 ${fmt(r.amount)} a ${r.ratePerDay}%/dia.` : r.error);
+      if (r.ok) sfx.coin(); else sfx.error();
+      save(); updateHUD(); renderIntel();
+    };
+    $('loan-repay').onclick = () => {
+      const r = repayLoan(state, Number($('loan-amount').value), Date.now());
+      toast(r.ok ? `Amortizado 🪙 ${fmt(r.amount)}; restam 🪙 ${fmt(r.principal)}.` : r.error);
+      if (r.ok) sfx.coin(); else sfx.error();
+      save(); updateHUD(); renderIntel();
+    };
+    return;
+  }
+  if (intelTab === 'populacao') {
+    const needName = (k) => (NEED_LABELS[k] || k);
+    body.innerHTML = `
+      <p class="stat-rows">👥 <b>${fmt(st.population)}</b> moradores · satisfação dos grupos <b>${eco.groupSatisfaction ?? st.satisfaction}%</b> ·
+      atratividade <b>${eco.attractiveness ?? '—'}</b> vs. cidades simuladas <b>${eco.competitorAttractiveness ?? '—'}</b>
+      (migração externa move o alvo em ${Math.round(((eco.populationTargetFactor || 1) - 1) * 100)}%).</p>
+      <div class="section-title">🧑‍🤝‍🧑 Grupos (classe × faixa etária)</div>
+      ${a.groups.filter((g) => g.count > 0 || g.share > 0.01).map((g) =>
+        needBar(`${g.name} · ${fmt(g.count)} · renda 🪙${fmt(g.incomePerDay)}/dia · falta ${needName(g.topNeed)}`, g.satisfaction)).join('')}
+      <div class="section-title">🧳 Migração entre suas cidades</div>
+      <p class="stat-rows">${(state.intelCity.migrationLog || []).slice(-4).reverse()
+        .map((m) => escHtml(m.text)).join('<br>') || 'Nenhuma migração registrada ainda. Com 2+ cidades, moradores se movem (com limite, sem esvaziar) para a mais atrativa em segurança, poluição, empregos e serviços.'}</p>`;
+    return;
+  }
+  if (intelTab === 'governo') {
+    const sim = simulatePolicies(state, now);
+    const best = [...sim.rows].sort((x, y) => (y.net + y.satisfaction / 4) - (x.net + x.satisfaction / 4))[0];
+    const trans = intelTransparency(state, now);
+    body.innerHTML = `
+      <p class="stat-rows">Atual: impostos <b>🪙 ${sim.current.taxes}/min</b> · líquido <b>${sim.current.net}/min</b> ·
+      satisfação <b>${sim.current.satisfaction}%</b> · aprovação <b>${sim.current.approval}%</b> ·
+      alvo populacional <b>${fmt(sim.current.populationTarget)}</b>.<br>
+      <span class="online-note">Simulação antes de aplicar: nada muda até você tocar em Aplicar.</span></p>
+      <div class="section-title">⚖️ Comparar políticas (estimativa)</div>
+      ${sim.rows.map((r) => intelCard(
+        `${r.current ? '✅ ' : ''}${escHtml(r.label)}${best && r.taxRate === best.taxRate && r.incentive === best.incentive ? ' · ⭐ melhor equilíbrio' : ''}`,
+        `Impostos 🪙 ${r.taxes}/min · líquido ${r.net}/min (${r.deltaNet >= 0 ? '+' : ''}${r.deltaNet}) · `
+        + `satisfação ${r.satisfaction}% (${r.deltaSatisfaction >= 0 ? '+' : ''}${r.deltaSatisfaction}) · `
+        + `aprovação ${r.approval}% · alvo pop. ${fmt(r.populationTarget)}`,
+        r.current ? '' : `<button data-policy-apply="${r.taxRate}|${r.incentive}">Aplicar esta política</button>`)).join('')}
+      <div class="section-title">🕵️ Detector de desperdícios</div>
+      ${a.waste.length ? a.waste.map((w) => intelCard(`⚠️ ${escHtml(w.text)}`, escHtml(w.suggestion))).join('')
+        : '<p class="empty-note">Nenhum desperdício relevante detectado. 👏</p>'}
+      <div class="section-title">📈 Antes/depois e efeitos no tempo</div>
+      <p class="stat-rows">${trans.policyLog.slice(0, 5).map((p) =>
+        `${new Date(p.t).toLocaleDateString(getLanguage())} · ${p.kind}: ${p.from} → ${p.to}`
+        + (p.before ? `<br>&nbsp;&nbsp;antes: impostos ${p.before.taxes}/min, satisfação ${p.before.satisfaction}%` : '')
+        + `<br>&nbsp;&nbsp;depois: impostos ${p.after.taxes}/min, satisfação ${p.after.satisfaction}%, aprovação ${p.after.approval}%`).join('<br>')
+        || 'Nenhuma mudança de política registrada ainda.'}</p>
+      <p class="stat-rows">${trans.snapshots.slice(-6).map((s) =>
+        `${new Date(s.t).toLocaleDateString(getLanguage())}: pop. ${fmt(s.population)} · satisfação ${s.satisfaction}% · líquido ${s.net}/min · preços ${s.priceIndex} · dívida 🪙 ${fmt(s.debt)}`).join('<br>')
+        || 'Indicadores históricos aparecem após algumas horas de jogo.'}</p>`;
+    body.querySelectorAll('[data-policy-apply]').forEach((btn) => {
+      btn.onclick = () => {
+        const [tax, inc] = btn.dataset.policyApply.split('|');
+        if (state.policies.taxRate !== tax) setPolicy(state, 'taxRate', tax);
+        if (state.policies.incentive !== inc) setPolicy(state, 'incentive', inc);
+        sfx.build(); toast('Política aplicada e registrada (antes/depois no histórico).');
+        save(); updateHUD(); renderIntel();
+      };
+    });
+    return;
+  }
+  if (intelTab === 'planejamento') {
+    const unlocked = BUILD_ORDER.filter((type) => isUnlocked(state, type, now) && type !== 'prefeitura');
+    if (!unlocked.includes(intelPlanType)) intelPlanType = unlocked[0] || 'residencia';
+    const spots = scorePlacement(state, intelPlanType, now, 5);
+    const def = BUILDINGS[intelPlanType];
+    body.innerHTML = `
+      <p class="stat-rows">Escolha o edifício e veja os melhores terrenos (afinidade, cobertura, poluição, proximidade).
+      <b>Você constrói manualmente</b> — o destaque só mostra onde.</p>
+      <select id="plan-type" class="intel-select">${unlocked.map((type) =>
+        `<option value="${type}" ${type === intelPlanType ? 'selected' : ''}>${BUILDINGS[type].emoji} ${BUILDINGS[type].name} · 🪙 ${fmt(placementCost(state, type))}</option>`).join('')}</select>
+      <div class="section-title">📍 Melhores terrenos para ${def.emoji} ${def.name}</div>
+      ${spots.length ? spots.map((s, i) => intelCard(
+        `${i === 0 ? '🥇' : '📍'} Terreno (${s.x}, ${s.y}) · ${escHtml(s.regionName)} · nota ${s.score}/100`,
+        escHtml(s.reasons.join(' · ') || 'terreno equilibrado'),
+        `<button data-plan-spot="${s.x}|${s.y}">Ver no mapa e posicionar</button>`)).join('')
+        : '<p class="empty-note">Nenhum terreno livre em região desbloqueada para este edifício.</p>'}
+      <div class="section-title">🗺️ Cobertura e zonas</div>
+      ${a.coverage.perRegion.map((r) => `<p class="stat-rows">${r.emoji} <b>${r.name}</b> ${r.unlocked ? '' : '🔒'} ·
+        pop. ${fmt(r.population)} · ${r.buildings} edifícios${r.worstService && r.population ? ` · serviço mais fraco: ${r.worstService.k} ${r.worstService.pct}%` : ''}</p>`).join('')}
+      ${a.coverage.inadequate.length ? `<p class="stat-rows">⚠️ Zonas inadequadas:<br>${a.coverage.inadequate.map(escHtml).join('<br>')}</p>` : ''}
+      <p class="stat-rows">🧭 ${escHtml(a.coverage.expansionSuggestion)}</p>`;
+    $('plan-type').onchange = (e) => { intelPlanType = e.target.value; renderIntel(); };
+    body.querySelectorAll('[data-plan-spot]').forEach((btn) => {
+      btn.onclick = () => {
+        const [x, y] = btn.dataset.planSpot.split('|').map(Number);
+        startPlacingAt(intelPlanType, x, y);
+      };
+    });
+    return;
+  }
+  if (intelTab === 'logistica') {
+    const d = a.logistics;
+    body.innerHTML = `
+      <p class="stat-rows">🚚 Frota <b>${fmt(st.logisticsCap)} unid./min</b> · fator logístico <b>${Math.round(d.logisticsFactor * 100)}%</b> ·
+      depósito <b>${d.storagePct}%</b> · matéria-prima <b>${fmt(st.stock.raw)}</b> · produtos <b>${fmt(st.stock.goods)}</b></p>
+      <div class="section-title">🔍 Gargalos diagnosticados</div>
+      ${d.bottlenecks.length ? d.bottlenecks.map((b) => intelCard(
+        `${'⚠️'.repeat(Math.min(3, Math.ceil(b.severity / 2)))} ${escHtml(b.text)}`,
+        `<b>Otimização:</b> ${escHtml(b.suggestion)}`,
+        b.building && isUnlocked(state, b.building, now)
+          ? `<button data-log-build="${b.building}">Posicionar ${BUILDINGS[b.building].emoji} ${BUILDINGS[b.building].name}</button>` : '')).join('')
+        : '<p class="empty-note">🎉 Nenhum gargalo: a cadeia flui dentro da capacidade.</p>'}
+      <div class="section-title">⚖️ Manual × automação</div>
+      <p class="stat-rows">${escHtml(d.manualCost)}<br>${escHtml(d.autoCost)}</p>`;
+    body.querySelectorAll('[data-log-build]').forEach((btn) => {
+      btn.onclick = () => {
+        const spots = scorePlacement(state, btn.dataset.logBuild, Date.now(), 1);
+        if (spots.length) startPlacingAt(btn.dataset.logBuild, spots[0].x, spots[0].y);
+        else startPlacing(btn.dataset.logBuild);
+      };
+    });
+    return;
+  }
+  if (intelTab === 'automacao') {
+    const auto = state.intel.automation;
+    const trans = intelTransparency(state, now);
+    body.innerHTML = `
+      <p class="stat-rows">Automação só roda com sua permissão, com teto e reserva.
+      <b>Nunca gasta gemas.</b> Gasto de hoje: <b>🪙 ${fmt(auto.window.spent)}</b> de 🪙 ${fmt(auto.dailyCap)}.</p>
+      <label class="online-check"><input type="checkbox" id="auto-enabled" ${auto.enabled ? 'checked' : ''}>
+        <b>Automação geral ${auto.enabled ? 'LIGADA' : 'desligada'}</b></label>
+      <div class="row-flex">
+        <label>Reserva mínima 🪙<input id="auto-reserve" type="number" min="0" step="100" value="${auto.reserve}"></label>
+        <label>Teto diário 🪙<input id="auto-cap" type="number" min="0" step="100" value="${auto.dailyCap}"></label>
+        <button class="act-btn primary" id="auto-save-limits">Salvar limites</button>
+      </div>
+      <div class="section-title">Regras (liga/desliga por regra)</div>
+      ${Object.values(AUTOMATION_RULES).map((r) => `
+        <label class="online-check"><input type="checkbox" data-auto-rule="${r.id}" ${auto.rules[r.id] ? 'checked' : ''}>
+          <b>${r.name}</b><br><span class="online-note">${r.desc}</span></label>`).join('')}
+      <div class="panel-actions">
+        <button class="act-btn" id="auto-run-now">▶️ Executar agora (teste)</button>
+        <button class="act-btn" id="auto-undo" ${auto.undoStack.length ? '' : 'disabled'}>↩️ Desfazer última ação</button>
+      </div>
+      <div class="section-title">🧾 Histórico e transparência</div>
+      <p class="stat-rows">${trans.permissions.map(escHtml).join('<br>')}</p>
+      <p class="stat-rows">${trans.history.slice(0, 15).map((h) =>
+        `${new Date(h.t).toLocaleString(getLanguage())} · ${escHtml(h.text)}`).join('<br>')
+        || 'Nenhuma decisão automatizada ou recomendação registrada ainda.'}</p>`;
+    $('auto-enabled').onchange = (e) => { updateAutomation(state, { enabled: e.target.checked }, Date.now()); save(); renderIntel(); };
+    $('auto-save-limits').onclick = () => {
+      updateAutomation(state, { reserve: Number($('auto-reserve').value), dailyCap: Number($('auto-cap').value) }, Date.now());
+      toast('Limites de automação salvos.'); save(); renderIntel();
+    };
+    body.querySelectorAll('[data-auto-rule]').forEach((chk) => {
+      chk.onchange = () => {
+        updateAutomation(state, { rules: { [chk.dataset.autoRule]: chk.checked } }, Date.now());
+        save(); renderIntel();
+      };
+    });
+    $('auto-run-now').onclick = () => {
+      const r = runAutomation(state, Date.now(), { force: true });
+      toast(r.actions.length ? `Automação: ${r.actions.length} ação(ões) executada(s).` : 'Automação: nada a fazer agora.');
+      save(); updateHUD(); renderIntel();
+    };
+    $('auto-undo').onclick = () => {
+      const r = undoAutomation(state, Date.now());
+      toast(r.ok ? `Desfeito: ${r.undone}` : r.error);
+      save(); updateHUD(); renderIntel();
+    };
+    return;
+  }
+  // mundo: concorrentes simuladas, personagens, eventos
+  const ranking = competitorRanking(state, now);
+  body.innerHTML = `
+    <p class="stat-rows">🌐 Demanda externa <b>${Math.round(state.intel.world.demandIndex * 100)}%</b>.
+    As cidades abaixo marcadas <b>(simulada)</b> são cidades simuladas offline sob as mesmas regras-base —
+    <b>não são jogadores reais</b> (ranking online de verdade fica no painel Online).</p>
+    <div class="section-title">🏆 Ranking local (suas cidades × cidades simuladas)</div>
+    ${ranking.map((c, i) => intelCard(
+      `${i + 1}. ${c.emoji} ${escHtml(c.name)}${c.simulated ? ' <small>(simulada)</small>' : ' <small>(sua)</small>'}`,
+      `Pop. ${fmt(c.population)} · ${c.buildings} edifícios · satisfação ${c.satisfaction}% · patrimônio 🪙 ${fmt(c.patrimony)}`
+      + (c.simulated ? `<br>Relação ${c.relation}${c.agreement ? ' · 🤝 acordo ativo' : ''} · ${escHtml(c.desc || '')}` : '')
+      + (c.offer ? `<br><b>Oferta:</b> ${c.offer.kind === 'buy' ? 'comprar de você' : 'vender para você'} ${c.offer.qty} produtos por 🪙 ${fmt(c.offer.total)}.` : ''),
+      c.simulated ? `${c.offer ? `<button data-offer-accept="${c.id}">✅ Aceitar oferta</button><button data-offer-decline="${c.id}">Recusar</button>` : ''}
+        ${c.agreement ? '' : `<button data-agreement="${c.id}">🤝 Propor acordo${c.relation >= 2 ? ' (grátis)' : ' · 🪙 1.000'}</button>`}` : '')).join('')}
+    <div class="section-title">🎭 Personagens da cidade</div>
+    ${a.characters.map((ch) => intelCard(
+      `${ch.emoji} ${escHtml(ch.name)} · relação ${ch.relation} · ${escHtml(ch.mood)}`,
+      `<i>${escHtml(ch.personality)}</i><br><b>Objetivo:</b> ${escHtml(ch.goal)}<br>“${escHtml(ch.reaction)}”`
+      + (ch.history.length ? `<br><span class="online-note">Histórico: ${ch.history.map((h) => escHtml(h.key)).join(' · ')}</span>` : ''))).join('')}
+    <div class="section-title">📰 Eventos contextuais recentes</div>
+    <p class="stat-rows">${intelTransparency(state, now).eventsHistory.slice(0, 8)
+      .map((e) => `${new Date(e.t).toLocaleDateString(getLanguage())} · ${escHtml(e.id)} → ${escHtml(e.optionId)}`).join('<br>')
+      || 'Nenhum evento contextual ainda: eles nascem do estado real da cidade (desemprego, poluição, caixa, turismo…).'}</p>`;
+  body.querySelectorAll('[data-offer-accept]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = acceptCompetitorOffer(state, btn.dataset.offerAccept, Date.now());
+      toast(r.ok ? 'Oferta aceita! 🤝' : r.error);
+      if (r.ok) sfx.coin(); else sfx.error();
+      save(); updateHUD(); renderIntel();
+    };
+  });
+  body.querySelectorAll('[data-offer-decline]').forEach((btn) => {
+    btn.onclick = () => { declineCompetitorOffer(state, btn.dataset.offerDecline, Date.now()); save(); renderIntel(); };
+  });
+  body.querySelectorAll('[data-agreement]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = proposeAgreement(state, btn.dataset.agreement, Date.now());
+      toast(r.ok ? 'Acordo assinado! Demanda externa +2%.' : r.error);
+      if (r.ok) sfx.build(); else sfx.error();
+      save(); updateHUD(); renderIntel();
+    };
+  });
+}
+function startPlacingAt(type, x, y) {
+  closeSheets();
+  placing = { type, x, y, valid: false, moveId: null, rotation: 0 };
+  intelHighlight = [{ x, y, size: BUILDINGS[type].size }];
+  refreshGhost();
+  const c = isoToWorld(x + BUILDINGS[type].size / 2, y + BUILDINGS[type].size / 2);
+  camera.x = (canvas._w || 390) / 2 - c.x * camera.zoom;
+  camera.y = (canvas._h || 700) * 0.46 - c.y * camera.zoom;
+  clampCamera();
+  $('place-text').textContent = `📍 Terreno sugerido pela análise: ${BUILDINGS[type].emoji} ${BUILDINGS[type].name} — toque para ajustar, você confirma.`;
+  $('place-confirm').textContent = placementCost(state, type) === 0
+    ? '✅ Construir grátis' : `✅ Construir · 🪙 ${fmt(placementCost(state, type))}`;
+  $('placebar').className = 'show';
+}
+let intelEventShownFor = null;
+function checkIntelEvent() {
+  const pending = state.intel && state.intel.events && state.intel.events.pending;
+  if (!pending) { intelEventShownFor = null; return; }
+  if ($('modal-crisis').classList.contains('open')) return;
+  const key = pending.id + pending.startedAt;
+  if (intelEventShownFor === key) return;
+  const event = INTEL_EVENTS.find((e) => e.id === pending.id);
+  if (!event) return;
+  const character = CHARACTERS.find((c) => c.id === event.character) || CHARACTERS[0];
+  intelEventShownFor = key;
+  $('crisis-emoji').textContent = event.emoji;
+  $('crisis-title').textContent = event.title;
+  $('crisis-desc').textContent = `${character.name}: ${event.desc}`;
+  const box = $('crisis-options');
+  box.innerHTML = '';
+  for (const option of event.options) {
+    const btn = document.createElement('button');
+    btn.textContent = option.label
+      + (option.coins ? ` (${option.coins > 0 ? '+' : '−'}🪙 ${fmt(Math.abs(option.coins))})` : '');
+    btn.onclick = () => {
+      const r = resolveIntelEvent(state, option.id, Date.now());
+      if (r.ok) { closeModal('modal-crisis'); sfx.build(); toast('Decisão registrada, prefeito! 🧠'); save(); updateHUD(); }
+      else { sfx.error(); toast(r.error); }
+    };
+    box.appendChild(btn);
+  }
+  openModal('modal-crisis');
+}
+
 // ---------- Loop principal ----------
 let lastHud = 0;
 let lastSave = 0;
@@ -1381,8 +1759,9 @@ function loop(timeMs) {
   drawScene(ctx, { width: canvas._w || 390, height: canvas._h || 700 }, state, camera, {
     now, timeMs, selectedId, quality: cfg.quality, animations: cfg.animations && !cfg.batterySaver,
     ghost: placing ? { type: placing.type, x: placing.x, y: placing.y, valid: placing.valid, rotation: placing.rotation || 0 } : null,
+    highlight: placing ? intelHighlight : null,
   });
-  if (now - lastHud > 500) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); } }
+  if (now - lastHud > 500) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); checkIntelEvent(); } }
   if (now - lastSave > 5000) { lastSave = now; if (!isDemo()) save(); }
   requestAnimationFrame(loop);
 }
