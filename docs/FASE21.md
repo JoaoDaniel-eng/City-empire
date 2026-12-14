@@ -214,7 +214,18 @@ declarado em toda a UI.
   Mesmo padrão registrado nas Fases 17–20; nenhum teste foi
   enfraquecido. Asserções de versão/schema das fases anteriores
   atualizadas para 1.16.0-beta/v17, como nas fases anteriores.
-- Screenshots mobile 390×844: ver seção Produção.
+- Screenshots mobile 390×844 sem erros de console:
+  `screenshots/fase21-posplanetaria-mobile.png` (mapa/estágio),
+  `fase21-sociedade-mobile.png`, `fase21-desafios-mobile.png`,
+  `fase21-online-mobile.png` (aba online). Nota: o Chromium sandbox
+  deste ambiente não tem rede (nem localhost); a ferramenta
+  `tools/screenshot-phase21.mjs` abre o build via `file://` dentro
+  do perfil do Chromium (CDP por pipe) e injeta na aba Online o
+  payload **real** de `/api/postplanetary/overview` obtido do
+  servidor local semeado — captura da UI real, sem fingir rede. O
+  binário `/opt/meta-chromium/chrome` travou no CDP neste ambiente;
+  a captura foi feita com o Chromium do cache do Playwright
+  (`~/.cache/ms-playwright/chromium-1148/.../chrome`).
 
 ## Problemas encontrados e correções
 
@@ -231,7 +242,33 @@ declarado em toda a UI.
 
 ## Produção (verificada em 14/12/2026)
 
-- _Preencher após snapshot-push/deploy/verificação._
+- Commits `6b22de02b7d082d6116dabf76c3b33030d7d5aae` (46 arquivos
+  de código/docs/testes via snapshot-push) e
+  `0198587a27e58cd412bd2b3659d2de99c14a9b54` (build
+  `index.html`/`city-empire.html`); a primeira tentativa com os 48
+  arquivos juntos foi recusada com HTTP 413 (corpo grande demais) e
+  nada foi publicado nela — por isso o snapshot foi dividido em
+  dois. Screenshots PNG ficam só no workspace (snapshot do conector
+  é UTF-8, como nas fases anteriores).
+- Deploy Render acompanhado: `/health` passou para **1.16.0-beta,
+  schema v17, Postgres**.
+- Jogo em `/` HTTP 200 (1.637.054 bytes, build 1.16.0-beta com a
+  camada pós-planetária), `/sobre` HTTP 200, `/api/version` com
+  `postPlanetary: true`, `/api/world` com `postplanetary` e
+  `/api/postplanetary/report` público com as 6 civilizações
+  simuladas rotuladas (todas no estágio 0 com nota ≤ 29 pelo teto
+  sem colônias — estado honesto do mundo atual, sem vantagem).
+- Conta descartável em produção: registro 201, sync 200, overview
+  200 (prestígio 0, estágio 3 lido do save sincronizado, ranking
+  opt-in desligado por padrão), projeto conjunto criado 201
+  (escrow 20.000), contribuição 200 (escrow 30.000), cancelamento
+  200 com reembolso de 90% conferido no saldo (+27.000),
+  privacidade/ranking opt-in ligado, prestígio final 0 e **conta
+  excluída** (200, `deleted: true`).
+- Resíduos declarados: o projeto cancelado (#1) e suas
+  contribuições/histórico permanecem como registro histórico no
+  banco; o perfil pós-planetário da conta de teste foi apagado pelo
+  cleanup; nenhuma ação fora da conta descartável.
 
 ## Relação com o GDD
 
