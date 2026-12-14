@@ -26,6 +26,16 @@ export const BACKUP_TABLES = [
   'activity_days',
   // Fase 10 (universo persistente; jogador/contribuições depois de users)
   'world_state', 'world_history', 'world_player', 'world_contributions',
+  // Fase 11 (sociedade global; pais antes dos filhos)
+  'soc_settings', 'soc_profiles', 'soc_orgs', 'soc_org_members',
+  'soc_org_requests', 'soc_org_history', 'soc_proposals', 'soc_votes',
+  'soc_projects', 'soc_project_contributions', 'soc_contracts',
+  'soc_investments', 'soc_market_orders', 'soc_counteroffers', 'soc_market_tx',
+  'soc_disputes', 'soc_ratings', 'soc_reputation_events', 'soc_rep_contests',
+  'soc_treaties', 'soc_competitions', 'soc_competition_entries',
+  'soc_channels', 'soc_channel_members', 'soc_channel_messages',
+  'soc_global_events', 'soc_global_event_contributions', 'soc_mentorships',
+  'soc_fraud_flags', 'soc_transfer_log',
 ];
 
 function checksumOf(tables) {

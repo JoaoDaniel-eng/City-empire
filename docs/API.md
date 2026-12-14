@@ -222,3 +222,48 @@ auditadas. Detalhes e desenho em `docs/FASE10.md`.
 | POST | `/api/world/seen` | (login) `{ revision }` — registra a última revisão do mundo vista pelo jogador |
 | GET | `/api/admin/world` | (admin) Resumo do universo + integridade (`validateWorldState`) |
 | POST | `/api/admin/world/control` | (admin) `{ action: 'pause'\|'resume'\|'advance', days? }` — controle auditado; pausar não acumula salto ao retomar |
+
+## Fase 11 — sociedade global entre jogadores
+
+Sociedade autoritativa no servidor (`server/society.mjs`, schema v7,
+migração aditiva com 30 tabelas `soc_*`). Todas as rotas exigem login;
+mutações são transacionais, serializadas, idempotentes quando há chave e
+auditadas. Economia só se move entre cidades sincronizadas/validadas ou
+escrows em tabela — nada é criado do nada. Detalhes em `docs/FASE11.md`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/society/overview` | Resumo: perfil, reputação, limites, preços de referência, pendências, organizações recomendadas, eventos globais, nota de honestidade |
+| GET/PUT | `/api/society/profile/me` | Perfil global próprio; PUT atualiza nome/avatar seguro/título/bio/região/especialização/privacidade por campo/mentor |
+| GET | `/api/society/players/:id` | Perfil público filtrado pela privacidade e bloqueio |
+| GET/POST | `/api/society/orgs` | Lista / cria organização (7 tipos, até 5 por jogador) |
+| POST | `/api/society/orgs/:id/request\|invite\|leave` | Pedir entrada, convidar, sair (líder transfere antes) |
+| POST | `/api/society/orgs/requests/:id/accept\|decline` | Responder pedido/convite |
+| POST | `/api/society/orgs/:id/members/:userId/promote\|demote\|kick\|transfer` | Hierarquia com regras de papel |
+| GET/POST | `/api/society/orgs/:id/proposals` | Governança: propostas com quórum/prazo |
+| POST | `/api/society/proposals/:id/vote\|close` | Votar / encerrar (nunca transfere recursos) |
+| GET | `/api/society/market` | Marketplace internacional: ordens, contraofertas, histórico, referências |
+| POST | `/api/society/market/orders` | Ordem de compra/venda com escrow e faixa de preço 0,5×–2,0× |
+| POST | `/api/society/market/orders/:id/accept\|cancel\|counter` | Aceitar (parcial ok), cancelar (devolve escrow), contraoferta |
+| POST | `/api/society/market/counteroffers/:id/accept\|decline` | Executar/recusar contraoferta |
+| POST | `/api/society/market/tx/:id/rate\|dispute` | Avaliar transação real / abrir disputa (7 dias) |
+| GET/POST | `/api/society/contracts` | Contratos comerciais (escrow, etapas, multa pré-acordada) |
+| POST | `/api/society/contracts/:id/accept\|decline\|deliver\|break` | Ciclo do contrato |
+| POST | `/api/society/investments` + `/:id/accept\|decline\|settle` | Investimento entre impérios, risco explícito, sem garantia |
+| GET/POST | `/api/society/treaties` + `/:id/accept\|decline\|counter\|end` | Diplomacia entre jogadores (efeitos limitados) |
+| GET | `/api/society/influence` | Ranking de influência com fórmula transparente |
+| GET/POST | `/api/society/projects` + `/:id/contribute` | Projetos coletivos; contribuição idempotente, reembolso integral se expirar |
+| GET | `/api/society/competitions` + POST `/:id/join\|claim` | 9 categorias, pontuação normalizada, recompensa cosmética |
+| GET | `/api/society/global-events` + POST `/:id/contribute` | Eventos globais opcionais conectados ao mundo vivo |
+| GET/POST | `/api/society/channels` + `/:id/messages\|invite` | Canais de organização/grupo, comunicados, denúncia via mensagens |
+| GET | `/api/society/mentors` + POST `/api/society/mentorships` | Mentoria voluntária com limites |
+| GET | `/api/society/reputation/me` + POST `/api/society/reputation/contest` | Reputação por fatos e contestação |
+| POST | `/api/society/translate` | Glossário offline limitado PT/EN/ES (não é tradução completa) |
+| GET | `/api/admin/society/overview` | (admin) Contagens, inflação, disputas, sinais antifraude, contestações, organizações |
+| POST | `/api/admin/society/disputes/:id/resolve` | (admin) Reembolsar (limitado ao existente) ou rejeitar |
+| POST | `/api/admin/society/fraud-flags/:id/review` | (admin) Revisar sinal (sem punição automática) |
+| POST | `/api/admin/society/rep-contests/:id/decide` | (admin) Aceitar (reverte) ou rejeitar contestação |
+| POST | `/api/admin/society/orgs/:id/suspend\|reactivate` | (admin) Gestão de organizações auditada |
+| GET | `/api/admin/society/investigate/:userId` | (admin) Transferências, negociações, contratos, reputação e auditoria |
+| PUT | `/api/admin/society/settings` | (admin) Taxas, faixas e limites configuráveis |
+| POST | `/api/admin/society/global-events` / `competitions` | (admin) Criar evento global / competição |

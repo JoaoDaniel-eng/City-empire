@@ -1,5 +1,33 @@
 # City Empire — Histórico de alterações
 
+## 1.6.0-beta — Fase 11, sociedade global entre jogadores (14/12/2026)
+- Nova aba **🌐 Sociedade** no painel Online: perfil global personalizável
+  com privacidade por campo, reputação baseada em fatos do servidor e
+  tutorial multiplayer marcado por ações reais.
+- **Organizações internacionais** de 7 tipos (até 5 por jogador) com
+  hierarquia, regulamento, canal próprio e **governança coletiva**:
+  propostas, votações com quórum/prazo, eleições e aprovação de projetos —
+  votação nunca transfere recursos automaticamente.
+- **Marketplace internacional** com ordens de compra e venda nas 6
+  commodities do mundo vivo, escrow dos dois lados, contraofertas, faixa de
+  preço anti-manipulação, avaliações de transação real e disputas com
+  resolução da moderação.
+- **Contratos** com escrow e entrega em etapas, **investimentos** entre
+  impérios com risco explícito e sem garantia, **diplomacia** com tratados
+  de efeito real (taxa comercial pela metade, bônus científico) e ranking
+  de influência transparente.
+- **Projetos internacionais coletivos** com contribuição voluntária e
+  reembolso integral se expirar, **competições** em 9 categorias com
+  pontuação normalizada por idade/nível, **eventos globais** opcionais
+  conectados ao mundo vivo, canais de grupo/organização, mentoria e
+  proteção de novos jogadores com limites explicados.
+- Antifraude com limites, monitoramento de inflação e sinais para revisão
+  humana (sem punição automática); painel admin da sociedade auditado.
+  Nada é criado do nada: tudo sai de cidades sincronizadas ou escrows.
+- Honestidade: com ~zero jogadores reais, a sociedade começa vazia — nada
+  é simulado. 217 testes automatizados (194 + 23 novos).
+  Detalhes em docs/FASE11.md.
+
 ## 1.5.0-beta — Fase 10, universo persistente e mundo vivo (14/12/2026)
 - Novo **universo compartilhado no servidor**: um mundo global persistente
   que avança pelo relógio do servidor (1 dia do mundo = 1 hora real, ano de

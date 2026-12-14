@@ -10,7 +10,7 @@ Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 10 — 1.5.0-beta, NO AR)
+## Como jogar agora (Fase 11 — 1.6.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -19,7 +19,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~650 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~680 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -42,9 +42,17 @@ linha do tempo da sua história — tudo offline. A aba **🌍 Mundo vivo**
 (1 dia = 1 hora real), civilizações simuladas e cidades vivas evoluindo
 mesmo com você fora, mercado mundial com trade validado, projetos
 internacionais coletivos, eventos e histórico mundial — offline, ela
-mostra o espelho local rotulado. Sem servidor, essa área
-mostra indisponibilidade clara e o jogo offline continua completo — nada é
-simulado. Deploy (Render gratuito + Neon Postgres): [`docs/DEPLOY.md`](docs/DEPLOY.md).
+mostra o espelho local rotulado. A aba **🌐 Sociedade** (Fase 11) abre a
+sociedade global entre jogadores: perfil com privacidade, organizações
+internacionais com governança e votações, marketplace internacional com
+escrow e contraofertas, contratos em etapas, investimentos com risco,
+tratados diplomáticos, projetos coletivos com reembolso, competições
+normalizadas, eventos globais opcionais, canais e mentoria — tudo
+autoritativo no servidor, sem criar recurso do nada e sem fingir
+comunidade: com poucos jogadores reais, ela começa vazia. Sem servidor,
+essas áreas mostram indisponibilidade clara e o jogo offline continua
+completo — nada é simulado. Deploy (Render gratuito + Neon Postgres):
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 **No computador / para desenvolver:**
 
@@ -54,7 +62,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 194 testes: simulação + backend + Postgres + Fases 4–10
+npm test           # 217 testes: simulação + backend + Postgres + Fases 4–11
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

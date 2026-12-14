@@ -513,7 +513,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
       <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
       <button class="ghost-btn" id="btn-install" style="display:none">📲 Instalar app</button>
     </div>
-    <div class="version" data-i18n="version">1.5.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional</div>
+    <div class="version" data-i18n="version">1.6.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional</div>
   </div>
 </div>
 <script>// ===== src/data/buildings.js =====
@@ -866,7 +866,7 @@ const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.5.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional',
+    version: '1.6.0-beta · Civilizações e eras offline · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -932,7 +932,7 @@ const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.5.0-beta · Civilizations & eras offline · installable PWA · cloud optional',
+    version: '1.6.0-beta · Civilizations & eras offline · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -998,7 +998,7 @@ const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.5.0-beta · Civilizaciones y eras sin conexión · PWA instalable · nube opcional',
+    version: '1.6.0-beta · Civilizaciones y eras sin conexión · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -6373,8 +6373,8 @@ const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // minClientVersion/latestClientVersion em /api/version e /health; o
 // cliente compara e avisa o jogador quando precisa atualizar. Manter em
 // sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
-// Fase 10 (mundo vivo): cliente sobe para 1.5.0-beta.
-const CLIENT_VERSION = '1.5.0-beta';
+// Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
+const CLIENT_VERSION = '1.6.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -6780,6 +6780,32 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     worldSeen(revision) {
       return request('/api/world/seen', { method: 'POST',
         body: { revision: Number(revision) || 0 } });
+    },
+    // Fase 11 (sociedade global): perfil, organizações, governança,
+    // marketplace internacional, contratos, diplomacia, projetos,
+    // competições, reputação, canais, eventos globais e mentoria.
+    societyOverview() { return request('/api/society/overview'); },
+    societyProfile() { return request('/api/society/profile/me'); },
+    societyUpdateProfile(payload) {
+      return request('/api/society/profile/me', { method: 'PUT', body: payload });
+    },
+    societyPlayer(id) { return request(`/api/society/players/${id}`); },
+    societyOrgs() { return request('/api/society/orgs'); },
+    societyMarket() { return request('/api/society/market'); },
+    societyContracts() { return request('/api/society/contracts'); },
+    societyProjects() { return request('/api/society/projects'); },
+    societyTreaties() { return request('/api/society/treaties'); },
+    societyCompetitions() { return request('/api/society/competitions'); },
+    societyGlobalEvents() { return request('/api/society/global-events'); },
+    societyChannels() { return request('/api/society/channels'); },
+    societyMentors() { return request('/api/society/mentors'); },
+    societyInfluence() { return request('/api/society/influence'); },
+    societyReputation() { return request('/api/society/reputation/me'); },
+    societyAct(path, payload = {}) {
+      return request(path, { method: 'POST', body: {
+        ...payload,
+        idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('society'),
+      } });
     },
     // Espelho local usando o mesmo storage da sessão (injetável em teste).
     saveWorldMirror(data, now) { return saveWorldMirror(store, data, now); },
@@ -10112,6 +10138,7 @@ async function onlineSyncOnOpen() {
 
 function onlineTabsHtml() {
   const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
+    ['sociedade', '🌐 Sociedade'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -10164,6 +10191,7 @@ async function onlineRender() {
   });
   const renderers = {
     conta: onlineRenderAccount, recompensas: onlineRenderRewards,
+    sociedade: onlineRenderSociety,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -11068,6 +11096,439 @@ async function onlineRenderRewards() {
       onlineRender();
     };
   });
+}
+
+// ---------- Fase 11: sociedade global ----------
+async function onlineRenderSociety() {
+  const [ov, orgs, market, contracts, projects, treaties, competitions,
+    globalEvents, channels, mentors, influence] = await Promise.all([
+    onlineClient.societyOverview(), onlineClient.societyOrgs(),
+    onlineClient.societyMarket(), onlineClient.societyContracts(),
+    onlineClient.societyProjects(), onlineClient.societyTreaties(),
+    onlineClient.societyCompetitions(), onlineClient.societyGlobalEvents(),
+    onlineClient.societyChannels(), onlineClient.societyMentors(),
+    onlineClient.societyInfluence(),
+  ]);
+  if (!ov.ok) { onlineTabBody(onlineErrorHtml(ov)); return; }
+  const d = ov.data;
+  const p = d.profile;
+  const esc = onlineEsc;
+  const act = async (promise, okMsg) => {
+    const res = await promise;
+    toast(res.ok ? okMsg : res.error);
+    if (res.ok) onlineRender();
+    return res;
+  };
+  const resourceOptions = Object.values(market.data.commodities || {})
+    .map((c) => `<option value="${c.id}">${c.emoji} ${esc(c.name)} `
+      + `(ref. 🪙 ${d.referencePrices[c.id]?.price ?? '?'})</option>`).join('');
+  let html = `<div class="online-card"><h3>🌐 Sociedade global</h3>
+    <p><span style="font-size:1.4em">${esc(p.avatarEmoji)}</span>
+    <b>${esc(p.displayName)}</b> · ${esc(p.title || '')}
+    ${p.reputation ? `· reputação <b>${p.reputation.score}</b> (${esc(p.reputation.label)})` : ''}</p>
+    <p class="online-note">${esc(d.honestyNote)}<br>${esc(d.limits.note)}
+    Limite por transação: 🪙 ${fmt(d.limits.singleCap)} · diário: 🪙 ${fmt(d.limits.dailyCap)}.</p>
+    <div class="section-title">🎓 Tutorial multiplayer</div>
+    <ul>${(p.tutorial || []).map((s) => `<li>${s.done ? '✅' : '⬜'} ${esc(s.label)}</li>`).join('')}</ul>
+    <div class="section-title">👤 Perfil global</div>
+    <label class="field-label">Nome de exibição</label>
+    <input class="online-input" id="soc-name" maxlength="32" value="${esc(p.displayName)}">
+    <label class="field-label">Título</label>
+    <input class="online-input" id="soc-title" maxlength="40" value="${esc(p.title || '')}">
+    <label class="field-label">Bio</label>
+    <input class="online-input" id="soc-bio" maxlength="300" value="${esc(p.bio || '')}">
+    <label class="field-label">País/região (opcional)</label>
+    <input class="online-input" id="soc-region" maxlength="60" value="${esc(p.region || '')}">
+    <label class="field-label">Especialização</label>
+    <input class="online-input" id="soc-spec" maxlength="60" value="${esc(p.specialization || '')}">
+    <label class="field-label">Quem vê sua bio</label>
+    <select class="online-input" id="soc-privacy-bio">
+      ${['publico', 'amigos', 'privado'].map((v) =>
+        `<option value="${v}" ${p.privacy?.bio === v ? 'selected' : ''}>${v}</option>`).join('')}
+    </select>
+    <label class="field-label">Quem vê suas estatísticas</label>
+    <select class="online-input" id="soc-privacy-stats">
+      ${['publico', 'amigos', 'privado'].map((v) =>
+        `<option value="${v}" ${p.privacy?.stats === v ? 'selected' : ''}>${v}</option>`).join('')}
+    </select>
+    <label class="field-label"><input type="checkbox" id="soc-mentor" ${p.mentorOptIn ? 'checked' : ''}>
+      Quero ser mentor (reputação ≥ 60, até 3 mentorados)</label>
+    <div class="online-row"><button class="act-btn primary" id="soc-profile-save">Salvar perfil</button></div></div>`;
+
+  // Organizações + governança
+  const myOrgs = d.myOrganizations || [];
+  html += `<div class="online-card"><h3>🏛️ Organizações internacionais</h3>
+    <p class="online-note">Você pode participar de várias. ${esc(d.recommendationNote)}</p>
+    ${myOrgs.length ? `<div class="section-title">Minhas organizações</div><ul>
+      ${myOrgs.map((o) => `<li>${esc(o.symbol)} <b>${esc(o.name)}</b> · ${esc(o.typeLabel)}
+        · ${esc(o.myRole)} · ${o.memberCount} membros
+        <div class="online-row">
+        <button class="act-btn" data-soc-org-proposals="${o.id}">Propostas e votações</button>
+        <button class="act-btn" data-soc-org-leave="${o.id}">Sair</button></div>
+        <div id="soc-proposals-${o.id}"></div></li>`).join('')}</ul>` : ''}
+    ${d.pending.orgInvites.length ? `<div class="section-title">✉️ Convites</div><ul>
+      ${d.pending.orgInvites.map((i) => `<li><b>${esc(i.orgName)}</b>
+        <div class="online-row">
+        <button class="act-btn primary" data-soc-org-invite-accept="${i.id}">Aceitar</button>
+        <button class="act-btn" data-soc-org-invite-decline="${i.id}">Recusar</button>
+        </div></li>`).join('')}</ul>` : ''}
+    <div class="section-title">Criar organização</div>
+    <label class="field-label">Nome</label><input class="online-input" id="soc-org-name" maxlength="40">
+    <label class="field-label">Tipo</label><select class="online-input" id="soc-org-type">
+      ${Object.entries(orgs.data.types || {}).map(([k, v]) =>
+        `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+    <label class="field-label">Entrada</label><select class="online-input" id="soc-org-vis">
+      <option value="request">Por pedido</option><option value="open">Aberta</option>
+      <option value="invite">Só convite</option></select>
+    <label class="field-label">Objetivos</label><input class="online-input" id="soc-org-obj" maxlength="300">
+    <label class="field-label">Regulamento</label><input class="online-input" id="soc-org-rules" maxlength="500">
+    <div class="online-row"><button class="act-btn primary" id="soc-org-create">Criar organização</button></div>
+    <div class="section-title">Organizações existentes</div>
+    ${(orgs.data.organizations || []).length ? `<ul>${orgs.data.organizations.map((o) =>
+      `<li>${esc(o.symbol)} <b>${esc(o.name)}</b> · ${esc(o.typeLabel)} · ${o.memberCount} membros
+      ${o.myRole ? `· você é ${esc(o.myRole)}`
+        : `<div class="online-row"><button class="act-btn" data-soc-org-join="${o.id}">Entrar / pedir entrada</button></div>`}
+      </li>`).join('')}</ul>` : '<p>Nenhuma organização ainda. Crie a primeira!</p>'}
+    ${myOrgs.length ? `<div class="section-title">🗳️ Nova proposta (na sua primeira organização)</div>
+    <label class="field-label">Tipo</label><select class="online-input" id="soc-prop-kind">
+      <option value="prioridade">Prioridade</option><option value="projeto">Aprovar projeto</option>
+      <option value="regra">Regra</option><option value="responsabilidade">Responsabilidade</option></select>
+    <label class="field-label">Título</label><input class="online-input" id="soc-prop-title" maxlength="120">
+    <div class="online-row"><button class="act-btn" id="soc-prop-create">Criar proposta</button></div>
+    <p class="online-note">Votação registra a decisão; nunca transfere recursos automaticamente.</p>` : ''}
+    </div>`;
+
+  // Marketplace internacional
+  const m = market.data;
+  html += `<div class="online-card"><h3>🌍 Marketplace internacional</h3>
+    <p class="online-note">${esc(m.note || '')} Taxa ${Math.round((m.taxRate || 0) * 100)}%
+    (metade com tratado comercial). Sincronize a cidade antes de negociar.</p>
+    <label class="field-label">Lado</label><select class="online-input" id="soc-mkt-side">
+      <option value="sell">Vender (reserva estoque)</option>
+      <option value="buy">Comprar (reserva moedas)</option></select>
+    <label class="field-label">Recurso</label>
+    <select class="online-input" id="soc-mkt-resource">${resourceOptions}</select>
+    <label class="field-label">Quantidade</label>
+    <input class="online-input" id="soc-mkt-qty" type="number" value="20">
+    <label class="field-label">Preço por unidade (moedas)</label>
+    <input class="online-input" id="soc-mkt-price" type="number" step="0.01" value="4">
+    <div class="online-row"><button class="act-btn primary" id="soc-mkt-create">Publicar ordem</button></div>
+    <div class="section-title">Ordens abertas</div>
+    ${(m.orders || []).length ? `<ul>${m.orders.map((o) => `<li>${esc(o.emoji)} <b>${esc(o.resourceName)}</b>
+      ${o.side === 'sell' ? 'venda' : 'compra'} ×${fmt(o.remainingQty)} a 🪙 ${o.unitPrice}/un.
+      (ref. ${o.referencePrice}) · ${esc(o.ownerName)}
+      <div class="online-row">${o.mine
+        ? `<button class="act-btn" data-soc-order-cancel="${o.id}">Cancelar (devolve escrow)</button>`
+        : `<button class="act-btn primary" data-soc-order-accept="${o.id}">Aceitar</button>
+           <button class="act-btn" data-soc-order-counter="${o.id}">Contraoferta</button>`}
+      </div></li>`).join('')}</ul>` : '<p>Nenhuma ordem aberta agora.</p>'}
+    ${(m.counteroffers || []).length ? `<div class="section-title">Contraofertas</div><ul>
+      ${m.counteroffers.map((c) => `<li>Ordem #${c.orderId} · 🪙 ${c.unitPrice}/un. ×${c.qty}
+      ${c.orderOwnerId === onlineClient.session.user.id
+        ? `<div class="online-row"><button class="act-btn primary" data-soc-counter-accept="${c.id}">Aceitar</button>
+           <button class="act-btn" data-soc-counter-decline="${c.id}">Recusar</button></div>`
+        : '· aguardando o dono da ordem'}</li>`).join('')}</ul>` : ''}
+    <div class="section-title">🧾 Seu histórico (avaliar / disputar)</div>
+    ${(m.history || []).length ? `<ul>${m.history.slice(0, 10).map((h) => `<li>
+      ${esc(h.resource)} ×${fmt(h.qty)} · 🪙 ${fmt(h.total)} · taxa 🪙 ${fmt(h.tax)} · ${esc(h.status)}
+      <div class="online-row">
+      <button class="act-btn" data-soc-tx-rate="${h.id}">Avaliar 5★</button>
+      <button class="act-btn" data-soc-tx-dispute="${h.id}">Abrir disputa</button></div></li>`).join('')}</ul>`
+    : '<p>Nenhuma negociação internacional ainda.</p>'}</div>`;
+
+  // Contratos, investimentos e diplomacia
+  const ct = contracts.data;
+  html += `<div class="online-card"><h3>📜 Contratos e investimentos</h3>
+    <label class="field-label">ID do outro jogador (veja em Amigos/busca)</label>
+    <input class="online-input" id="soc-contract-target" type="number">
+    <label class="field-label">Recurso que você quer comprar</label>
+    <select class="online-input" id="soc-contract-resource">${resourceOptions}</select>
+    <label class="field-label">Quantidade</label>
+    <input class="online-input" id="soc-contract-qty" type="number" value="50">
+    <label class="field-label">Preço total (moedas, escrow ao aceitar)</label>
+    <input class="online-input" id="soc-contract-price" type="number" value="200">
+    <label class="field-label">Etapas de entrega</label>
+    <input class="online-input" id="soc-contract-stages" type="number" value="2">
+    <div class="online-row"><button class="act-btn primary" id="soc-contract-create">Propor contrato</button></div>
+    ${(ct.contracts || []).length ? `<ul>${ct.contracts.map((c) => `<li>
+      #${c.id} ${esc(c.resourceName)} ×${fmt(c.qty)} · 🪙 ${fmt(c.totalPrice)} ·
+      entregue ${fmt(c.deliveredQty)}/${fmt(c.qty)} · <b>${esc(c.status)}</b> · você é ${esc(c.role || '')}
+      <div class="online-row">
+      ${c.status === 'proposed' && c.role === 'vendedor'
+        ? `<button class="act-btn primary" data-soc-contract-accept="${c.id}">Aceitar (escrow do comprador)</button>` : ''}
+      ${c.status === 'active' && c.role === 'vendedor'
+        ? `<button class="act-btn primary" data-soc-contract-deliver="${c.id}">Entregar etapa</button>` : ''}
+      ${c.status === 'active'
+        ? `<button class="act-btn" data-soc-contract-break="${c.id}">Quebrar (multa)</button>` : ''}
+      </div></li>`).join('')}</ul>` : '<p>Nenhum contrato ainda.</p>'}
+    <div class="section-title">💹 Investir em outro império (sem garantia)</div>
+    <label class="field-label">ID do império</label>
+    <input class="online-input" id="soc-inv-target" type="number">
+    <label class="field-label">Valor (moedas)</label>
+    <input class="online-input" id="soc-inv-amount" type="number" value="1000">
+    <div class="online-row"><button class="act-btn" id="soc-inv-create">Propor investimento</button></div>
+    ${(ct.investments || []).length ? `<ul>${ct.investments.map((i) => `<li>
+      #${i.id} 🪙 ${fmt(i.amount)} · ${i.termDays} dias · <b>${esc(i.status)}</b> · você é ${esc(i.role || '')}
+      ${i.payout !== null && i.payout !== undefined ? `· pago 🪙 ${fmt(i.payout)}` : ''}
+      <div class="online-row">
+      ${i.status === 'proposed' && i.role === 'investido'
+        ? `<button class="act-btn primary" data-soc-inv-accept="${i.id}">Aceitar investimento</button>` : ''}
+      ${i.status === 'active'
+        ? `<button class="act-btn" data-soc-inv-settle="${i.id}">Liquidar</button>` : ''}
+      </div></li>`).join('')}</ul>` : ''}
+    </div>`;
+
+  const tr = treaties.data;
+  html += `<div class="online-card"><h3>🤝 Diplomacia entre jogadores</h3>
+    <label class="field-label">ID do outro jogador</label>
+    <input class="online-input" id="soc-treaty-target" type="number">
+    <label class="field-label">Tipo</label><select class="online-input" id="soc-treaty-type">
+      ${Object.entries(tr.types || {}).map(([k, v]) =>
+        `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+    <label class="field-label">Duração (dias)</label>
+    <input class="online-input" id="soc-treaty-days" type="number" value="30">
+    <div class="online-row"><button class="act-btn primary" id="soc-treaty-create">Propor tratado</button></div>
+    ${(tr.treaties || []).length ? `<ul>${tr.treaties.map((t) => `<li>
+      ${esc(t.typeLabel)} · ${t.durationDays} dias · <b>${esc(t.status)}</b><br>
+      <span class="online-note">${esc(t.effectNote)}</span>
+      <div class="online-row">
+      ${t.status === 'proposed' && t.counterpartyId === onlineClient.session.user.id
+        ? `<button class="act-btn primary" data-soc-treaty-accept="${t.id}">Aceitar</button>
+           <button class="act-btn" data-soc-treaty-decline="${t.id}">Recusar</button>` : ''}
+      ${t.status === 'active'
+        ? `<button class="act-btn" data-soc-treaty-end="${t.id}">Encerrar</button>` : ''}
+      </div></li>`).join('')}</ul>` : '<p>Nenhum tratado ainda.</p>'}
+    <div class="section-title">🏆 Influência diplomática</div>
+    <p class="online-note">${esc(influence.data.formula || '')}</p>
+    ${(influence.data.ranking || []).length
+      ? `<ul>${influence.data.ranking.slice(0, 10).map((r, i) =>
+        `<li>${i + 1}. <b>${esc(r.displayName)}</b> · influência ${r.influence}
+         · tratados ${r.treaties} · reputação ${r.reputation}</li>`).join('')}</ul>`
+      : '<p>Sem jogadores no ranking ainda.</p>'}</div>`;
+
+  // Projetos, eventos globais, competições
+  html += `<div class="online-card"><h3>🏗️ Projetos internacionais coletivos</h3>
+    ${(projects.data.projects || []).length ? `<ul>${projects.data.projects.map((pr) => `<li>
+      <b>${esc(pr.title)}</b> · ${esc(pr.kindLabel)} · ${pr.progressPct}% (etapa ${pr.stage}/${pr.stages})<br>
+      🪙 ${fmt(pr.raisedCoins)}/${fmt(pr.goalCoins)}${pr.goalQty ? ` · recurso ${fmt(pr.raisedQty)}/${fmt(pr.goalQty)}` : ''}
+      ${pr.rewardTitle ? `· título: ${esc(pr.rewardTitle)}` : ''}<br>
+      <span class="online-note">${esc(pr.refundNote)}</span>
+      <div class="online-row"><button class="act-btn primary" data-soc-project-contribute="${pr.id}">Contribuir 🪙 100</button></div>
+      </li>`).join('')}</ul>` : '<p>Nenhum projeto aberto.</p>'}
+    <div class="section-title">Criar projeto</div>
+    <label class="field-label">Título</label><input class="online-input" id="soc-proj-title" maxlength="80">
+    <label class="field-label">Meta (moedas)</label><input class="online-input" id="soc-proj-goal" type="number" value="5000">
+    <div class="online-row"><button class="act-btn" id="soc-proj-create">Criar projeto</button></div></div>`;
+
+  html += `<div class="online-card"><h3>🌍 Eventos globais compartilhados</h3>
+    ${(globalEvents.data.events || []).filter((e) => e.status === 'open').map((e) => `
+      <p><b>${esc(e.title)}</b> · ${esc(e.kindLabel)} · ${e.progressPct}%<br>
+      ${esc(e.description)}<br>🪙 ${fmt(e.raisedCoins)}/${fmt(e.goalCoins)} ·
+      ${e.contributors}/${e.goalContributors} contribuintes<br>
+      <span class="online-note">${esc(e.note)}</span></p>
+      <div class="online-row"><button class="act-btn primary" data-soc-global-contribute="${e.id}">Contribuir 🪙 100 (opcional)</button></div>`).join('')
+      || '<p>Nenhum evento global aberto.</p>'}</div>`;
+
+  const comp = competitions.data;
+  html += `<div class="online-card"><h3>🏆 Competições internacionais</h3>
+    <p class="online-note">${esc(comp.normalization || '')}</p>
+    ${(comp.competitions || []).map((c) => `<p><b>${esc(c.categoryLabel)}</b> ·
+      ${esc(c.status)} · termina ${new Date(c.endsAt).toLocaleDateString('pt-BR')}
+      ${c.mine ? `· seus pontos normalizados: <b>${c.mine.score}</b>` : ''}
+      <div class="online-row">
+      ${c.status === 'open' && !c.mine
+        ? `<button class="act-btn primary" data-soc-comp-join="${c.id}">Participar</button>` : ''}
+      ${c.status !== 'open' && c.mine && !c.mine.claimedAt
+        ? `<button class="act-btn primary" data-soc-comp-claim="${c.id}">Resgatar título</button>` : ''}
+      </div>
+      ${c.entries.length ? `<ul>${c.entries.slice(0, 5).map((e, i) =>
+        `<li>${i + 1}. ${esc(e.displayName)} · ${e.score} pts</li>`).join('')}</ul>` : ''}
+      </p>`).join('')}</div>`;
+
+  // Canais + mentoria
+  html += `<div class="online-card"><h3>💬 Canais e mentoria</h3>
+    ${(channels.data.channels || []).length ? `<ul>${channels.data.channels.map((c) => `<li>
+      ${c.kind === 'org' ? '🏛️' : '👥'} <b>${esc(c.name)}</b> · ${c.memberCount} membros
+      <div class="online-row"><button class="act-btn" data-soc-channel-open="${c.id}">Abrir conversa</button></div>
+      <div id="soc-channel-${c.id}"></div></li>`).join('')}</ul>`
+    : '<p>Nenhum canal ainda — entre numa organização ou crie um grupo.</p>'}
+    <label class="field-label">Novo grupo</label>
+    <input class="online-input" id="soc-group-name" maxlength="60">
+    <div class="online-row"><button class="act-btn" id="soc-group-create">Criar grupo</button></div>
+    <div class="section-title">🎓 Mentores disponíveis</div>
+    <p class="online-note">${esc(mentors.data.note || '')}</p>
+    ${(mentors.data.mentors || []).length ? `<ul>${mentors.data.mentors.map((mt) => `<li>
+      <b>${esc(mt.displayName)}</b> · reputação ${mt.reputation} · ${mt.activeMentees}/3 mentorados
+      ${mt.available ? `<div class="online-row"><button class="act-btn" data-soc-mentor-ask="${mt.userId}">Pedir mentoria</button></div>` : '· indisponível'}
+      </li>`).join('')}</ul>` : '<p>Nenhum mentor disponível agora.</p>'}
+    ${(mentors.data.mine || []).length ? `<ul>${mentors.data.mine.map((mm) => `<li>
+      Mentoria #${mm.id} · ${esc(mm.status)}
+      ${mm.status === 'requested' && mm.mentorId === onlineClient.session.user.id
+        ? `<div class="online-row"><button class="act-btn primary" data-soc-mentor-accept="${mm.id}">Aceitar</button></div>` : ''}
+      </li>`).join('')}</ul>` : ''}
+    </div>`;
+
+  onlineTabBody(html);
+  const bind = (selector, fn) => document.querySelectorAll(selector)
+    .forEach((b) => { b.onclick = () => fn(b); });
+  const post = (path, payload, msg) => act(onlineClient.societyAct(path, payload), msg);
+
+  $('soc-profile-save').onclick = () => act(onlineClient.societyUpdateProfile({
+    displayName: $('soc-name').value, title: $('soc-title').value,
+    bio: $('soc-bio').value, region: $('soc-region').value,
+    specialization: $('soc-spec').value, mentorOptIn: $('soc-mentor').checked,
+    privacy: { bio: $('soc-privacy-bio').value, stats: $('soc-privacy-stats').value },
+  }), 'Perfil salvo! 👤');
+  $('soc-org-create').onclick = () => post('/api/society/orgs', {
+    name: $('soc-org-name').value, type: $('soc-org-type').value,
+    visibility: $('soc-org-vis').value, objectives: $('soc-org-obj').value,
+    rules: $('soc-org-rules').value,
+  }, 'Organização criada! 🏛️');
+  bind('[data-soc-org-join]', (b) => post(`/api/society/orgs/${b.dataset.socOrgJoin}/request`, {}, 'Pedido enviado!'));
+  bind('[data-soc-org-leave]', (b) => { if (confirm('Sair desta organização?')) post(`/api/society/orgs/${b.dataset.socOrgLeave}/leave`, {}, 'Você saiu.'); });
+  bind('[data-soc-org-invite-accept]', (b) => post(`/api/society/orgs/requests/${b.dataset.socOrgInviteAccept}/accept`, {}, 'Bem-vindo à organização!'));
+  bind('[data-soc-org-invite-decline]', (b) => post(`/api/society/orgs/requests/${b.dataset.socOrgInviteDecline}/decline`, {}, 'Convite recusado.'));
+  bind('[data-soc-org-proposals]', async (b) => {
+    const orgId = b.dataset.socOrgProposals;
+    const r = await onlineClient.api(`/api/society/orgs/${orgId}/proposals`);
+    const box = $(`soc-proposals-${orgId}`);
+    if (!box) return;
+    if (!r.ok) { box.innerHTML = `<p class="online-error">${esc(r.error)}</p>`; return; }
+    box.innerHTML = r.data.proposals.length
+      ? `<ul>${r.data.proposals.map((pr) => `<li><b>${esc(pr.title)}</b> · ${esc(pr.kind)}
+        · ${esc(pr.status)} · votos ${esc(JSON.stringify(pr.tally))}
+        ${pr.result ? `<br><span class="online-note">${esc(pr.result.outcome)}</span>` : ''}
+        ${pr.status === 'open' ? `<div class="online-row">
+          <button class="act-btn" data-soc-vote-sim="${pr.id}">Votar sim</button>
+          <button class="act-btn" data-soc-vote-nao="${pr.id}">Votar não</button>
+          <button class="act-btn" data-soc-proposal-close="${pr.id}">Encerrar</button></div>` : ''}
+        </li>`).join('')}</ul>`
+      : '<p class="online-note">Nenhuma proposta ainda.</p>';
+    box.querySelectorAll('[data-soc-vote-sim]').forEach((x) => {
+      x.onclick = () => post(`/api/society/proposals/${x.dataset.socVoteSim}/vote`, { vote: 'sim' }, 'Voto registrado!');
+    });
+    box.querySelectorAll('[data-soc-vote-nao]').forEach((x) => {
+      x.onclick = () => post(`/api/society/proposals/${x.dataset.socVoteNao}/vote`, { vote: 'nao' }, 'Voto registrado!');
+    });
+    box.querySelectorAll('[data-soc-proposal-close]').forEach((x) => {
+      x.onclick = () => post(`/api/society/proposals/${x.dataset.socProposalClose}/close`, {}, 'Votação encerrada.');
+    });
+  });
+  const propCreate = $('soc-prop-create');
+  if (propCreate && myOrgs.length) {
+    propCreate.onclick = () => post(`/api/society/orgs/${myOrgs[0].id}/proposals`, {
+      kind: $('soc-prop-kind').value, title: $('soc-prop-title').value,
+      quorumPct: 50, days: 3,
+      payload: $('soc-prop-kind').value === 'projeto'
+        ? { projectTitle: $('soc-prop-title').value, goalCoins: 5000, days: 30 } : {},
+    }, 'Proposta criada! 🗳️');
+  }
+  $('soc-mkt-create').onclick = async () => {
+    await onlineSyncNow();
+    post('/api/society/market/orders', {
+      side: $('soc-mkt-side').value, resource: $('soc-mkt-resource').value,
+      qty: Number($('soc-mkt-qty').value), unitPrice: Number($('soc-mkt-price').value),
+    }, 'Ordem publicada! 🌍');
+  };
+  bind('[data-soc-order-accept]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/market/orders/${b.dataset.socOrderAccept}/accept`, {}, 'Negociação concluída! Baixe a cidade da nuvem.');
+  });
+  bind('[data-soc-order-cancel]', (b) => post(`/api/society/market/orders/${b.dataset.socOrderCancel}/cancel`, {}, 'Ordem cancelada, escrow devolvido.'));
+  bind('[data-soc-order-counter]', (b) => {
+    const price = Number(prompt('Preço por unidade da contraoferta (moedas):'));
+    if (!(price > 0)) return;
+    post(`/api/society/market/orders/${b.dataset.socOrderCounter}/counter`,
+      { unitPrice: price }, 'Contraoferta enviada!');
+  });
+  bind('[data-soc-counter-accept]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/market/counteroffers/${b.dataset.socCounterAccept}/accept`, {}, 'Contraoferta aceita e executada!');
+  });
+  bind('[data-soc-counter-decline]', (b) => post(`/api/society/market/counteroffers/${b.dataset.socCounterDecline}/decline`, {}, 'Contraoferta recusada.'));
+  bind('[data-soc-tx-rate]', (b) => post(`/api/society/market/tx/${b.dataset.socTxRate}/rate`,
+    { stars: 5, comment: 'Boa negociação' }, 'Avaliação registrada! ⭐'));
+  bind('[data-soc-tx-dispute]', (b) => {
+    const reason = prompt('Motivo da disputa (a moderação analisa as evidências):');
+    if (!reason) return;
+    post(`/api/society/market/tx/${b.dataset.socTxDispute}/dispute`, { reason }, 'Disputa aberta para moderação.');
+  });
+  $('soc-contract-create').onclick = () => post('/api/society/contracts', {
+    counterpartyId: Number($('soc-contract-target').value),
+    resource: $('soc-contract-resource').value,
+    qty: Number($('soc-contract-qty').value),
+    totalPrice: Number($('soc-contract-price').value),
+    stages: Number($('soc-contract-stages').value), penaltyPct: 10, deadlineDays: 7,
+  }, 'Contrato proposto! 📜');
+  bind('[data-soc-contract-accept]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/contracts/${b.dataset.socContractAccept}/accept`, {}, 'Contrato ativo com escrow!');
+  });
+  bind('[data-soc-contract-deliver]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/contracts/${b.dataset.socContractDeliver}/deliver`, {}, 'Etapa entregue!');
+  });
+  bind('[data-soc-contract-break]', (b) => {
+    if (confirm('Quebrar o contrato? Há multa pré-acordada e perda de reputação.')) {
+      post(`/api/society/contracts/${b.dataset.socContractBreak}/break`, {}, 'Contrato quebrado.');
+    }
+  });
+  $('soc-inv-create').onclick = () => post('/api/society/investments', {
+    investeeId: Number($('soc-inv-target').value),
+    amount: Number($('soc-inv-amount').value), termDays: 7,
+  }, 'Investimento proposto (sem garantia).');
+  bind('[data-soc-inv-accept]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/investments/${b.dataset.socInvAccept}/accept`, {}, 'Investimento recebido!');
+  });
+  bind('[data-soc-inv-settle]', (b) => post(`/api/society/investments/${b.dataset.socInvSettle}/settle`, {}, 'Investimento liquidado.'));
+  $('soc-treaty-create').onclick = () => post('/api/society/treaties', {
+    counterpartyId: Number($('soc-treaty-target').value),
+    type: $('soc-treaty-type').value,
+    durationDays: Number($('soc-treaty-days').value),
+  }, 'Tratado proposto! 🤝');
+  bind('[data-soc-treaty-accept]', (b) => post(`/api/society/treaties/${b.dataset.socTreatyAccept}/accept`, {}, 'Tratado vigente!'));
+  bind('[data-soc-treaty-decline]', (b) => post(`/api/society/treaties/${b.dataset.socTreatyDecline}/decline`, {}, 'Tratado recusado.'));
+  bind('[data-soc-treaty-end]', (b) => post(`/api/society/treaties/${b.dataset.socTreatyEnd}/end`, {}, 'Tratado encerrado.'));
+  bind('[data-soc-project-contribute]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/projects/${b.dataset.socProjectContribute}/contribute`,
+      { coins: 100 }, 'Contribuição registrada! 🏗️');
+  });
+  $('soc-proj-create').onclick = () => post('/api/society/projects', {
+    kind: 'infraestrutura', title: $('soc-proj-title').value,
+    goalCoins: Number($('soc-proj-goal').value), days: 30,
+  }, 'Projeto criado!');
+  bind('[data-soc-global-contribute]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/global-events/${b.dataset.socGlobalContribute}/contribute`,
+      { coins: 100 }, 'Contribuição ao evento global registrada! 🌍');
+  });
+  bind('[data-soc-comp-join]', async (b) => {
+    await onlineSyncNow();
+    post(`/api/society/competitions/${b.dataset.socCompJoin}/join`, {}, 'Você entrou na competição! 🏆');
+  });
+  bind('[data-soc-comp-claim]', (b) => post(`/api/society/competitions/${b.dataset.socCompClaim}/claim`, {}, 'Título resgatado!'));
+  $('soc-group-create').onclick = () => post('/api/society/channels',
+    { name: $('soc-group-name').value }, 'Grupo criado! 💬');
+  bind('[data-soc-channel-open]', async (b) => {
+    const channelId = b.dataset.socChannelOpen;
+    const r = await onlineClient.api(`/api/society/channels/${channelId}/messages`);
+    const box = $(`soc-channel-${channelId}`);
+    if (!box) return;
+    if (!r.ok) { box.innerHTML = `<p class="online-error">${esc(r.error)}</p>`; return; }
+    box.innerHTML = `${r.data.messages.length
+      ? `<ul>${r.data.messages.map((mm) => `<li>${mm.kind === 'announcement' ? '📣 ' : ''}<b>${esc(mm.senderName || 'Jogador')}</b>: ${esc(mm.body)}</li>`).join('')}</ul>`
+      : '<p class="online-note">Nenhuma mensagem ainda.</p>'}
+      <input class="online-input" id="soc-channel-input-${channelId}" maxlength="500" placeholder="Mensagem">
+      <div class="online-row"><button class="act-btn primary" id="soc-channel-send-${channelId}">Enviar</button></div>`;
+    $(`soc-channel-send-${channelId}`).onclick = () => post(
+      `/api/society/channels/${channelId}/messages`,
+      { body: $(`soc-channel-input-${channelId}`).value }, 'Mensagem enviada!');
+  });
+  bind('[data-soc-mentor-ask]', (b) => post('/api/society/mentorships',
+    { mentorId: Number(b.dataset.socMentorAsk) }, 'Pedido de mentoria enviado! 🎓'));
+  bind('[data-soc-mentor-accept]', (b) => post(`/api/society/mentorships/${b.dataset.socMentorAccept}/accept`, {}, 'Mentoria ativa!'));
 }
 
 // ---------- Fase 7: PWA instalável (só via HTTP(S)) ----------

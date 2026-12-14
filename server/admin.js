@@ -26,7 +26,7 @@ function table(rows, cols) {
 async function refresh() {
   const [overview, metrics, users, cities, events, reports, tickets, missions, purchases, audit,
     ops, economy, satisfaction, experiments, punishments, suggestionsAdmin,
-    business, promo, world] =
+    business, promo, world, society] =
     await Promise.all([
       api('/api/admin/overview'), api('/api/admin/metrics'), api('/api/admin/users'),
       api('/api/admin/cities'), api('/api/admin/events'), api('/api/admin/reports'),
@@ -35,7 +35,7 @@ async function refresh() {
       api('/api/admin/satisfaction'), api('/api/admin/experiments'),
       api('/api/admin/punishments'), api('/api/admin/suggestions'),
       api('/api/admin/business-metrics'), api('/api/admin/promo'),
-      api('/api/admin/world'),
+      api('/api/admin/world'), api('/api/admin/society/overview'),
     ]);
   $('overview').innerHTML = [
     ['Versão', overview.version], ['Contas', overview.users], ['Convidados', overview.guests],
@@ -244,6 +244,81 @@ async function refresh() {
     { label: 'Projeto', render: (p) => `${esc(p.emoji)} ${esc(p.name)}` },
     { label: 'Progresso', render: (p) => `${p.progress} / ${p.goal}${p.completed ? ' · concluído' : ''}` },
   ]);
+  // ----- Fase 11: sociedade global (moderação/antifraude) -----
+  $('society-stats').innerHTML = [
+    ['Organizações', society.counts.organizations],
+    ['Ordens abertas', society.counts.openOrders],
+    ['Contratos ativos', society.counts.activeContracts],
+    ['Projetos abertos', society.counts.openProjects],
+    ['Disputas abertas', society.counts.openDisputes],
+    ['Sinais antifraude abertos', society.counts.openFraudFlags],
+    ['Contestações abertas', society.counts.openRepContests],
+  ].map(([label, value]) => `<div class="stat"><b>${esc(value)}</b>${esc(label)}</div>`).join('');
+  $('society-inflation').textContent = society.inflation.note + ' '
+    + society.inflation.markets.map((m) => m.marketplaceAvg === null
+      ? `${m.resource}: sem negociações`
+      : `${m.resource}: marketplace ${m.marketplaceAvg} × mundo ${m.worldPrice} (${m.ratio}×)`).join(' · ');
+  $('society-disputes').innerHTML = table(society.disputes, [
+    { label: 'ID', key: 'id' }, { label: 'TX', key: 'tx_id' },
+    { label: 'Quem abriu', key: 'opener_id' },
+    { label: 'Motivo', render: (r) => esc(r.reason) },
+    { label: 'Status', key: 'status' },
+    { label: 'Ação', render: (r) => r.status === 'open'
+      ? `<button class="ghost" data-soc-dispute-refund="${r.id}">Reembolsar</button>
+         <button class="ghost" data-soc-dispute-reject="${r.id}">Rejeitar</button>` : '' },
+  ]);
+  $('society-flags').innerHTML = table(society.fraudFlags, [
+    { label: 'ID', key: 'id' }, { label: 'Usuário', key: 'user_id' },
+    { label: 'Sinal', key: 'kind' },
+    { label: 'Detalhe', render: (r) => esc(r.detail) },
+    { label: 'Status', key: 'status' },
+    { label: 'Ação', render: (r) => r.status === 'open'
+      ? `<button class="ghost" data-soc-flag-review="${r.id}">Marcar revisado</button>` : '' },
+  ]);
+  $('society-contests').innerHTML = table(society.repContests, [
+    { label: 'ID', key: 'id' }, { label: 'Usuário', key: 'user_id' },
+    { label: 'Motivo', render: (r) => esc(r.reason) },
+    { label: 'Status', key: 'status' },
+    { label: 'Ação', render: (r) => r.status === 'open'
+      ? `<button class="ghost" data-soc-contest-accept="${r.id}">Aceitar (reverter)</button>
+         <button class="ghost" data-soc-contest-reject="${r.id}">Rejeitar</button>` : '' },
+  ]);
+  $('society-orgs').innerHTML = table(society.organizations, [
+    { label: 'ID', key: 'id' }, { label: 'Nome', render: (r) => esc(r.name) },
+    { label: 'Tipo', key: 'type' }, { label: 'Membros', key: 'memberCount' },
+    { label: 'Status', key: 'status' },
+    { label: 'Ação', render: (r) => r.status === 'active'
+      ? `<button class="ghost" data-soc-org-suspend="${r.id}">Suspender</button>`
+      : `<button class="ghost" data-soc-org-reactivate="${r.id}">Reativar</button>` },
+  ]);
+  const socAct = (path, body = {}) => api(path, { method: 'POST', body }).then(refresh);
+  document.querySelectorAll('[data-soc-dispute-refund]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/disputes/${b.dataset.socDisputeRefund}/resolve`,
+      { decision: 'refund', note: 'Resolvida pelo painel' });
+  });
+  document.querySelectorAll('[data-soc-dispute-reject]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/disputes/${b.dataset.socDisputeReject}/resolve`,
+      { decision: 'reject', note: 'Sem evidência suficiente' });
+  });
+  document.querySelectorAll('[data-soc-flag-review]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/fraud-flags/${b.dataset.socFlagReview}/review`,
+      { note: 'Revisado pelo painel' });
+  });
+  document.querySelectorAll('[data-soc-contest-accept]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/rep-contests/${b.dataset.socContestAccept}/decide`,
+      { decision: 'accept', note: 'Contestação aceita' });
+  });
+  document.querySelectorAll('[data-soc-contest-reject]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/rep-contests/${b.dataset.socContestReject}/decide`,
+      { decision: 'reject', note: 'Registro mantido' });
+  });
+  document.querySelectorAll('[data-soc-org-suspend]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/orgs/${b.dataset.socOrgSuspend}/suspend`,
+      { reason: 'Suspensa pelo painel' });
+  });
+  document.querySelectorAll('[data-soc-org-reactivate]').forEach((b) => {
+    b.onclick = () => socAct(`/api/admin/society/orgs/${b.dataset.socOrgReactivate}/reactivate`, {});
+  });
   document.querySelectorAll('[data-close-event]').forEach((btn) => {
     btn.onclick = async () => { await api(`/api/admin/events/${btn.dataset.closeEvent}/close`, { method: 'POST', body: {} }); refresh(); };
   });
@@ -307,6 +382,12 @@ async function worldControl(action) {
     refresh();
   } catch (e) { $('world-msg').textContent = e.message; }
 }
+$('btn-soc-investigate').onclick = async () => {
+  try {
+    const data = await api(`/api/admin/society/investigate/${$('soc-investigate-id').value}`);
+    $('soc-investigate-out').textContent = JSON.stringify(data, null, 1).slice(0, 6000);
+  } catch (e) { $('soc-investigate-out').textContent = e.message; }
+};
 $('btn-world-pause').onclick = () => worldControl('pause');
 $('btn-world-resume').onclick = () => worldControl('resume');
 $('btn-world-advance').onclick = () => worldControl('advance');

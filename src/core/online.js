@@ -8,8 +8,8 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // minClientVersion/latestClientVersion em /api/version e /health; o
 // cliente compara e avisa o jogador quando precisa atualizar. Manter em
 // sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
-// Fase 10 (mundo vivo): cliente sobe para 1.5.0-beta.
-export const CLIENT_VERSION = '1.5.0-beta';
+// Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
+export const CLIENT_VERSION = '1.6.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -415,6 +415,32 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     worldSeen(revision) {
       return request('/api/world/seen', { method: 'POST',
         body: { revision: Number(revision) || 0 } });
+    },
+    // Fase 11 (sociedade global): perfil, organizações, governança,
+    // marketplace internacional, contratos, diplomacia, projetos,
+    // competições, reputação, canais, eventos globais e mentoria.
+    societyOverview() { return request('/api/society/overview'); },
+    societyProfile() { return request('/api/society/profile/me'); },
+    societyUpdateProfile(payload) {
+      return request('/api/society/profile/me', { method: 'PUT', body: payload });
+    },
+    societyPlayer(id) { return request(`/api/society/players/${id}`); },
+    societyOrgs() { return request('/api/society/orgs'); },
+    societyMarket() { return request('/api/society/market'); },
+    societyContracts() { return request('/api/society/contracts'); },
+    societyProjects() { return request('/api/society/projects'); },
+    societyTreaties() { return request('/api/society/treaties'); },
+    societyCompetitions() { return request('/api/society/competitions'); },
+    societyGlobalEvents() { return request('/api/society/global-events'); },
+    societyChannels() { return request('/api/society/channels'); },
+    societyMentors() { return request('/api/society/mentors'); },
+    societyInfluence() { return request('/api/society/influence'); },
+    societyReputation() { return request('/api/society/reputation/me'); },
+    societyAct(path, payload = {}) {
+      return request(path, { method: 'POST', body: {
+        ...payload,
+        idempotencyKey: payload.idempotencyKey || makeIdempotencyKey('society'),
+      } });
     },
     // Espelho local usando o mesmo storage da sessão (injetável em teste).
     saveWorldMirror(data, now) { return saveWorldMirror(store, data, now); },

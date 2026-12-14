@@ -18,8 +18,9 @@ import { LANDING_SHOTS_JPEG } from './landing-shots.mjs';
 import { MISSIONS, ACHIEVEMENTS } from '../src/data/buildings.js';
 import { createWorldService, WORLD_COMMODITIES, getSaveStock, adjustSaveStock,
   preparednessPointsFor, projectView } from './world.mjs';
+import { createSocietyService } from './society.mjs';
 
-export const BETA_VERSION = '1.5.0-beta';
+export const BETA_VERSION = '1.6.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -91,6 +92,9 @@ export async function createApp(options = {}) {
   // Fase 10: universo persistente (criado preguiçosamente no 1º acesso).
   const world = createWorldService(db, { dayMs: options.worldDayMs,
     seed: options.worldSeed });
+  // Fase 11: sociedade global (perfil, organizações, contratos, marketplace
+  // internacional, diplomacia entre jogadores, reputação, antifraude).
+  const society = createSocietyService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -805,7 +809,7 @@ export async function createApp(options = {}) {
           minClientVersion: MIN_CLIENT_VERSION,
           features: { googleLogin: false, emailRecovery: false, pushNotifications: false,
             purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true,
-            persistentWorld: true } });
+            persistentWorld: true, globalSociety: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1006,6 +1010,9 @@ export async function createApp(options = {}) {
           return;
         }
         await audit(db, user.id, 'account.delete', user.email || 'guest');
+        // Fase 11: encerra escrows/contratos da sociedade sem prender
+        // recursos de terceiros (reembolso à contraparte quando devido).
+        await society.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2496,6 +2503,12 @@ export async function createApp(options = {}) {
         if (!replayed && auditAction) await audit(db, user.id, auditAction, auditDetail);
         status = json(res, 200, result);
         return;
+      }
+
+      // ----- Fase 11: sociedade global (módulo society.mjs) -----
+      if (path.startsWith('/api/society/') || path.startsWith('/api/admin/society/')) {
+        const handled = await society.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 
       // ----- Admin -----

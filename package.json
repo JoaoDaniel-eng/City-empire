@@ -1,12 +1,12 @@
 {
-  "description": "City Empire — Idle Tycoon + City Builder (1.5.0-beta: universo persistente e mundo vivo no servidor, offline com espelho local)",
+  "description": "City Empire — Idle Tycoon + City Builder (1.6.0-beta: sociedade global entre jogadores, mundo vivo no servidor, offline com espelho local)",
   "name": "city-empire",
   "private": true,
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node tools/serve.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/phase7.test.mjs tests/phase8.test.mjs tests/phase9.test.mjs tests/phase10.test.mjs tests/phase10-client.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/phase7.test.mjs tests/phase8.test.mjs tests/phase9.test.mjs tests/phase10.test.mjs tests/phase10-client.test.mjs tests/phase11.test.mjs",
     "test:sim": "node --test tests/sim.test.mjs",
     "test:server": "node --test tests/server.test.mjs",
     "test:postgres": "node --test tests/postgres.test.mjs",
@@ -19,10 +19,11 @@
     "test:phase7": "node --test tests/phase7.test.mjs",
     "test:phase8": "node --test tests/phase8.test.mjs",
     "test:phase9": "node --test tests/phase9.test.mjs",
-    "test:phase10": "node --test tests/phase10.test.mjs tests/phase10-client.test.mjs"
+    "test:phase10": "node --test tests/phase10.test.mjs tests/phase10-client.test.mjs",
+    "test:phase11": "node --test tests/phase11.test.mjs"
   },
   "type": "module",
-  "version": "1.5.0-beta",
+  "version": "1.6.0-beta",
   "dependencies": {
     "pg": "^8.23.1"
   },

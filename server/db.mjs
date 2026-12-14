@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const MIGRATIONS = [
   `
@@ -482,6 +482,364 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_world_history_revision ON world_history(revision, id);
   CREATE INDEX IF NOT EXISTS idx_world_history_category ON world_history(category, id);
   `,
+  // Fase 11: sociedade global (perfil, organizações, governança, contratos,
+  // marketplace internacional, diplomacia entre jogadores, projetos,
+  // competições, reputação, canais, eventos globais, mentoria, antifraude).
+  // Migração apenas ADITIVA: tabelas soc_* novas, nada apagado nem alterado;
+  // alianças/marketplace legados intactos. Rollback = código anterior.
+  // Referências a usuários em registros econômicos/históricos são INTEGER
+  // simples (sem FK) para o histórico da contraparte sobreviver à exclusão
+  // de uma conta; dados pessoais puros usam ON DELETE CASCADE.
+  `
+  CREATE TABLE IF NOT EXISTS soc_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    avatar_emoji TEXT NOT NULL DEFAULT '🏙️',
+    avatar_color TEXT NOT NULL DEFAULT '#3b82f6',
+    title TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    region TEXT NOT NULL DEFAULT '',
+    specialization TEXT NOT NULL DEFAULT '',
+    privacy_json TEXT NOT NULL DEFAULT '{}',
+    mentor_opt_in INTEGER NOT NULL DEFAULT 0,
+    tutorial_json TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_orgs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL DEFAULT 'economica',
+    symbol TEXT NOT NULL DEFAULT '🌐',
+    color TEXT NOT NULL DEFAULT '#3b82f6',
+    description TEXT NOT NULL DEFAULT '',
+    objectives TEXT NOT NULL DEFAULT '',
+    rules TEXT NOT NULL DEFAULT '',
+    visibility TEXT NOT NULL DEFAULT 'request',
+    status TEXT NOT NULL DEFAULT 'active',
+    score INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_org_members (
+    org_id INTEGER NOT NULL REFERENCES soc_orgs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member',
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (org_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_org_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES soc_orgs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'request',
+    invited_by INTEGER,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    UNIQUE (org_id, user_id, kind)
+  );
+  CREATE TABLE IF NOT EXISTS soc_org_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL,
+    actor_id INTEGER,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES soc_orgs(id) ON DELETE CASCADE,
+    author_id INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'prioridade',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    quorum_pct INTEGER NOT NULL DEFAULT 50,
+    ends_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    result_json TEXT,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_votes (
+    proposal_id INTEGER NOT NULL REFERENCES soc_proposals(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    vote TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (proposal_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_type TEXT NOT NULL DEFAULT 'player',
+    owner_id INTEGER,
+    org_id INTEGER,
+    kind TEXT NOT NULL DEFAULT 'infraestrutura',
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    goal_resource TEXT,
+    goal_qty INTEGER NOT NULL DEFAULT 0,
+    raised_coins INTEGER NOT NULL DEFAULT 0,
+    raised_qty INTEGER NOT NULL DEFAULT 0,
+    stages INTEGER NOT NULL DEFAULT 3,
+    status TEXT NOT NULL DEFAULT 'open',
+    reward_title TEXT NOT NULL DEFAULT '',
+    refund_rule TEXT NOT NULL DEFAULT 'reembolso_integral',
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    created_by INTEGER,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_project_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES soc_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    resource TEXT,
+    qty INTEGER NOT NULL DEFAULT 0,
+    counted_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE (user_id, idempotency_key)
+  );
+  CREATE TABLE IF NOT EXISTS soc_contracts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposer_id INTEGER NOT NULL,
+    counterparty_id INTEGER NOT NULL,
+    resource TEXT NOT NULL,
+    qty INTEGER NOT NULL,
+    total_price INTEGER NOT NULL,
+    stages INTEGER NOT NULL DEFAULT 1,
+    delivered_qty INTEGER NOT NULL DEFAULT 0,
+    escrow_coins INTEGER NOT NULL DEFAULT 0,
+    penalty_pct INTEGER NOT NULL DEFAULT 10,
+    deadline_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    break_reason TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_investments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investor_id INTEGER NOT NULL,
+    investee_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    term_days INTEGER NOT NULL DEFAULT 7,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    baseline_economy INTEGER,
+    payout INTEGER,
+    created_at INTEGER NOT NULL,
+    matures_at INTEGER,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_market_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    side TEXT NOT NULL,
+    resource TEXT NOT NULL,
+    qty INTEGER NOT NULL,
+    remaining_qty INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    escrow_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_counteroffers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES soc_market_orders(id) ON DELETE CASCADE,
+    from_id INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    qty INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_market_tx (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER,
+    seller_id INTEGER NOT NULL,
+    buyer_id INTEGER NOT NULL,
+    resource TEXT NOT NULL,
+    qty INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    total INTEGER NOT NULL,
+    tax INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'completed',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_disputes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tx_id INTEGER NOT NULL,
+    opener_id INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    evidence TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    resolution TEXT,
+    resolved_by INTEGER,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_ratings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tx_id INTEGER NOT NULL,
+    rater_id INTEGER NOT NULL,
+    rated_id INTEGER NOT NULL,
+    stars INTEGER NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
+    weight REAL NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    UNIQUE (tx_id, rater_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_reputation_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    delta REAL NOT NULL,
+    reason TEXT NOT NULL,
+    source_type TEXT NOT NULL DEFAULT 'sistema',
+    source_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_rep_contests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    event_id INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    resolution TEXT,
+    decided_by INTEGER,
+    created_at INTEGER NOT NULL,
+    decided_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_treaties (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposer_id INTEGER NOT NULL,
+    counterparty_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    conditions_json TEXT NOT NULL DEFAULT '{}',
+    duration_days INTEGER NOT NULL DEFAULT 30,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    parent_id INTEGER,
+    starts_at INTEGER,
+    ends_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_competitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    reward_title TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_competition_entries (
+    competition_id INTEGER NOT NULL REFERENCES soc_competitions(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    baseline_json TEXT NOT NULL DEFAULT '{}',
+    raw_score REAL NOT NULL DEFAULT 0,
+    score REAL NOT NULL DEFAULT 0,
+    claimed_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (competition_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_channels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'grupo',
+    org_id INTEGER,
+    name TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_channel_members (
+    channel_id INTEGER NOT NULL REFERENCES soc_channels(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member',
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (channel_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_channel_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id INTEGER NOT NULL REFERENCES soc_channels(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS soc_global_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    raised_coins INTEGER NOT NULL DEFAULT 0,
+    goal_contributors INTEGER NOT NULL DEFAULT 0,
+    contributors INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    effect_json TEXT NOT NULL DEFAULT '{}',
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_global_event_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL REFERENCES soc_global_events(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE (user_id, idempotency_key)
+  );
+  CREATE TABLE IF NOT EXISTS soc_mentorships (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mentor_id INTEGER NOT NULL,
+    mentee_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'requested',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (mentor_id, mentee_id)
+  );
+  CREATE TABLE IF NOT EXISTS soc_fraud_flags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    kind TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    severity TEXT NOT NULL DEFAULT 'media',
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL,
+    reviewed_by INTEGER,
+    reviewed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS soc_transfer_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    counterparty_id INTEGER,
+    kind TEXT NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_soc_org_members_user ON soc_org_members(user_id);
+  CREATE INDEX IF NOT EXISTS idx_soc_org_history_org ON soc_org_history(org_id, id);
+  CREATE INDEX IF NOT EXISTS idx_soc_proposals_org ON soc_proposals(org_id, status);
+  CREATE INDEX IF NOT EXISTS idx_soc_projects_status ON soc_projects(status, ends_at);
+  CREATE INDEX IF NOT EXISTS idx_soc_proj_contrib_project ON soc_project_contributions(project_id, status);
+  CREATE INDEX IF NOT EXISTS idx_soc_contracts_parties ON soc_contracts(proposer_id, counterparty_id, status);
+  CREATE INDEX IF NOT EXISTS idx_soc_orders_open ON soc_market_orders(status, side, resource);
+  CREATE INDEX IF NOT EXISTS idx_soc_market_tx_parties ON soc_market_tx(seller_id, buyer_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_soc_rep_events_user ON soc_reputation_events(user_id, id);
+  CREATE INDEX IF NOT EXISTS idx_soc_treaties_parties ON soc_treaties(proposer_id, counterparty_id, status);
+  CREATE INDEX IF NOT EXISTS idx_soc_channel_msgs ON soc_channel_messages(channel_id, id);
+  CREATE INDEX IF NOT EXISTS idx_soc_transfer_user_day ON soc_transfer_log(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_soc_fraud_flags_status ON soc_fraud_flags(status, id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -489,7 +847,15 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'alliances', 'alliance_requests', 'marketplace_offers', 'marketplace_tx', 'messages',
   'seasons', 'suggestions', 'city_revisions', 'ops_alerts', 'punishments',
   'experiments', 'backups_log', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks',
-  'world_state', 'world_history']);
+  'world_state', 'world_history',
+  // Fase 11 (sociedade): tabelas com id gerado pelo banco
+  'soc_orgs', 'soc_org_requests', 'soc_org_history', 'soc_proposals',
+  'soc_projects', 'soc_project_contributions', 'soc_contracts',
+  'soc_investments', 'soc_market_orders', 'soc_counteroffers', 'soc_market_tx',
+  'soc_disputes', 'soc_ratings', 'soc_reputation_events', 'soc_rep_contests',
+  'soc_treaties', 'soc_competitions', 'soc_channels', 'soc_channel_messages',
+  'soc_global_events', 'soc_global_event_contributions', 'soc_mentorships',
+  'soc_fraud_flags', 'soc_transfer_log']);
 
 export function toPostgresSql(sql) {
   let i = 0;

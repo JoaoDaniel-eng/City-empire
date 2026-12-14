@@ -2,12 +2,12 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 14/12/2026: **1.5.0-beta** (Render free + Neon, PWA instalável,
+Estado em 14/12/2026: **1.6.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
-Fase 8, civilizações/eras da Fase 9 e, na Fase 10, universo persistente
-autoritativo no servidor com espelho offline — `docs/FASE10.md`);
-ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
-`docs/FASE7.md`.
+Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
+da Fase 10 e, na Fase 11, sociedade global entre jogadores —
+`docs/FASE11.md`); ainda sem AAB, conta Play ou jogadores reais.
+Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)
 
@@ -38,9 +38,9 @@ ainda sem AAB, conta Play ou jogadores reais. Roadmap comercial:
 - Módulos 5.3–5.7: economia global entre jogadores, geopolítica
   profunda, finanças avançadas (crédito/dívida), editor completo de
   mapas com compartilhamento moderado, escalabilidade.
-- Cooperação diplomática entre jogadores reais (negociação segura entre
-  contas no backend) — hoje só rankings/eventos do servidor; o mundo
-  diplomático offline da Fase 9 é contra civilizações simuladas.
+- ~~Cooperação diplomática entre jogadores reais~~ — entregue na Fase 11
+  (tratados, contratos, marketplace internacional, organizações); falta
+  comunidade real para operar e balancear com dados.
 - Catálogo rumo a 60+ edifícios; regiões costeira, montanhosa e turística.
 - Ruas editáveis e veículos animados; políticas municipais completas;
   prestígio/endgame.
