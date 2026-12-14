@@ -168,8 +168,19 @@ instância única (mutex em processo).
 - Schema do servidor **v11 aditivo** (7 tabelas `civ_*` + backup);
   save continua v3 com campo aditivo `state.civilizations` e
   renormalização anti-adulteração testada.
-- Produção: ver seção final após a publicação (commit/deploy/verificação
-  registrados abaixo quando concluídos).
+- **Produção verificada em 14/12/2026** (commits `b9e19f02` código/docs/
+  testes + `fbc2339b`/`222fcb1e` build single-file — snapshot dividido em
+  3 pushes porque o conjunto estourou o limite de payload do conector,
+  HTTP 413, sem perda): `/health` 1.10.0-beta + Postgres + schema v11,
+  jogo e `/sobre` 200, `/api/world` 200 com civilizações autônomas,
+  `/api/civilizations`, `/api/civilizations/porto_claro` e
+  `/api/civilizations/history` 200; fluxo com conta descartável
+  (cadastro → sync → overview → proposta comercial aceita → projeto
+  conjunto criado com escrow da civ e concluído → conta excluída,
+  overview 401 depois). Resíduo declarado: o projeto concluído
+  "Check Fase 15" e o registro da proposta permanecem no histórico
+  agregado (a conta foi excluída); nenhum dado foi reescrito para
+  escondê-los.
 
 ### Problemas encontrados e corrigidos nesta fase
 - Tesouro saturava no teto / depois drenava: imposto×serviços
