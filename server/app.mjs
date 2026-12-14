@@ -21,8 +21,9 @@ import { createWorldService, WORLD_COMMODITIES, getSaveStock, adjustSaveStock,
 import { createSocietyService } from './society.mjs';
 import { createGeopoliticsService } from './geopolitics.mjs';
 import { createSpaceService } from './space.mjs';
+import { createCosmosService } from './cosmos.mjs';
 
-export const BETA_VERSION = '1.8.0-beta';
+export const BETA_VERSION = '1.9.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -103,6 +104,9 @@ export async function createApp(options = {}) {
   // Fase 13: cooperação espacial multiplayer (projetos conjuntos, acordos,
   // comércio espacial com escrow, prestígio).
   const space = createSpaceService(db, { world, filterExtraTerms });
+  // Fase 14: cooperação cósmica multiplayer (projetos interestelares,
+  // acordos/disputas abstratas, organização supraplanetária, prestígio).
+  const cosmos = createCosmosService(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -818,7 +822,7 @@ export async function createApp(options = {}) {
           features: { googleLogin: false, emailRecovery: false, pushNotifications: false,
             purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true,
             persistentWorld: true, globalSociety: true, geopolitics: true,
-            spaceCooperation: true } });
+            spaceCooperation: true, cosmicCooperation: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1028,6 +1032,10 @@ export async function createApp(options = {}) {
         // Fase 13: cancela projetos próprios com devolução de escrow e
         // encerra acordos/ofertas espaciais sem prender recursos.
         await space.cleanupUser(user.id);
+        // Fase 14: devolve escrows cósmicos (projetos próprios e
+        // contribuições em projetos de terceiros) e encerra
+        // acordos/resoluções/votos sem prender recursos.
+        await cosmos.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2537,6 +2545,13 @@ export async function createApp(options = {}) {
       if (path.startsWith('/api/space/')
           || path.startsWith('/api/admin/space/')) {
         const handled = await space.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
+      // ----- Fase 14: cooperação cósmica (módulo cosmos.mjs) -----
+      if (path.startsWith('/api/cosmos/')
+          || path.startsWith('/api/admin/cosmos/')) {
+        const handled = await cosmos.handle({ method, path, url, body, user });
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 

@@ -116,6 +116,7 @@ function onlineTabsHtml() {
   const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
     ['sociedade', '🌐 Sociedade'],
     ['geopolitica', '🧭 Geopolítica'], ['espaco', '🚀 Coop. espacial'],
+    ['cosmos', '🌌 Coop. cósmica'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -170,6 +171,7 @@ async function onlineRender() {
     conta: onlineRenderAccount, recompensas: onlineRenderRewards,
     sociedade: onlineRenderSociety,
     geopolitica: onlineRenderGeopolitics, espaco: onlineRenderSpaceCoop,
+    cosmos: onlineRenderCosmosCoop,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -2455,5 +2457,245 @@ async function onlineRenderSpaceCoop() {
     btn.onclick = () => act(
       onlineClient.api(`/api/space/trades/${btn.dataset.spaceTradeCancel}/cancel`,
         { method: 'POST', body: {} }), 'Oferta cancelada; escrow devolvido.');
+  });
+}
+
+// Fase 14: cooperação cósmica multiplayer (servidor autoritativo).
+async function onlineRenderCosmosCoop() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/cosmos/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    let msg;
+    if (r.offline || r.status === 0) {
+      msg = '🔴 Servidor indisponível agora. A cooperação cósmica precisa do servidor; '
+        + 'o programa espacial offline continua completo.';
+    } else if (r.status === 401 || r.status === 403) {
+      msg = '🔑 Você precisa estar conectado (pode ser como convidado) para a cooperação '
+        + 'cósmica. Abra a aba 👤 Conta, entre e volte aqui.';
+    } else if (r.status === 404) {
+      msg = '🌌 Este servidor ainda não tem a cooperação cósmica (Fase 14). '
+        + 'Nada foi inventado aqui: quando o servidor atualizar, esta aba passa a funcionar.';
+    } else {
+      msg = `🌌 Não consegui carregar a cooperação cósmica: ${r.error || 'erro desconhecido'}. `
+        + 'As outras abas continuam funcionando.';
+    }
+    onlineTabBody(`<div class="online-card"><h3>🌌 Cooperação cósmica</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row">
+        <button class="act-btn primary" id="cosmos-coop-retry">Tentar de novo</button>
+        <button class="act-btn" id="cosmos-coop-account">👤 Ir para a conta</button>
+      </div></div>`);
+    $('cosmos-coop-retry').onclick = () => onlineRender();
+    $('cosmos-coop-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const systemName = (id) => {
+    const sys = (d.systems || []).find((x) => x.id === id);
+    return sys ? `${sys.emoji} ${sys.name}` : id;
+  };
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) {
+      toast(successMsg);
+      if (result.data && result.data.revision) {
+        onlineClient.setRevision(result.data.revision);
+      }
+      onlineRender();
+    } else {
+      toast(result.error || 'Não foi possível.');
+    }
+  };
+  let html = `<div class="online-card"><h3>🌌 Cooperação cósmica</h3>
+    <p>Megaconstruções coletivas, anéis orbitais, terraformação conjunta, alianças
+    interestelares e pesquisa cósmica entre impérios — <b>validado no servidor</b>,
+    com escrow e idempotência. Recompensa é <b>prestígio cósmico</b>: nenhuma moeda
+    é criada do nada, disputas/resoluções nunca transferem recursos e nada destrói
+    cidade ou colônia de ninguém.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏅 Meu prestígio cósmico: <b>${fmt(d.me.prestige)}</b>
+    ${d.me.hasSyncedCity
+      ? `· cidade sincronizada: 🪙 ${fmt(d.me.coins)}`
+      : '· ⚠️ sincronize sua cidade (aba 👤 Conta) para contribuir'}</p>
+    <label class="online-check"><input type="checkbox" id="cosmos-ranking-optin" ${d.me.rankingOptIn ? 'checked' : ''}>
+      Aparecer no ranking público de prestígio cósmico</label>
+    ${(d.ranking || []).length ? `<div class="section-title">🏆 Ranking de prestígio cósmico (opt-in)</div>
+      <ul>${d.ranking.map((row, i) => `<li>${i + 1}. <b>${esc(row.name)}</b>${row.mine ? ' (você)' : ''} · 🏅 ${fmt(row.prestige)}</li>`).join('')}</ul>` : ''}
+    <div class="section-title">🗺️ Sistemas estelares (fictícios)</div>
+    <ul>${(d.systems || []).map((sys) => `<li>${sys.emoji} <b>${esc(sys.name)}</b> · ${fmt(sys.distanceLy)} anos-luz (fictício) · ${esc(sys.resources || '')}</li>`).join('')}</ul>
+    </div>`;
+
+  html += `<div class="online-card"><h3>🌌 Projetos cósmicos conjuntos</h3>
+    ${(d.projects || []).map((project) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(project.title)} · ${esc(project.kindLabel)}</div>
+        <div class="desc">${esc(systemName(project.system))} · dono: ${esc(project.ownerName)}${project.mine ? ' (você)' : ''}
+        · status: <b>${esc(project.status)}</b><br>
+        Meta 🪙 ${fmt(project.goalCoins)} · financiado 🪙 ${fmt(project.fundedCoins)} (${project.progressPct}%)<br>
+        ${project.contributors.length
+          ? `Contribuintes: ${project.contributors.map((c) => `${esc(c.name)} ${c.sharePct}%`).join(' · ')}<br>` : ''}
+        <span class="online-note">${esc(project.responsibility)}</span></div>
+      </div></div>
+      ${project.status === 'open' ? `<div class="actions">
+        <input class="online-input" type="number" min="1" value="10000" id="cosmos-contrib-${project.id}" style="max-width:130px">
+        <button data-cosmos-contribute="${project.id}">Contribuir (escrow)</button>
+        ${project.mine ? `<button data-cosmos-project-cancel="${project.id}">Cancelar e devolver escrow</button>` : ''}
+      </div>` : ''}</div>`).join('')
+      || '<p>Nenhum projeto ainda. Abra o primeiro abaixo.</p>'}
+    <div class="section-title">➕ Novo projeto cósmico (criar não debita)</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="cosmos-project-kind">${Object.entries(d.projectKinds || {}).map(([id, label]) =>
+      `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Sistema estelar (fictício)</label>
+    <select class="online-input" id="cosmos-project-system">${(d.systems || []).map((sys) =>
+      `<option value="${sys.id}">${sys.emoji} ${esc(sys.name)}</option>`).join('')}</select>
+    <label class="field-label">Título</label>
+    <input class="online-input" id="cosmos-project-title" maxlength="80" placeholder="Ex.: Anel orbital de Auriga">
+    <label class="field-label">Meta (🪙)</label>
+    <input class="online-input" id="cosmos-project-goal" type="number" min="1000" value="500000">
+    <div class="online-row"><button class="act-btn primary" id="cosmos-project-create">Abrir projeto</button></div>
+    </div>`;
+
+  html += `<div class="online-card"><h3>🤝 Acordos interestelares</h3>
+    <p class="online-note">Disputa comercial é mediação abstrata: nunca transfere
+    recurso automaticamente.</p>
+    ${(d.agreements || []).map((agreement) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(agreement.kindLabel)} · ${esc(systemName(agreement.system))}</div>
+        <div class="desc">${esc(agreement.proposerName)} ↔ ${esc(agreement.counterpartyName)}`
+        + `${agreement.counterpartySimulated ? ' 🤖 (civilização simulada)' : ''} · status: <b>${esc(agreement.status)}</b></div>
+      </div></div>
+      <div class="actions">
+        ${agreement.iAmCounterparty && agreement.status === 'pending'
+          ? `<button data-cosmos-agreement-accept="${agreement.id}">Aceitar</button>
+             <button data-cosmos-agreement-reject="${agreement.id}">Recusar</button>` : ''}
+        ${agreement.mine && ['pending', 'active'].includes(agreement.status)
+          ? `<button data-cosmos-agreement-end="${agreement.id}">Encerrar</button>` : ''}
+      </div></div>`).join('') || '<p>Nenhum acordo ainda.</p>'}
+    <div class="section-title">➕ Propor acordo</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="cosmos-agreement-kind">${Object.entries(d.agreementKinds || {}).map(([id, label]) =>
+      `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Sistema estelar (fictício)</label>
+    <select class="online-input" id="cosmos-agreement-system">${(d.systems || []).map((sys) =>
+      `<option value="${sys.id}">${sys.emoji} ${esc(sys.name)}</option>`).join('')}</select>
+    <label class="field-label">Parceiro (civilização simulada 🤖 ou ID de jogador)</label>
+    <select class="online-input" id="cosmos-agreement-civ">
+      <option value="">— escolher civilização simulada 🤖 —</option>
+      ${(d.civilizations || []).map((civ) =>
+        `<option value="${esc(civ.id)}">${esc(civ.emoji || '')} ${esc(civ.name)} 🤖 (simulada)</option>`).join('')}
+    </select>
+    <input class="online-input" id="cosmos-agreement-player" type="number" min="1" placeholder="Ou ID numérico de jogador real">
+    <div class="online-row"><button class="act-btn primary" id="cosmos-agreement-create">Propor acordo</button></div>
+    </div>`;
+
+  html += `<div class="online-card"><h3>🏛️ Organização supraplanetária</h3>
+    <p class="online-note">${esc(d.voteWeightNote || '')} Resolução aprovada registra
+    posição coletiva; nunca transfere recursos.</p>
+    ${(d.resolutions || []).map((resolution) => `
+      <div class="manager-card"><div class="head"><div>
+        <div class="name">${esc(resolution.title)} · ${esc(resolution.kindLabel)}</div>
+        <div class="desc">Autor: ${esc(resolution.authorName)}${resolution.mine ? ' (você)' : ''}
+        · status: <b>${esc(resolution.status)}</b><br>
+        Sim ${resolution.yesWeight} (${resolution.yesVotes} voto(s)) × Não ${resolution.noWeight}
+        (${resolution.noVotes} voto(s)) · quórum ${resolution.quorumPct}% ${resolution.quorumMet ? '✅' : ''}
+        ${resolution.myVote ? `<br>Meu voto: <b>${resolution.myVote === 'sim' ? 'sim' : 'não'}</b> (peso ${resolution.myVoteWeight})` : ''}
+        ${resolution.result ? `<br>${esc(resolution.result)}` : ''}</div>
+      </div></div>
+      ${resolution.status === 'open' ? `<div class="actions">
+        <button data-cosmos-vote-yes="${resolution.id}">Votar sim</button>
+        <button data-cosmos-vote-no="${resolution.id}">Votar não</button>
+        ${resolution.mine ? `<button data-cosmos-resolution-close="${resolution.id}">Encerrar e apurar</button>` : ''}
+      </div>` : ''}</div>`).join('') || '<p>Nenhuma resolução ainda.</p>'}
+    <div class="section-title">➕ Nova resolução</div>
+    <label class="field-label">Tipo</label>
+    <select class="online-input" id="cosmos-resolution-kind">${Object.entries(d.resolutionKinds || {}).map(([id, label]) =>
+      `<option value="${id}">${esc(label)}</option>`).join('')}</select>
+    <label class="field-label">Título</label>
+    <input class="online-input" id="cosmos-resolution-title" maxlength="120" placeholder="Ex.: Carta de cooperação de Auriga">
+    <div class="online-row"><button class="act-btn primary" id="cosmos-resolution-create">Propor resolução</button></div>
+    ${(d.planned || []).length ? `<p class="online-note">Planejado (declarado, ainda não existe): ${d.planned.map((p) => esc(p)).join(' ')}</p>` : ''}
+    </div>`;
+
+  html += `<div class="online-card"><h3>📜 Histórico da cooperação cósmica</h3>
+    ${(d.history || []).slice(0, 12).map((entry) =>
+      `<p><b>${esc(entry.title)}</b><br><span class="online-note">${esc(entry.detail || '')}</span></p>`).join('')
+      || '<p>Sem registros ainda.</p>'}</div>`;
+
+  onlineTabBody(html);
+  const optIn = $('cosmos-ranking-optin');
+  if (optIn) optIn.onchange = () => act(
+    onlineClient.api('/api/cosmos/ranking-opt-in',
+      { method: 'POST', body: { optIn: optIn.checked } }), 'Ranking atualizado.');
+  const projectCreate = $('cosmos-project-create');
+  if (projectCreate) projectCreate.onclick = () => act(
+    onlineClient.api('/api/cosmos/projects', { method: 'POST', body: {
+      kind: $('cosmos-project-kind').value,
+      system: $('cosmos-project-system').value,
+      title: $('cosmos-project-title').value,
+      goalCoins: Number($('cosmos-project-goal').value), durationDays: 30,
+      idempotencyKey: makeIdempotencyKey('cosmos-project') } }),
+    'Projeto cósmico aberto! 🌌');
+  document.querySelectorAll('[data-cosmos-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(`/api/cosmos/projects/${btn.dataset.cosmosContribute}/contribute`,
+        { method: 'POST', body: {
+          coins: Number($(`cosmos-contrib-${btn.dataset.cosmosContribute}`).value),
+          idempotencyKey: makeIdempotencyKey('cosmos-contrib') } }),
+        'Contribuição registrada em escrow! 🌌');
+    };
+  });
+  document.querySelectorAll('[data-cosmos-project-cancel]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/cosmos/projects/${btn.dataset.cosmosProjectCancel}/cancel`,
+        { method: 'POST', body: {} }), 'Projeto cancelado; escrow devolvido.');
+  });
+  const agreementCreate = $('cosmos-agreement-create');
+  if (agreementCreate) agreementCreate.onclick = () => {
+    const playerId = $('cosmos-agreement-player').value;
+    const civId = $('cosmos-agreement-civ').value;
+    act(onlineClient.api('/api/cosmos/agreements', { method: 'POST', body: {
+      kind: $('cosmos-agreement-kind').value,
+      system: $('cosmos-agreement-system').value,
+      counterpartyType: playerId ? 'player' : 'civ',
+      counterpartyId: playerId || civId, durationDays: 90,
+      idempotencyKey: makeIdempotencyKey('cosmos-agreement') } }),
+      'Acordo interestelar registrado! 🤝');
+  };
+  for (const action of ['accept', 'reject', 'end']) {
+    document.querySelectorAll(`[data-cosmos-agreement-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(
+        onlineClient.api(
+          `/api/cosmos/agreements/${btn.dataset[`cosmosAgreement${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+          { method: 'POST', body: {} }), 'Acordo atualizado.');
+    });
+  }
+  const resolutionCreate = $('cosmos-resolution-create');
+  if (resolutionCreate) resolutionCreate.onclick = () => act(
+    onlineClient.api('/api/cosmos/resolutions', { method: 'POST', body: {
+      kind: $('cosmos-resolution-kind').value,
+      title: $('cosmos-resolution-title').value, durationDays: 7,
+      idempotencyKey: makeIdempotencyKey('cosmos-resolution') } }),
+    'Resolução proposta! 🏛️');
+  document.querySelectorAll('[data-cosmos-vote-yes]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/cosmos/resolutions/${btn.dataset.cosmosVoteYes}/vote`,
+        { method: 'POST', body: { support: true } }), 'Voto registrado. 🏛️');
+  });
+  document.querySelectorAll('[data-cosmos-vote-no]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/cosmos/resolutions/${btn.dataset.cosmosVoteNo}/vote`,
+        { method: 'POST', body: { support: false } }), 'Voto registrado. 🏛️');
+  });
+  document.querySelectorAll('[data-cosmos-resolution-close]').forEach((btn) => {
+    btn.onclick = () => act(
+      onlineClient.api(`/api/cosmos/resolutions/${btn.dataset.cosmosResolutionClose}/close`,
+        { method: 'POST', body: {} }), 'Resolução apurada. 🏛️');
   });
 }

@@ -10,7 +10,7 @@ Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 13 — 1.8.0-beta, NO AR)
+## Como jogar agora (Fase 14 — 1.9.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador

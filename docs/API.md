@@ -321,3 +321,31 @@ missões, colônias, rotas) é local e não usa API.
 | GET | `/api/admin/space/overview` | (admin) Contagens e configurações |
 | PUT | `/api/admin/space/settings` | (admin) Ajustar limites (auditado) |
 
+
+## Fase 14 — cooperação cósmica multiplayer
+
+Megaconstruções coletivas/anéis orbitais/terraformação conjunta/alianças
+interestelares/pesquisa cósmica com escrow e prestígio por fatia; acordos
+entre jogadores e com civilizações simuladas rotuladas; organização
+supraplanetária com resoluções e voto ponderado anti-manipulação que
+nunca transfere recursos. Nada é criado do nada (débito da cidade
+sincronizada validada), nada destrói progresso. A escala cósmica offline
+(classificação, megaprojetos locais, energia, terraformação, colônias
+distantes) é local e não usa API. Feature flag: `cosmicCooperation`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/cosmos/map` | (público) 5 sistemas fictícios rotulados, distância/recursos, projetos por sistema |
+| GET | `/api/cosmos/overview` | Meu prestígio/cidade, tipos, sistemas, projetos+fatias, acordos, resoluções/votos, ranking opt-in, histórico, planejado declarado |
+| POST | `/api/cosmos/projects` | Abrir projeto coletivo (kind/system/title/goalCoins/durationDays), sem débito na criação |
+| POST | `/api/cosmos/projects/:id/contribute` | Contribuir moedas em escrow, idempotente; meta distribui prestígio por fatia |
+| POST | `/api/cosmos/projects/:id/cancel` | Cancelar (dono/admin) com devolução integral do escrow |
+| POST | `/api/cosmos/agreements` | Propor acordo a jogador ou civilização simulada rotulada |
+| POST | `/api/cosmos/agreements/:id/accept\|reject\|end` | Aceitar/recusar (contraparte) ou encerrar (partes); disputa é mediação abstrata |
+| POST | `/api/cosmos/resolutions` | Criar resolução supraplanetária |
+| POST | `/api/cosmos/resolutions/:id/vote` | Votar (peso por idade da conta, um voto por conta) |
+| POST | `/api/cosmos/resolutions/:id/close` | Encerrar e apurar (autor/admin ou após o prazo) |
+| POST/PUT | `/api/cosmos/ranking-opt-in` | Opt-in do ranking público de prestígio cósmico |
+| GET | `/api/admin/cosmos/overview` | (admin) Contagens, escrow aberto e configurações |
+| POST | `/api/admin/cosmos/projects/:id/cancel` | (admin) Cancelar projeto devolvendo escrow (auditado) |
+| PUT | `/api/admin/cosmos/settings` | (admin) Ajustar limites (auditado) |

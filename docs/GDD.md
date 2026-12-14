@@ -770,3 +770,25 @@ destruir progresso). Offline essencial dentro do teto de 8h; saves
 preservados (campo aditivo + migração do legado espacial). Detalhes,
 evidências e limitações honestas em `docs/FASE13.md`.
 
+
+---
+
+## REGISTRO DE FASE — Fase 14 (1.9.0-beta, 14/12/2026)
+
+Megaconstruções cósmicas, engenharia planetária e civilizações de escala
+interestelar, dentro das decisões deste GDD (sem alterá-las):
+classificação tecnológica por capacidades reais com desbloqueios reais,
+9 megaconstruções em etapas com materiais/manutenção/benefícios e painel
+de megaprojetos (suspender/cancelar com regra prévia), engenharia
+planetária gradual com confirmação explícita para o irreversível, energia
+avançada com produção/consumo/armazenamento/perdas e falta proporcional
+sem colapso, expansão interestelar limitada (sistemas fictícios rotulados,
+tetos rígidos, distância como tempo/custo), 7 recursos novos com cadeias e
+conservação, automação cósmica com limites do jogador (nunca gemas nem
+estratégia), diplomacia/sociedade/governança interestelares agregadas,
+descobertas com aplicação prática, eventos espaçados, mapa cósmico
+vertical, conquistas de legado e cooperação multiplayer autoritativa no
+servidor (projetos coletivos, acordos, organização supraplanetária com
+voto anti-manipulação, escrow/idempotência, prestígio sem pay-to-win).
+Offline essencial no teto de 8h; saves preservados (campo aditivo).
+Detalhes, evidências e limitações honestas em `docs/FASE14.md`.

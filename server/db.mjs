@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 const MIGRATIONS = [
   `
@@ -1087,6 +1087,99 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_space_trades_status ON space_trades(status, seller_id);
   CREATE INDEX IF NOT EXISTS idx_space_history_created ON space_history(id);
   `,
+  // Fase 14: cooperação cósmica multiplayer (projetos interestelares com
+  // escrow, acordos/disputas abstratas, organização supraplanetária com
+  // resoluções/votos, prestígio cósmico). Migração apenas ADITIVA:
+  // tabelas cosmos_* novas, nada apagado nem alterado; rollback = código
+  // anterior. Referências econômicas/históricas a usuários são INTEGER
+  // simples (sem FK) p/ o histórico da contraparte sobreviver à exclusão
+  // de conta; perfil (dado pessoal) usa ON DELETE CASCADE.
+  // counterparty_id é TEXT (jogador como texto ou slug de civilização
+  // simulada do mundo vivo).
+  `
+  CREATE TABLE IF NOT EXISTS cosmos_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    system TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES cosmos_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_agreements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposer_id INTEGER NOT NULL,
+    counterparty_type TEXT NOT NULL,
+    counterparty_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    system TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    ends_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_resolutions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    author_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'cooperacao',
+    status TEXT NOT NULL DEFAULT 'open',
+    quorum_pct REAL NOT NULL DEFAULT 50,
+    ends_at INTEGER NOT NULL,
+    yes_weight REAL NOT NULL DEFAULT 0,
+    no_weight REAL NOT NULL DEFAULT 0,
+    result TEXT,
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_votes (
+    resolution_id INTEGER NOT NULL REFERENCES cosmos_resolutions(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    vote TEXT NOT NULL,
+    weight REAL NOT NULL DEFAULT 0.25,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (resolution_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS cosmos_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_cosmos_projects_status ON cosmos_projects(status, system);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_projects_owner ON cosmos_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_contributions_project ON cosmos_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_contributions_user ON cosmos_contributions(user_id);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_agreements_parties ON cosmos_agreements(proposer_id, counterparty_type, counterparty_id, status);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_resolutions_status ON cosmos_resolutions(status, ends_at);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_votes_resolution ON cosmos_votes(resolution_id);
+  CREATE INDEX IF NOT EXISTS idx_cosmos_history_created ON cosmos_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1108,7 +1201,10 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'geo_resolutions', 'geo_crises', 'geo_aid', 'geo_history', 'geo_appeals',
   // Fase 13 (cooperação espacial): tabelas com id gerado pelo banco
   'space_projects', 'space_contributions', 'space_agreements',
-  'space_trades', 'space_history']);
+  'space_trades', 'space_history',
+  // Fase 14 (cooperação cósmica): tabelas com id gerado pelo banco
+  'cosmos_projects', 'cosmos_contributions', 'cosmos_agreements',
+  'cosmos_resolutions', 'cosmos_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

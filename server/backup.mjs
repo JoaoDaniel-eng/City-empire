@@ -44,6 +44,11 @@ export const BACKUP_TABLES = [
   // Fase 13 (cooperação espacial; projetos antes das contribuições)
   'space_settings', 'space_profiles', 'space_projects',
   'space_contributions', 'space_agreements', 'space_trades', 'space_history',
+  // Fase 14 (cooperação cósmica; projetos antes das contribuições,
+  // resoluções antes dos votos)
+  'cosmos_settings', 'cosmos_profiles', 'cosmos_projects',
+  'cosmos_contributions', 'cosmos_agreements', 'cosmos_resolutions',
+  'cosmos_votes', 'cosmos_history',
 ];
 
 function checksumOf(tables) {

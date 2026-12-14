@@ -49,6 +49,15 @@ import {
   resolveSpaceEvent,
 } from '../core/space.js';
 import { drawScene, isoToWorld, worldToTile, TILE_W, TILE_H } from './render.js';
+import {
+  CIV_CLASSES, COSMOS_RESOURCES, COSMOS_RECIPES, MEGASTRUCTURES, TERRAFORM_TYPES,
+  ENERGY_SOURCES, COSMOS_DISCOVERIES, COSMOS_GOV_MODELS, COSMOS_AUTOMATION_DOMAINS,
+  cosmosPanel, convertCosmosResource, sellCosmosResource, startMegaproject,
+  fundMegaprojectStage, setMegaprojectStatus, reorderMegaproject, buildEnergySource,
+  startTerraform, setTerraformStatus, exploreStarSystem, foundDistantColony,
+  createInterstellarRoute, setCosmosAutomation, setCosmosGovernance,
+  startCosmosDiscovery, proposeCosmosAgreement, endCosmosAgreement, resolveCosmosEvent,
+} from '../core/cosmos.js';
 import { formatWorldMirrorAge, worldMirrorAge, makeIdempotencyKey } from '../core/online.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
@@ -1803,7 +1812,7 @@ const WORLD_TABS = [
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
-  ['espaco', '🚀 Espaço'],
+  ['espaco', '🚀 Espaço'], ['cosmico', '🌌 Cósmico'],
   ['historia', '📜 História'],
 ];
 function openWorld(tab) {
@@ -2311,6 +2320,7 @@ function renderWorld() {
   const body = $('world-body');
   if (worldTab === 'vivo') { renderLiveWorld(body); return; }
   if (worldTab === 'espaco') { renderSpace(body, now); return; }
+  if (worldTab === 'cosmico') { renderCosmos(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -3188,6 +3198,374 @@ function renderSpace(body, now) {
     btn.onclick = () => worldAct(claimAchievement(state, btn.dataset.spaceAchievement, Date.now()),
       'Conquista espacial resgatada! 🏆');
   });
+}
+
+// ---------- Fase 14: aba 🌌 Cósmico (offline, mapa cósmico) ----------
+let cosmosSubTab = 'mapa';
+const COSMOS_SUBTABS = [
+  ['mapa', '🌌 Mapa cósmico'], ['mega', '🏗️ Megaprojetos'], ['energia', '⚡ Energia'],
+  ['planetas', '🪐 Engenharia planetária'], ['interestelar', '✨ Interestelar'],
+  ['governanca', '⚖️ Governança & sociedade'], ['conquistas', '🏆 Conquistas'],
+];
+function cosmosMapSvg(panel) {
+  const stars = Array.from({ length: 80 }, (_, i) => {
+    const x = ((i * 41) % 100); const y = ((i * 59) % 84);
+    return `<circle cx="${x}" cy="${y}" r="${0.22 + (i % 3) * 0.13}" fill="#e7f5ff" opacity="0.8"/>`;
+  }).join('');
+  const origin = panel.systems[0];
+  const lines = panel.systems.slice(1).map((sys) => {
+    const explored = sys.state.explored;
+    return `<line x1="${origin.x}" y1="${origin.y}" x2="${sys.x}" y2="${sys.y}" `
+      + `stroke="${explored ? '#b197fc' : '#495057'}" stroke-width="0.7" `
+      + `stroke-dasharray="1.6 1.2" opacity="0.9"><title>Rota p/ ${escHtml(sys.name)} `
+      + `(distância ${sys.distance})</title></line>`;
+  }).join('');
+  const bodies = panel.systems.map((sys) => {
+    const locked = !sys.gate.ok && sys.id !== 'origem';
+    const colony = sys.colony;
+    return `<g opacity="${locked ? 0.45 : 1}">
+      <circle cx="${sys.x}" cy="${sys.y}" r="${colony ? 5 : 4}" fill="#1b2a4a"
+        stroke="${colony ? '#ffd43b' : '#b197fc'}" stroke-width="${colony ? 1.4 : 0.8}"/>
+      <text x="${sys.x}" y="${sys.y + 1.6}" font-size="4" text-anchor="middle">${sys.name.split(' ')[0]}</text>
+      <text x="${sys.x}" y="${sys.y + 8.4}" font-size="2.9" text-anchor="middle" fill="#e7f5ff" font-weight="bold">${escHtml(sys.name.slice(2))}${locked ? ' 🔒' : ''}</text>
+      <text x="${sys.x}" y="${sys.y + 11.6}" font-size="2.3" text-anchor="middle" fill="#d0bfff">${colony ? `${escHtml(colony.name)} · 👥 ${fmt(colony.pop)}` : sys.state.explored ? `explorado · distância ${sys.distance}` : sys.state.exploringDaysLeft > 0 ? `explorando (${Math.ceil(sys.state.exploringDaysLeft)}d)` : `distância ${sys.distance}`}</text></g>`;
+  }).join('');
+  const mega = Object.entries(panel.megastructures.reduce((acc, m) => {
+    if (m.built) acc[m.id] = m.built; return acc;
+  }, {})).length;
+  return `<svg viewBox="0 0 100 84" style="width:100%;height:auto;background:linear-gradient(#070b1f,#1b1040 60%,#2b1a5e);border-radius:14px" role="img" aria-label="Mapa cósmico com sistemas estelares, colônias e rotas">
+    ${stars}${lines}${bodies}
+  </svg>
+  <p class="online-note">Mapa cósmico vertical: anel dourado = colônia interestelar sua,
+  linha roxa = sistema explorado, 🔒 = classificação insuficiente.
+  Megaconstruções concluídas: <b>${mega}</b> tipos · alterne cidade 🏙️ / planeta 🌍 / sistema 🚀 / interestelar 🌌 pelas abas.</p>`;
+}
+function renderCosmos(body, now) {
+  const panel = cosmosPanel(state, now);
+  const subTabs = `<div class="online-tabs">${COSMOS_SUBTABS.map(([id, label]) =>
+    `<button data-cosmos-tab="${id}" class="${cosmosSubTab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  const bindSubTabs = () => {
+    body.querySelectorAll('[data-cosmos-tab]').forEach((btn) => {
+      btn.onclick = () => { sfx.pop(); cosmosSubTab = btn.dataset.cosmosTab; renderWorld(); };
+    });
+  };
+  const cls = panel.classification;
+  const header = `
+    <p class="stat-rows">🌌 <b>${escHtml(cls.current.name)}</b> · ${cls.score} pts
+    ${cls.next ? `· próxima: ${escHtml(cls.next.name)} (${cls.next.min} pts)` : '· classificação máxima'}
+    · 🏅 prestígio cósmico: <b>${fmt(panel.counters.prestige)}</b><br>
+    <span class="online-note">${escHtml(cls.formula)} ${escHtml(cls.caps.join(' '))}</span><br>
+    ${Object.entries(cls.capacities).map(([k, v]) =>
+      `${escHtml(panel.capacityLabels[k])} <b>${Math.round(v)}</b>`).join(' · ')}<br>
+    ⚡ Energia: produção <b>${fmt(panel.energy.production)}/dia</b> · consumo ${fmt(panel.energy.consumption)}/dia
+    · perdas ${fmt(panel.energy.losses)}/dia · armazenado ${fmt(panel.energy.stored)}/${fmt(panel.energy.capacity)}
+    ${panel.energy.shortageFactor < 0.95 ? `· ⚠️ <b>${Math.round(panel.energy.shortageFactor * 100)}% da demanda</b>` : ''}</p>
+    ${panel.tips.map((tip) => `<p class="stat-rows">${escHtml(tip)}</p>`).join('')}
+    ${panel.event ? `<div class="section-title">${escHtml(panel.event.name)}</div>
+      <p class="stat-rows">${escHtml(panel.event.desc)}</p>
+      <div class="panel-actions">${panel.event.options.map((option) =>
+        `<button class="act-btn" data-cosmos-event="${option.id}">${escHtml(option.label)}${option.coins ? ` · 🪙 ${fmt(option.coins)}` : ''}</button>`).join('')}</div>` : ''}`;
+  if (!panel.gate.ok) {
+    body.innerHTML = subTabs + header
+      + `<p class="stat-rows">🔒 ${escHtml(panel.gate.error)}</p>` + cosmosMapSvg(panel);
+    bindSubTabs();
+    return;
+  }
+  let html = subTabs + header;
+  if (cosmosSubTab === 'mapa') {
+    html += cosmosMapSvg(panel)
+      + `<div class="section-title">✨ Sistemas estelares (fictícios, limitados)</div>`
+      + panel.systems.map((sys) => worldCard(
+        `${escHtml(sys.name)}${sys.colony ? ` · ${escHtml(sys.colony.name)}` : ''}`,
+        `${escHtml(sys.planets)}<br>Recursos: ${escHtml(sys.resources)} · habitabilidade ${sys.habitability}%`
+        + ` · distância ${sys.distance} · conhecimento ${Math.floor(sys.state.knowledge)}%`
+        + `${sys.gate.ok ? '' : `<br><span class="online-note">🔒 ${escHtml(sys.gate.error)}</span>`}`,
+        sys.id !== 'origem' && !sys.state.explored && sys.state.exploringDaysLeft <= 0
+          ? `<button data-cosmos-explore="${sys.id}">Explorar sistema</button>` : '')).join('')
+      + `<div class="section-title">⛏️ Recursos avançados & cadeias</div>`
+      + panel.resources.map((r) => worldCard(`${escHtml(r.name)} · <b>${fmt(r.stock)}</b>`,
+        `Origem: ${escHtml(r.origin)}<br>Uso: ${escHtml(r.use)} · preço de referência 🪙 ${fmt(r.price)}`,
+        `<button data-cosmos-sell="${r.id}">Vender 10</button>`)).join('')
+      + panel.recipes.map((recipe) => worldCard(escHtml(recipe.name),
+        `${Object.entries(recipe.inputs).map(([k, v]) => `${v} ${k}`).join(' + ')} → `
+        + `${Object.entries(recipe.outputs).map(([k, v]) => `${v} ${k}`).join(' + ')} (perda de processo)`,
+        `<button data-cosmos-recipe="${recipe.id}">Converter 1 lote</button>
+         <button data-cosmos-recipe10="${recipe.id}">×10</button>`)).join('');
+  } else if (cosmosSubTab === 'mega') {
+    html += `<div class="section-title">🏗️ Megaprojetos em andamento (${panel.megaprojects.length})</div>`
+      + (panel.megaprojects.map((p) => worldCard(
+        `${escHtml(p.def.name)} · etapa ${p.stage}/${p.def.stages} · ${p.progressPct}%`,
+        `Estado: <b>${p.status === 'active' ? 'em obra' : p.status === 'awaiting' ? 'aguardando financiamento' : 'suspenso'}</b>`
+        + ` · prioridade ${p.priority} · participantes ${p.participants} cidades/colônias`
+        + ` · gasto 🪙 ${fmt(p.spentCoins)}<br>Próxima etapa: 🪙 ${fmt(p.stageCost.coins)} + `
+        + `${Object.entries(p.stageCost.materials).map(([k, v]) => `${v} ${k}`).join(', ')}`
+        + `<br>Benefício: ${escHtml(p.def.benefit)} · manutenção futura 🪙 ${fmt(p.def.upkeepDay)}/dia`
+        + ` · energia ${p.def.energyUse}/dia · funcionários ${fmt(p.def.staff)}`,
+        `${p.status === 'awaiting' ? `<button data-mega-fund="${p.id}">Financiar etapa</button>` : ''}
+         ${p.status === 'active' ? `<button data-mega-suspend="${p.id}">Suspender</button>` : ''}
+         ${p.status === 'suspended' ? `<button data-mega-resume="${p.id}">Retomar</button>` : ''}
+         <button data-mega-priority="${p.id}">Prioridade +</button>
+         <button data-mega-cancel="${p.id}">Cancelar</button>`)).join('')
+        || '<p class="empty-note">Nenhum megaprojeto em obra. Inicie um abaixo.</p>')
+      + `<p class="online-note">Regras: suspender preserva progresso; cancelar não devolve moedas gastas,
+        mas devolve os materiais ainda não construídos da etapa atual.</p>`
+      + `<div class="section-title">🌌 Megaconstruções disponíveis</div>`
+      + panel.megastructures.map((m) => worldCard(
+        `${escHtml(m.name)} · ${m.built} concluída(s)${m.coop ? ' · 🤝 cooperação' : ''}`,
+        `${escHtml(m.benefit)}<br>Capacidade: ${escHtml(m.capacity)} · ${m.stages} etapas de ${m.stageHours}h`
+        + ` · total 🪙 ${fmt(m.coins)} + ${Object.entries(m.materials).map(([k, v]) => `${v} ${k}`).join(', ')}`
+        + `<br>Manutenção 🪙 ${fmt(m.upkeepDay)}/dia · energia ${m.energyUse}/dia · funcionários ${fmt(m.staff)}`
+        + `${m.gate.ok ? '' : `<br><span class="online-note">🔒 ${escHtml(m.gate.error)}</span>`}`,
+        `<button data-mega-start="${m.id}">Iniciar megaprojeto</button>`)).join('');
+  } else if (cosmosSubTab === 'energia') {
+    html += `<div class="section-title">⚡ Economia energética cósmica</div>
+      <p class="stat-rows">Produção <b>${fmt(panel.energy.production)}/dia</b> · consumo ${fmt(panel.energy.consumption)}/dia
+      · perdas ${fmt(panel.energy.losses)}/dia (${Math.round(panel.energy.lossRate * 100)}%)
+      · saldo ${fmt(panel.energy.net)}/dia · armazenado ${fmt(panel.energy.stored)}/${fmt(panel.energy.capacity)}<br>
+      Falta de energia reduz operações proporcionalmente (mínimo 40%) — nunca colapso punitivo.</p>`
+      + panel.energy.sources.map((src) => worldCard(
+        `${escHtml(src.name)} · ${src.count} ativa(s)`,
+        `${escHtml(src.desc)}<br>${src.production ? `Produção ${src.production}/dia · ` : ''}`
+        + `${src.storage ? `Armazenamento +${fmt(src.storage)} · ` : ''}manutenção 🪙 ${fmt(src.upkeepDay)}/dia`
+        + ` · materiais: ${Object.entries(src.materials).map(([k, v]) => `${v} ${k}`).join(', ')}`
+        + `${src.gate.ok ? '' : `<br><span class="online-note">🔒 ${escHtml(src.gate.error)}</span>`}`,
+        `<button data-energy-build="${src.id}">Construir · 🪙 ${fmt(src.coins)}</button>`)).join('');
+  } else if (cosmosSubTab === 'planetas') {
+    html += `<div class="section-title">🪐 Engenharia planetária em andamento</div>`
+      + (panel.terraform.map((t) => worldCard(
+        `${escHtml(t.def.name)} → ${escHtml(t.targetName)} · ${Math.floor(t.progress)}%`,
+        `${escHtml(t.def.desc)}<br>Estado: ${t.status} · habitabilidade +${t.def.habitability} ao concluir`
+        + `${t.def.irreversible ? ' · ⚠️ irreversível (confirmado)' : ' · reversível parcialmente'}`,
+        `${t.status === 'active' ? `<button data-terra-suspend="${t.id}">Suspender</button>` : ''}
+         ${t.status === 'suspended' ? `<button data-terra-resume="${t.id}">Retomar</button>` : ''}
+         ${!t.def.irreversible && t.status !== 'done' ? `<button data-terra-reverse="${t.id}">Reverter 25%</button>` : ''}`)).join('')
+        || '<p class="empty-note">Nenhum projeto planetário. Transformações são graduais, em dias de simulação.</p>')
+      + `<div class="section-title">🌱 Novo projeto planetário</div>
+        <label class="field-label">Tipo</label>
+        <select class="online-input" id="cosmos-terra-type">${panel.terraformTypes.map((t) =>
+          `<option value="${t.id}">${t.name} — 🪙 ${fmt(t.coins)} · ${t.days} dias${t.irreversible ? ' · ⚠️ IRREVERSÍVEL' : ''}</option>`).join('')}</select>
+        <label class="field-label">Destino (colônia ou sistema explorado)</label>
+        <select class="online-input" id="cosmos-terra-target">
+          ${panel.destinations.map((d) => `<option value="${d.id}">${d.emoji} ${escHtml(d.name)}</option>`).join('')}
+          ${panel.systems.filter((s) => s.id !== 'origem').map((s) =>
+            `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')}
+        </select>
+        <label class="online-check"><input type="checkbox" id="cosmos-terra-confirm">
+          Confirmo explicitamente projetos irreversíveis</label>
+        <div class="panel-actions"><button class="act-btn primary" id="cosmos-terra-start">🪐 Iniciar engenharia planetária</button></div>
+        <p class="online-note">Sem a confirmação acima, projeto irreversível não começa. Custos, limites,
+        riscos e consequências aparecem no cartão do projeto; progresso é gradual.</p>`;
+  } else if (cosmosSubTab === 'interestelar') {
+    html += `<div class="section-title">✨ Colônias distantes (${panel.distantColonies.length}/4)</div>`
+      + (panel.distantColonies.map((c) => worldCard(
+        `${escHtml(c.system.name)} · ${escHtml(c.name)}`,
+        `👥 ${fmt(c.pop)} · 😊 ${Math.round(c.satisfaction)}% · cultura ${escHtml(c.culture)}`
+        + ` · autonomia ${Math.round(c.autonomy)}% · 🎓 ${Math.round(c.education)}`
+        + ` · ⚖️ desigualdade ${Math.round(c.inequality)}<br>Caixa 🪙 ${fmt(c.balance)}`
+        + ` · estoque exportável ${fmt(c.stock)} · distância ${c.system.distance}`)).join('')
+        || '<p class="empty-note">Nenhuma colônia interestelar. Explore um sistema e funde (classificação exigida).</p>')
+      + `<div class="section-title">🌱 Fundar colônia distante</div>
+        <label class="field-label">Sistema explorado</label>
+        <select class="online-input" id="cosmos-distant-system">${panel.systems.filter((s) => s.id !== 'origem').map((s) =>
+          `<option value="${s.id}">${escHtml(s.name)}${s.state.explored ? '' : ' 🔒 não explorado'}${s.colony ? ' (já tem colônia)' : ''}</option>`).join('')}</select>
+        <label class="field-label">Nome</label>
+        <input class="online-input" id="cosmos-distant-name" maxlength="32" placeholder="Ex.: Nova Serena">
+        <div class="panel-actions"><button class="act-btn primary" id="cosmos-distant-found">✨ Fundar colônia distante</button></div>
+        <div class="section-title">🧭 Rotas interestelares (${panel.interstellarRoutes.length}/12)</div>`
+      + (panel.interstellarRoutes.map((r) => worldCard(
+        `🌍 Origem → ${escHtml(r.colony ? r.colony.name : r.colonyId)}`,
+        `Capacidade ${r.capacity}/dia · movido ${fmt(r.totalMoved)} · custo 🪙 ${fmt(r.totalCost)}`
+        + `${r.bottleneck ? '<br>⚠️ <b>Gargalo</b>: estoque acima da capacidade.' : ''}`)).join('')
+        || '<p class="empty-note">Nenhuma rota interestelar.</p>')
+      + `<label class="field-label">Colônia distante</label>
+        <select class="online-input" id="cosmos-route-colony">${panel.distantColonies.map((c) =>
+          `<option value="${c.id}">${escHtml(c.name)}</option>`).join('')}</select>
+        <label class="field-label">Capacidade/dia</label>
+        <input class="online-input" id="cosmos-route-cap" type="number" min="1" max="200" value="30">
+        <div class="panel-actions"><button class="act-btn" id="cosmos-route-create">🧭 Abrir rota interestelar</button></div>
+        <p class="online-note">Distância afeta tempo, comunicação e custo. Expansão tem tetos rígidos:
+        4 colônias distantes e 12 rotas — nunca ilimitada.</p>
+        <div class="section-title">🔭 Descobertas de longo prazo</div>
+        <p class="stat-rows">Pontos de ciência: <b>${fmt(panel.discoveries.sciencePoints)}</b>
+        ${panel.discoveries.active ? `· em andamento: <b>${escHtml(panel.discoveries.active.def.name)}</b> (${Math.floor(panel.discoveries.active.progressDays)}/${panel.discoveries.active.def.days} dias)` : ''}</p>`
+      + panel.discoveries.catalog.map((d) => {
+        const done = panel.discoveries.done.includes(d.id);
+        const active = panel.discoveries.active && panel.discoveries.active.id === d.id;
+        return worldCard(`${done ? '✅' : active ? '⏳' : '🔭'} ${escHtml(d.name)}`,
+          `${escHtml(d.effect)}<br>${d.points} pts + 🪙 ${fmt(d.coins)} · ${d.days} dias`,
+          done || active ? '' : `<button data-cosmos-discovery="${d.id}">Pesquisar</button>`);
+      }).join('');
+  } else if (cosmosSubTab === 'governanca') {
+    const soc = panel.society;
+    html += `<div class="section-title">⚖️ Governança interestelar</div>
+      <label class="field-label">Modelo administrativo</label>
+      <select class="online-input" id="cosmos-gov-model">${Object.entries(COSMOS_GOV_MODELS).map(([id, m]) =>
+        `<option value="${id}" ${panel.governance.model === id ? 'selected' : ''}>${m.name} — ${escHtml(m.desc)}</option>`).join('')}</select>
+      <label class="field-label">Imposto cósmico (%)</label>
+      <input class="online-input" id="cosmos-gov-tax" type="number" min="0" max="35" value="${Math.round(panel.governance.taxRate)}">
+      <label class="field-label">Orçamento regional — Terra / Colônias / Interestelar (%)</label>
+      <div class="online-row">
+        <input class="online-input" id="cosmos-budget-terra" type="number" value="${Math.round(panel.governance.regionalBudget.terra)}">
+        <input class="online-input" id="cosmos-budget-colonias" type="number" value="${Math.round(panel.governance.regionalBudget.colonias)}">
+        <input class="online-input" id="cosmos-budget-interestelar" type="number" value="${Math.round(panel.governance.regionalBudget.interestelar)}">
+      </div>
+      <label class="field-label">Legislação — mineração / ambiente / comércio</label>
+      <div class="online-row">
+        <select class="online-input" id="cosmos-law-mineracao">
+          ${['livre', 'regulada', 'preservacao'].map((v) => `<option value="${v}" ${panel.governance.legislation.mineracao === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <select class="online-input" id="cosmos-law-ambiente">
+          ${['protecao', 'equilibrio', 'exploracao'].map((v) => `<option value="${v}" ${panel.governance.legislation.ambiente === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <select class="online-input" id="cosmos-law-comercio">
+          ${['aberto', 'protecionista', 'livre'].map((v) => `<option value="${v}" ${panel.governance.legislation.comercio === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      </div>
+      <div class="panel-actions"><button class="act-btn primary" id="cosmos-gov-save">💾 Salvar governança</button></div>
+      <div class="section-title">👥 Sociedade interestelar</div>
+      <p class="stat-rows">População fora da Terra: <b>${fmt(soc.population)}</b> em ${soc.groups} região(ões)
+      · 😊 ${Math.round(soc.satisfaction)}% · autonomia ${Math.round(soc.autonomy)}%
+      · 🎓 ${Math.round(soc.education)} · ⚖️ desigualdade ${Math.round(soc.inequality)}
+      · diversidade cultural ${soc.diversity} · diferença regional ${Math.round(soc.regionalGap)} pts<br>
+      Complexidade administrativa: <b>${soc.adminLoad}/${soc.adminCapacity}</b>
+      ${soc.adminOverload ? '⚠️ <b>sobrecarga</b>: recrute gestores/estruturas' : '✅ sob controle'}
+      · estabilidade ${Math.round(soc.stability)}%</p>
+      <div class="section-title">🤖 Automação cósmica (limites seus)</div>
+      <label class="online-check"><input type="checkbox" id="cosmos-auto-enabled" ${panel.automation.enabled ? 'checked' : ''}> Ativar automação cósmica</label>
+      ${Object.entries(COSMOS_AUTOMATION_DOMAINS).map(([id, label]) =>
+        `<label class="online-check"><input type="checkbox" data-cosmos-auto-domain="${id}" ${panel.automation.domains[id] ? 'checked' : ''}> ${label}</label>`).join('')}
+      <label class="field-label">Teto diário de gasto (🪙)</label>
+      <input class="online-input" id="cosmos-auto-max" type="number" min="0" value="${Math.round(panel.automation.maxDailySpend)}">
+      <label class="field-label">Reserva mínima intocável (🪙)</label>
+      <input class="online-input" id="cosmos-auto-reserve" type="number" min="0" value="${Math.round(panel.automation.reserveCoins)}">
+      <div class="panel-actions"><button class="act-btn" id="cosmos-auto-save">Salvar automação</button></div>
+      <p class="online-note">Automação nunca gasta gemas, nunca funda colônia/megaprojeto e nunca decide estratégia.
+      Gasto hoje: 🪙 ${fmt(panel.automation.spentToday)}.</p>
+      ${panel.automation.bottlenecks.map((b) => `<p class="stat-rows">🔎 ${escHtml(b)}</p>`).join('')}
+      ${panel.automation.history.slice(0, 6).map((h) =>
+        `<p class="online-note">${new Date(h.t).toLocaleString(getLanguage())} · ${escHtml(h.text)}</p>`).join('')}
+      <div class="section-title">🤝 Diplomacia interestelar (simuladas rotuladas)</div>
+      ${panel.agreements.filter((a) => a.status === 'active').map((a) => worldCard(
+        `${escHtml(a.kind)} · ${escHtml(a.partner)}`, 'Acordo ativo com histórico e consequências persistentes.',
+        `<button data-cosmos-agreement-end="${a.id}">Encerrar</button>`)).join('')
+        || '<p class="empty-note">Nenhum acordo interestelar ativo. Cooperação entre jogadores reais: aba 🌌 Coop. cósmica no Online.</p>'}
+      <label class="field-label">Parceira simulada</label>
+      <select class="online-input" id="cosmos-agreement-partner">${panel.partners.map((p) =>
+        `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join('')}</select>
+      <label class="field-label">Tipo</label>
+      <select class="online-input" id="cosmos-agreement-kind">
+        <option value="alianca_interestelar">🤝 Aliança interestelar</option>
+        <option value="tratado_economico">💰 Tratado econômico</option>
+        <option value="cooperacao_cientifica">🔬 Cooperação científica</option>
+        <option value="exploracao_conjunta">🧭 Exploração conjunta</option>
+        <option value="disputa_comercial">⚖️ Disputa comercial (mediação abstrata)</option>
+      </select>
+      <div class="panel-actions"><button class="act-btn" id="cosmos-agreement-propose">Propor acordo</button></div>`;
+  } else if (cosmosSubTab === 'conquistas') {
+    const cosmosAchievements = ACHIEVEMENTS.filter((a) => a.metric.startsWith('cosmos'));
+    html += `<div class="section-title">🏆 Legado cósmico</div>
+      <p class="stat-rows">Classificação: <b>${escHtml(cls.current.name)}</b> (${cls.score} pts)
+      · prestígio cósmico ${fmt(panel.counters.prestige)}
+      · megaconstruções ${fmt(panel.counters.megaBuilt)}
+      · planetas transformados ${fmt(panel.counters.terraformed)}
+      · sistemas explorados ${fmt(panel.counters.systemsExplored)}</p>`
+      + panel.classes.map((c, i) => worldCard(
+        `${i <= cls.index ? '✅' : '🔒'} ${escHtml(c.name)} · ${c.min} pts`,
+        escHtml(c.unlocks))).join('')
+      + cosmosAchievements.map((achievement) => {
+        const progress = achievementProgress(state, achievement, now);
+        return worldCard(`${progress.claimed ? '✅' : progress.done ? '🎁' : '🏆'} ${escHtml(achievement.title)}`,
+          `${escHtml(achievement.desc)} · ${fmt(progress.current)}/${fmt(progress.target)}`
+          + ` · recompensa 🪙 ${fmt(achievement.rewardCoins)} + 💎 ${achievement.rewardGems}`,
+          progress.done && !progress.claimed
+            ? `<button data-cosmos-achievement="${achievement.id}">Resgatar</button>` : '');
+      }).join('')
+      + `<div class="section-title">📜 Histórico de classificação</div>`
+      + (panel.classHistory.map((h) => worldCard(
+          escHtml(panel.classes[h.index].name),
+          `${new Date(h.at).toLocaleString(getLanguage())} · ${h.score} pts`)).join('')
+        || '<p class="empty-note">Suba de classificação para registrar o legado.</p>');
+  }
+  body.innerHTML = html;
+  bindSubTabs();
+  const bind = (selector, fn) => body.querySelectorAll(selector).forEach((btn) => {
+    btn.onclick = () => fn(btn);
+  });
+  bind('[data-cosmos-event]', (btn) => worldAct(
+    resolveCosmosEvent(state, btn.dataset.cosmosEvent, Date.now()), 'Evento cósmico resolvido.'));
+  bind('[data-cosmos-explore]', (btn) => worldAct(
+    exploreStarSystem(state, btn.dataset.cosmosExplore, Date.now()), 'Exploração interestelar iniciada! ✨'));
+  bind('[data-cosmos-sell]', (btn) => worldAct(
+    sellCosmosResource(state, btn.dataset.cosmosSell, 10, Date.now()), 'Recurso vendido.'));
+  bind('[data-cosmos-recipe]', (btn) => worldAct(
+    convertCosmosResource(state, btn.dataset.cosmosRecipe, 1, Date.now()), 'Conversão feita.'));
+  bind('[data-cosmos-recipe10]', (btn) => worldAct(
+    convertCosmosResource(state, btn.dataset.cosmosRecipe10, 10, Date.now()), 'Conversão ×10 feita.'));
+  bind('[data-mega-start]', (btn) => worldAct(
+    startMegaproject(state, btn.dataset.megaStart, Date.now()), 'Megaprojeto iniciado! 🌌'));
+  bind('[data-mega-fund]', (btn) => worldAct(
+    fundMegaprojectStage(state, btn.dataset.megaFund, Date.now()), 'Etapa financiada! 🏗️'));
+  bind('[data-mega-suspend]', (btn) => worldAct(
+    setMegaprojectStatus(state, btn.dataset.megaSuspend, 'suspend', Date.now()), 'Megaprojeto suspenso.'));
+  bind('[data-mega-resume]', (btn) => worldAct(
+    setMegaprojectStatus(state, btn.dataset.megaResume, 'resume', Date.now()), 'Megaprojeto retomado.'));
+  bind('[data-mega-cancel]', (btn) => worldAct(
+    setMegaprojectStatus(state, btn.dataset.megaCancel, 'cancel', Date.now()), 'Megaprojeto cancelado.'));
+  bind('[data-mega-priority]', (btn) => {
+    const project = panel.megaprojects.find((p) => p.id === btn.dataset.megaPriority);
+    worldAct(reorderMegaproject(state, btn.dataset.megaPriority,
+      Math.min(9, (project ? project.priority : 5) + 1), Date.now()), 'Prioridade atualizada.');
+  });
+  bind('[data-energy-build]', (btn) => worldAct(
+    buildEnergySource(state, btn.dataset.energyBuild, Date.now()), 'Energia avançada construída! ⚡'));
+  bind('[data-terra-suspend]', (btn) => worldAct(
+    setTerraformStatus(state, btn.dataset.terraSuspend, 'suspend', Date.now()), 'Projeto suspenso.'));
+  bind('[data-terra-resume]', (btn) => worldAct(
+    setTerraformStatus(state, btn.dataset.terraResume, 'resume', Date.now()), 'Projeto retomado.'));
+  bind('[data-terra-reverse]', (btn) => worldAct(
+    setTerraformStatus(state, btn.dataset.terraReverse, 'reverse', Date.now()), 'Reversão parcial aplicada.'));
+  bind('[data-cosmos-discovery]', (btn) => worldAct(
+    startCosmosDiscovery(state, btn.dataset.cosmosDiscovery, Date.now()), 'Descoberta iniciada! 🔭'));
+  bind('[data-cosmos-agreement-end]', (btn) => worldAct(
+    endCosmosAgreement(state, btn.dataset.cosmosAgreementEnd, Date.now()), 'Acordo encerrado.'));
+  bind('[data-cosmos-achievement]', (btn) => worldAct(
+    claimAchievement(state, btn.dataset.cosmosAchievement, Date.now()), 'Conquista cósmica resgatada! 🏆'));
+  const terraStart = $('cosmos-terra-start');
+  if (terraStart) terraStart.onclick = () => worldAct(startTerraform(state,
+    $('cosmos-terra-type').value, $('cosmos-terra-target').value,
+    { confirm: $('cosmos-terra-confirm').checked }, Date.now()),
+    'Engenharia planetária iniciada! 🪐');
+  const distantFound = $('cosmos-distant-found');
+  if (distantFound) distantFound.onclick = () => worldAct(foundDistantColony(state,
+    $('cosmos-distant-system').value, { name: $('cosmos-distant-name').value }, Date.now()),
+    'Colônia interestelar fundada! ✨');
+  const routeCreate = $('cosmos-route-create');
+  if (routeCreate) routeCreate.onclick = () => worldAct(createInterstellarRoute(state,
+    $('cosmos-route-colony').value, Number($('cosmos-route-cap').value), Date.now()),
+    'Rota interestelar aberta! 🧭');
+  const govSave = $('cosmos-gov-save');
+  if (govSave) govSave.onclick = () => worldAct(setCosmosGovernance(state, {
+    model: $('cosmos-gov-model').value, taxRate: Number($('cosmos-gov-tax').value),
+    regionalBudget: { terra: Number($('cosmos-budget-terra').value),
+      colonias: Number($('cosmos-budget-colonias').value),
+      interestelar: Number($('cosmos-budget-interestelar').value) },
+    legislation: { mineracao: $('cosmos-law-mineracao').value,
+      ambiente: $('cosmos-law-ambiente').value,
+      comercio: $('cosmos-law-comercio').value },
+  }, Date.now()), 'Governança cósmica atualizada! ⚖️');
+  const autoSave = $('cosmos-auto-save');
+  if (autoSave) autoSave.onclick = () => {
+    const domains = {};
+    body.querySelectorAll('[data-cosmos-auto-domain]').forEach((input) => {
+      domains[input.dataset.cosmosAutoDomain] = input.checked;
+    });
+    worldAct(setCosmosAutomation(state, {
+      enabled: $('cosmos-auto-enabled').checked,
+      maxDailySpend: Number($('cosmos-auto-max').value),
+      reserveCoins: Number($('cosmos-auto-reserve').value), domains,
+    }, Date.now()), 'Automação cósmica atualizada.');
+  };
+  const agreementPropose = $('cosmos-agreement-propose');
+  if (agreementPropose) agreementPropose.onclick = () => worldAct(proposeCosmosAgreement(state,
+    $('cosmos-agreement-partner').value, $('cosmos-agreement-kind').value, Date.now()),
+    'Proposta enviada.');
 }
 
 

@@ -1,5 +1,34 @@
 # City Empire — Histórico de alterações
 
+## 1.9.0-beta — Fase 14, megaconstruções cósmicas e civilização interestelar (14/12/2026)
+- Nova aba **🌌 Cósmico** no Painel Global (offline): **mapa cósmico**
+  vertical com 5 sistemas fictícios rotulados, rotas, colônias distantes e
+  indicadores; subabas de megaprojetos, energia, engenharia planetária,
+  interestelar, governança & sociedade e conquistas.
+- **Classificação tecnológica** (planetária → escala cósmica) por 9
+  capacidades reais com fórmula transparente e tetos por marcos;
+  desbloqueia megaconstruções, energia, terraformação e sistemas.
+- **9 megaconstruções** em etapas financiadas (materiais + moedas),
+  manutenção/energia/funcionários e benefícios reais; painel com
+  suspender/retomar/priorizar/cancelar com regra exibida antes.
+- **Engenharia planetária gradual** (8 tipos); irreversível só com
+  confirmação explícita e sem reversão; reversível com reversão parcial.
+- **Energia avançada**: 7 fontes/infraestruturas, produção/consumo/
+  armazenamento/perdas; falta = penalidade proporcional, sem colapso.
+- **Expansão interestelar limitada**: exploração por distância, até 4
+  colônias distantes e 12 rotas; **7 recursos novos** com cadeias de
+  conversão e conservação testada.
+- **Automação cósmica** com limites do jogador (nunca gemas/estratégia),
+  governança (4 modelos, orçamento regional, legislação), sociedade
+  interestelar agregada, 9 descobertas práticas, 8 eventos espaçados e
+  8 conquistas de legado traduzidas EN/ES.
+- **Cooperação cósmica multiplayer** (aba 🌌 no Online): projetos coletivos
+  com escrow/idempotência/prestígio por fatia, acordos, organização
+  supraplanetária com voto anti-manipulação, ranking opt-in, admin
+  auditado; schema v10 aditivo, backup incluído.
+- 274/274 testes; simulação de 30 anos em ~200ms; save v3 preservado
+  (campo aditivo), offline no teto de 8h.
+
 ## 1.8.0-beta — Fase 13, exploração espacial, colônias e civilização interplanetária (14/12/2026)
 - Nova aba **🚀 Espaço** no Painel Global (offline): **mapa estelar** vertical
   com 8 destinos (órbita, Lua, Marte, asteroides, Ceres, Europa, Titã e o

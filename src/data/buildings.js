@@ -202,6 +202,14 @@ export const ACHIEVEMENTS = [
   { id: 'a_esp_mineracao', title: '⛏️ Mineração extraterrestre', desc: 'Extraia 500 minerais fora da Terra', metric: 'spaceMined', target: 500, rewardCoins: 12000, rewardGems: 25 },
   { id: 'a_esp_economia', title: '💰 Economia interplanetária', desc: 'Movimente 🪙 100 mil em comércio interplanetário', metric: 'spaceTrade', target: 100000, rewardCoins: 20000, rewardGems: 40 },
   { id: 'a_esp_multiplanetaria', title: '✨ Civilização multiplanetária', desc: 'Tenha colônias em 3 destinos diferentes', metric: 'spaceMultiplanetary', target: 3, rewardCoins: 40000, rewardGems: 80 },
+  { id: 'a_cos_primeira_mega', title: '🌌 Primeira megaconstrução', desc: 'Conclua 1 megaconstrução cósmica', metric: 'cosmosMega', target: 1, rewardCoins: 60000, rewardGems: 60 },
+  { id: 'a_cos_cidade_orbital', title: '🌆 Cidade orbital', desc: 'Conclua 1 cidade orbital', metric: 'cosmosOrbitalCity', target: 1, rewardCoins: 90000, rewardGems: 80 },
+  { id: 'a_cos_energia', title: '☀️ Infraestrutura energética espacial', desc: 'Construa 3 fontes de energia avançada', metric: 'cosmosEnergy', target: 3, rewardCoins: 40000, rewardGems: 40 },
+  { id: 'a_cos_planeta', title: '🪐 Primeiro planeta transformado', desc: 'Conclua 1 projeto de engenharia planetária', metric: 'cosmosTerraform', target: 1, rewardCoins: 70000, rewardGems: 70 },
+  { id: 'a_cos_colonia_interestelar', title: '✨ Primeira colônia interestelar', desc: 'Funde 1 colônia em outro sistema estelar', metric: 'cosmosInterstellarColony', target: 1, rewardCoins: 100000, rewardGems: 100 },
+  { id: 'a_cos_alianca', title: '🤝 Primeira aliança entre sistemas', desc: 'Firme 1 aliança interestelar', metric: 'cosmosAlliance', target: 1, rewardCoins: 50000, rewardGems: 50 },
+  { id: 'a_cos_economia', title: '🌠 Economia interestelar', desc: 'Movimente 🪙 5 milhões em economia cósmica', metric: 'cosmosEconomy', target: 5000000, rewardCoins: 120000, rewardGems: 120 },
+  { id: 'a_cos_civilizacao', title: '♾️ Civilização de escala cósmica', desc: 'Alcance a classificação cósmica', metric: 'cosmosClass', target: 5, rewardCoins: 250000, rewardGems: 250 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.
