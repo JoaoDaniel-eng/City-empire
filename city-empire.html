@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1971c2">
+<meta name="description" content="City Empire: Idle Tycoon + City Builder. 53 prédios, até 4 cidades, joga offline; alianças, mercado e rankings online são opcionais.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="City Empire">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="City Empire">
+<meta property="og:title" content="City Empire — Construa seu império">
+<meta property="og:description" content="Construa uma cidadezinha, faça ela crescer e transforme em um império de até 4 cidades.">
+<meta property="og:image" content="/assets/icon-512.png">
+<meta name="twitter:card" content="summary">
 <title>City Empire — Construa seu império</title>
 <style>* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; background: #1b3a5c; }
@@ -438,9 +449,16 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
     <div class="modal" style="text-align:left">
       <div class="big-emoji" style="text-align:center">☁️</div>
       <h2 style="text-align:center">Qual cidade vale?</h2>
-      <p>A cidade na nuvem mudou desde a última sincronização. Nada foi sobrescrito — escolha qual versão manter:</p>
+      <p>⚠️ <b>Conflito entre aparelhos:</b> a cidade na nuvem foi alterada em outro
+      aparelho (ou por uma recompensa do servidor) desde a última sincronização deste
+      aparelho. <b>Nada foi sobrescrito nem perdido</b> — as duas versões estão guardadas.
+      Escolha qual delas passa a valer:</p>
       <p class="stat-rows" id="conflict-local" style="margin-top:10px"></p>
       <p class="stat-rows" id="conflict-cloud"></p>
+      <p class="online-note">“Manter a deste aparelho” envia esta versão para a nuvem
+      (a versão anterior da nuvem fica no histórico de revisões do suporte).
+      “Usar a da nuvem” substitui a cidade deste aparelho pela da nuvem.
+      “Decidir depois” não altera nada e pausa a sincronização até você escolher.</p>
       <button class="big-btn" id="conflict-keep-local">Manter a deste aparelho ⬆️</button>
       <button class="big-btn blue" id="conflict-use-cloud">Usar a da nuvem ⬇️</button>
       <button class="ghost-btn" id="conflict-later">Decidir depois</button>
@@ -459,8 +477,9 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
       <button class="ghost-btn" id="btn-new" data-i18n="newCity">✨ Nova cidade</button>
       <button class="ghost-btn" id="btn-title-settings" data-i18n="settings">⚙️ Configurações</button>
       <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
+      <button class="ghost-btn" id="btn-install" style="display:none">📲 Instalar app</button>
     </div>
-    <div class="version" data-i18n="version">1.1.1-beta · império e alianças · offline sempre funciona · nuvem opcional</div>
+    <div class="version" data-i18n="version">1.2.0-beta · PWA instalável · offline sempre funciona · nuvem opcional</div>
   </div>
 </div>
 <script>// ===== src/data/buildings.js =====
@@ -728,6 +747,11 @@ const CITY_THEMES = [
   { id: 'moderno', name: '🏙️ Moderno', roofTint: '#4c6ef5', accent: '#364fc7' },
   { id: 'verde', name: '🌿 Verde', roofTint: '#2b8a3e', accent: '#087f5b' },
   { id: 'futurista', name: '🌌 Futurista', roofTint: '#7048e8', accent: '#5f3dc4' },
+  // Fase 7: cosméticos exclusivos de marco de fidelidade (tempo de conta,
+  // sem pagamento). `loyaltyDays` = dias de conta p/ desbloquear; a UI
+  // mostra 🔒 até o servidor confirmar o desbloqueio (Online → Recompensas).
+  { id: 'veterano', name: '🎖️ Veterano Dourado', roofTint: '#e8b93e', accent: '#b8860b', loyaltyDays: 90 },
+  { id: 'aniversario', name: '👑 Aniversário Imperial', roofTint: '#d6336c', accent: '#862e9c', loyaltyDays: 365 },
 ];
 const DIFFICULTIES = {
   facil: { id: 'facil', name: '😊 Fácil', costMult: 0.8, productionMult: 1.15, crisisMult: 0.5, desc: 'Custos −20%, produção +15%, crises pela metade.' },
@@ -802,7 +826,7 @@ const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.1.1-beta · império e expansões · offline sempre funciona · nuvem opcional',
+    version: '1.2.0-beta · PWA instalável e recompensas · offline sempre funciona · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     buildTitle: '🏗️ Construir', buildSub: '53 edifícios em 8 categorias. 🔒 = desbloqueia com o nível da cidade.',
@@ -864,7 +888,7 @@ const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.1.1-beta · empire and expansions · offline always works · cloud optional',
+    version: '1.2.0-beta · installable PWA and rewards · offline always works · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     buildTitle: '🏗️ Build', buildSub: '53 buildings in 8 categories. 🔒 = unlocks with city level.',
@@ -926,7 +950,7 @@ const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.1.1-beta · imperio y expansiones · sin conexión siempre funciona · nube opcional',
+    version: '1.2.0-beta · PWA instalable y recompensas · sin conexión siempre funciona · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     buildTitle: '🏗️ Construir', buildSub: '53 edificios en 8 categorías. 🔒 = se desbloquea con el nivel de la ciudad.',
@@ -2774,6 +2798,34 @@ function deserializeState(json, now) {
 
 const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 
+// Fase 7 (cross-platform): versão deste cliente. O servidor expõe
+// minClientVersion/latestClientVersion em /api/version e /health; o
+// cliente compara e avisa o jogador quando precisa atualizar. Manter em
+// sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
+const CLIENT_VERSION = '1.2.0-beta';
+
+function compareVersions(a, b) {
+  const parse = (v) => String(v || '0').split('-')[0].split('.')
+    .map((n) => Math.max(0, Math.floor(Number(n) || 0)));
+  const pa = parse(a); const pb = parse(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+// 'ok' | 'update-available' (há versão nova, mas esta ainda sincroniza) |
+// 'update-required' (abaixo do mínimo do servidor: sync é recusado).
+function checkCompatibility(clientVersion, serverInfo) {
+  if (!serverInfo) return 'ok';
+  const min = serverInfo.minClientVersion;
+  const latest = serverInfo.latestClientVersion || serverInfo.version;
+  if (min && compareVersions(clientVersion, min) < 0) return 'update-required';
+  if (latest && compareVersions(clientVersion, latest) < 0) return 'update-available';
+  return 'ok';
+}
+
 function defaultApiUrl(locationLike) {
   // Servido pelo backend -> mesma origem. Arquivo único (file:) ou outro
   // host estático -> sem API padrão: o jogador informa a URL no painel.
@@ -2832,6 +2884,7 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         method: options.method || 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'X-Client-Version': CLIENT_VERSION,
           ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
           ...(options.headers || {}),
         },
@@ -2871,7 +2924,10 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         const res = await doFetch(`${base}/health`);
         if (!res.ok) return { ok: false, state: 'unavailable' };
         const data = await res.json().catch(() => ({}));
-        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow };
+        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
+          minClientVersion: data.minClientVersion,
+          latestClientVersion: data.latestClientVersion || data.version,
+          compatibility: checkCompatibility(CLIENT_VERSION, data) };
       } catch {
         return { ok: false, state: 'unavailable' };
       }
@@ -2958,6 +3014,13 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     myExperiments() { return request('/api/experiments/mine'); },
     myPunishments() { return request('/api/me/punishments'); },
     appealPunishment(id, text) { return request(`/api/punishments/${id}/appeal`, { method: 'POST', body: { text } }); },
+    // Fase 7: códigos promocionais, fidelidade e versão/compatibilidade
+    redeemPromo(code) { return request('/api/promo/redeem', { method: 'POST', body: { code } }); },
+    myPromos() { return request('/api/promo/mine'); },
+    loyalty() { return request('/api/me/loyalty'); },
+    equipLoyalty(payload) { return request('/api/me/loyalty', { method: 'PUT', body: payload }); },
+    versionInfo() { return request('/api/version'); },
+    publicStats() { return request('/api/public/stats'); },
   };
 }
 
@@ -4546,6 +4609,20 @@ function optionsHtml(items, current, valueKey = 'id', labelKey = 'name') {
     return `<option value="${escHtml(value)}" ${value === current ? 'selected' : ''}>${escHtml(label)}</option>`;
   }).join('');
 }
+// Fase 7: temas cosméticos de fidelidade aparecem com 🔒 até o servidor
+// confirmar o desbloqueio (Online → Recompensas guarda a lista local).
+// Se a cidade já usa o tema, ele continua selecionável (save compatível).
+function themeOptionsHtml(current) {
+  let unlocked = [];
+  try { unlocked = JSON.parse(localStorage.getItem('cityEmpireCosmetics') || '[]'); } catch { unlocked = []; }
+  return CITY_THEMES.map((theme) => {
+    const locked = theme.loyaltyDays && theme.id !== current && !unlocked.includes(theme.id);
+    const label = locked
+      ? `🔒 ${theme.name} (marco de ${theme.loyaltyDays} dias de conta)`
+      : theme.name;
+    return `<option value="${escHtml(theme.id)}" ${theme.id === current ? 'selected' : ''} ${locked ? 'disabled' : ''}>${escHtml(label)}</option>`;
+  }).join('');
+}
 function renderEmpire() {
   const now = Date.now();
   const summary = empireSummary(state, now);
@@ -4579,7 +4656,7 @@ function renderEmpire() {
     <label class="field-label">Especialização</label><select class="online-input" id="empire-new-spec">${optionsHtml(CITY_SPECIALIZATIONS.filter((s) => s.id !== 'capital'), 'comercial')}</select>
     <label class="field-label">Terreno (semente reproduzível)</label><select class="online-input" id="empire-new-terrain">
       ${optionsHtml([['planicie','🌾 Planície'],['rio','🌊 Rio'],['floresta','🌲 Floresta'],['montanha','⛰️ Montanha'],['litoral','🏖️ Litoral'],['jazida','💎 Jazida']].map(([id,name]) => ({id,name})), 'rio')}</select>
-    <label class="field-label">Tema visual</label><select class="online-input" id="empire-new-theme">${optionsHtml(CITY_THEMES, 'classico')}</select>
+    <label class="field-label">Tema visual</label><select class="online-input" id="empire-new-theme">${themeOptionsHtml('classico')}</select>
     <label class="field-label">Emblema</label><input class="online-input" id="empire-new-emblem" maxlength="4" value="🏙️">
     <div class="online-row"><button class="act-btn primary" id="empire-found">Fundar cidade · 🪙 ${fmt(found.cost)}</button></div>`
     : '<p class="stat-rows">Império completo: 4 cidades. 🎉</p>'}
@@ -4601,7 +4678,7 @@ function renderEmpire() {
     <label class="field-label">Impostos</label><select class="online-input" id="policy-tax">${optionsHtml(POLICIES.taxRate, state.policies.taxRate)}</select>
     <label class="field-label">Incentivo</label><select class="online-input" id="policy-incentive">${optionsHtml(POLICIES.incentive, state.policies.incentive)}</select>
     <label class="field-label">Especialização da cidade</label><select class="online-input" id="city-spec">${optionsHtml(CITY_SPECIALIZATIONS, state.citySpecialization)}</select>
-    <label class="field-label">Tema de fachadas</label><select class="online-input" id="city-theme">${optionsHtml(CITY_THEMES, state.cityTheme)}</select>
+    <label class="field-label">Tema de fachadas</label><select class="online-input" id="city-theme">${themeOptionsHtml(state.cityTheme)}</select>
     <div class="section-title">🎚️ Dificuldade do império</div>
     <label class="field-label">Modo</label><select class="online-input" id="empire-difficulty">${optionsHtml(Object.values(DIFFICULTIES), summary.difficulty)}</select>
     <label class="online-check"><input type="checkbox" id="empire-crisis-reduced" ${summary.crisisReduced ? 'checked' : ''}> Crises reduzidas (chance ×0,4)</label>
@@ -4799,7 +4876,16 @@ function onlineStatusText() {
     return '🔴 Servidor indisponível agora. Sua cidade local está segura e o jogo offline continua normalmente.';
   }
   const who = user ? (user.isGuest ? `convidado (${onlineEsc(user.displayName)})` : onlineEsc(user.email || user.displayName)) : 'sem conta';
-  return `🟢 Servidor online (beta ${onlineEsc(onlineHealth.version || '')}) · ${who} · revisão conhecida: ${onlineClient.session.revision || 0}`;
+  let text = `🟢 Servidor online (beta ${onlineEsc(onlineHealth.version || '')}) · ${who} · revisão conhecida: ${onlineClient.session.revision || 0}`;
+  // Compatibilidade cliente/servidor (Fase 7): avisa sem bloquear o offline.
+  const compatibility = onlineHealth.compatibility
+    || checkCompatibility(CLIENT_VERSION, onlineHealth);
+  if (compatibility === 'update-required') {
+    text += `<br>⚠️ <b>Atualização necessária:</b> esta versão do jogo (${CLIENT_VERSION}) é antiga demais para sincronizar com o servidor. Recarregue a página ou reinstale o app — sua cidade local continua salva neste aparelho.`;
+  } else if (compatibility === 'update-available') {
+    text += `<br>✨ Há uma versão nova do jogo (${onlineEsc(onlineHealth.latestClientVersion || onlineHealth.version || '')}). Recarregue a página quando quiser atualizar; esta versão continua funcionando.`;
+  }
+  return text;
 }
 function onlineRenderStatus() { $('online-status').innerHTML = onlineStatusText(); }
 
@@ -4866,7 +4952,7 @@ async function onlineSyncOnOpen() {
     hasServerCity: !!pulled.data.hasCity,
   });
   if (decision === 'conflict') {
-    toast('☁️ A cidade na nuvem mudou. Abra o painel Online para escolher qual versão vale.');
+    toast('⚠️ Conflito entre aparelhos: a nuvem tem outra versão da cidade. Nada foi perdido — abra Online e escolha qual vale.');
     onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
     return;
   }
@@ -4874,7 +4960,8 @@ async function onlineSyncOnOpen() {
 }
 
 function onlineTabsHtml() {
-  const tabs = [['conta', '👤 Conta'], ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
+  const tabs = [['conta', '👤 Conta'], ['recompensas', '🎁 Recompensas'],
+    ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
     ['noticias', '📰 Notícias'], ['suporte', '🛟 Suporte'], ['avisos', '🔔 Avisos']];
@@ -4925,7 +5012,8 @@ async function onlineRender() {
     btn.onclick = () => { onlineTab = btn.dataset.onlineTab; onlineRender(); };
   });
   const renderers = {
-    conta: onlineRenderAccount, eventos: onlineRenderEvents, rankings: onlineRenderRankings,
+    conta: onlineRenderAccount, recompensas: onlineRenderRewards,
+    eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
     noticias: onlineRenderNews, suporte: onlineRenderSupport,
@@ -4999,7 +5087,8 @@ async function onlineRenderAccount() {
     return;
   }
 
-  html += `<div class="online-card"><h3>👤 ${onlineEsc(user.displayName)}</h3>
+  html += `<div class="online-card"><h3>👤 ${onlineEsc(user.displayName)}${user.loyaltyBadge ? ` ${onlineEsc(user.loyaltyBadge)}` : ''}</h3>
+    ${user.loyaltyTitle ? `<p>🎖️ Título de veterano: <b>${onlineEsc(user.loyaltyTitle)}</b> · veja seus marcos em 🎁 Recompensas</p>` : ''}
     <p>${user.isGuest ? 'Conta de convidado — vincule um e-mail para não perder o acesso.' : onlineEsc(user.email || '')}</p>
     <label class="field-label">Nome de prefeito</label>
     <input class="online-input" id="online-display-name" value="${onlineEsc(user.displayName)}">
@@ -5147,7 +5236,7 @@ async function onlineRenderRankings() {
     const box = $('ranking-body');
     if (!r.ok) { box.innerHTML = `<p class="online-error">${onlineEsc(r.error)}</p>`; return; }
     box.innerHTML = r.data.ranking.length
-      ? `<ul>${r.data.ranking.map((row, i) => `<li>${i + 1}. <b>${onlineEsc(row.cityName)}</b> (${onlineEsc(row.displayName)}) — ${fmt(row.value)}</li>`).join('')}</ul>`
+      ? `<ul>${r.data.ranking.map((row, i) => `<li>${i + 1}. <b>${onlineEsc(row.cityName)}</b> (${onlineEsc(row.displayName)}${row.loyaltyBadge ? ` ${onlineEsc(row.loyaltyBadge)}` : ''}) — ${fmt(row.value)}</li>`).join('')}</ul>`
       : '<p class="online-note">Nenhuma cidade sincronizada ainda.</p>';
   };
   document.querySelectorAll('[data-ranking]').forEach((btn) => { btn.onclick = () => show(btn.dataset.ranking); });
@@ -5618,6 +5707,164 @@ async function onlineRenderLeagues() {
     });
   }
 }
+
+// ---------- Fase 7: recompensas (códigos promocionais + fidelidade) ----------
+async function onlineRenderRewards() {
+  const [loyaltyRes, promosRes] = await Promise.all([
+    onlineClient.loyalty(), onlineClient.myPromos()]);
+  let html = `<div class="online-card"><h3>🎟️ Código promocional</h3>
+    <p class="online-note">Tem um código de evento ou divulgação? Resgate aqui: a recompensa
+    é creditada pelo servidor na sua cidade da nuvem, uma única vez por conta.</p>
+    <label class="field-label" for="promo-code">Código</label>
+    <input class="online-input" id="promo-code" placeholder="Ex.: CE-ABC123"
+      autocomplete="off" autocapitalize="characters" maxlength="32">
+    <div class="online-row"><button class="act-btn primary" id="promo-redeem">Resgatar código</button></div>
+    <p id="promo-msg"></p>`;
+  if (promosRes.ok && promosRes.data.redemptions.length) {
+    html += `<div class="section-title">Seus resgates</div><ul>${promosRes.data.redemptions.map((r) =>
+      `<li><b>${onlineEsc(r.code)}</b> · 🪙 ${fmt(r.coins)} · 💎 ${fmt(r.gems)} ·
+       ${r.status === 'applied' ? '✅ creditado' : '⏳ aguardando sincronização'}</li>`).join('')}</ul>`;
+  }
+  html += '</div>';
+
+  if (loyaltyRes.ok) {
+    const loyalty = loyaltyRes.data.loyalty;
+    // Guarda os cosméticos desbloqueados p/ liberar os temas no Império.
+    try {
+      localStorage.setItem('cityEmpireCosmetics',
+        JSON.stringify(loyalty.cosmetics.map((c) => c.id)));
+    } catch { /* armazenamento indisponível: temas seguem com 🔒 na UI */ }
+    html += `<div class="online-card"><h3>🎖️ Fidelidade saudável</h3>
+      <p>Sua conta tem <b>${fmt(loyalty.ageDays)} dia(s)</b>.
+      ${loyalty.equippedTitle
+        ? `Título atual: <b>${onlineEsc(loyalty.equippedBadge || '')} ${onlineEsc(loyalty.equippedTitle)}</b>.`
+        : 'Seu primeiro título chega aos 7 dias de conta.'}
+      ${loyalty.isAnniversary ? '<br>🎂 <b>Hoje é aniversário da sua conta!</b> Obrigado por construir com a gente.' : ''}</p>
+      <p class="online-note">${onlineEsc(loyalty.note)}</p>`;
+    if (loyalty.achieved.length) {
+      html += `<div class="section-title">Marcos conquistados</div><ul>${loyalty.achieved.map((m) =>
+        `<li>${onlineEsc(m.badge)} <b>${onlineEsc(m.name)}</b> (${m.days} dias) — título
+         “${onlineEsc(m.title)}” · conquistado em ${new Date(m.achievedAt).toLocaleDateString('pt-BR')}
+         ${m.cosmetic ? `<br>🎨 Cosmético exclusivo: <b>${onlineEsc(m.cosmetic.name)}</b>` : ''}
+         <div class="online-row">
+           <button class="act-btn" data-equip-title="${onlineEsc(m.key)}">Usar este título</button>
+           ${m.cosmetic ? `<button class="act-btn" data-equip-cosmetic="${onlineEsc(m.cosmetic.id)}">Usar tema na cidade</button>` : ''}
+         </div></li>`).join('')}</ul>`;
+    }
+    if (loyalty.next) {
+      html += `<p>Próximo marco: ${onlineEsc(loyalty.next.badge)} <b>${onlineEsc(loyalty.next.name)}</b>
+        (${loyalty.next.days} dias de conta) — faltam <b>${fmt(loyalty.next.daysRemaining)} dia(s)</b>,
+        sem pressa e sem precisar jogar todo dia.</p>`;
+    }
+    html += '</div>';
+  } else {
+    html += onlineErrorHtml(loyaltyRes);
+  }
+  onlineTabBody(html);
+
+  $('promo-redeem').onclick = async () => {
+    const code = $('promo-code').value.trim();
+    const msg = $('promo-msg');
+    if (!code) { msg.innerHTML = '<span class="online-error">Digite o código.</span>'; return; }
+    // Sincroniza antes p/ a recompensa cair sobre a cidade atual e o
+    // download seguinte não apagar progresso local não sincronizado.
+    const syncRes = await onlineSyncNow();
+    if (syncRes && !syncRes.ok && syncRes.status === 409) {
+      msg.innerHTML = '<span class="online-error">Resolva primeiro o conflito de sincronização (escolha qual cidade vale) e depois resgate.</span>';
+      return;
+    }
+    const r = await onlineClient.redeemPromo(code);
+    if (!r.ok) {
+      msg.innerHTML = `<span class="online-error">${onlineEsc(r.error)}</span>`;
+      return;
+    }
+    if (r.data.status === 'applied') {
+      toast(`🎁 Código resgatado: +🪙 ${fmt(r.data.reward.coins)} · +💎 ${fmt(r.data.reward.gems)}`);
+      const pulled = await onlineClient.pull();
+      if (pulled.ok && pulled.data.hasCity) {
+        onlineConflict = { serverSave: pulled.data.save, serverRevision: pulled.data.revision };
+        await onlineUseCloud();
+      }
+    } else {
+      toast('🎁 Código guardado: a recompensa entra na próxima sincronização.');
+    }
+    onlineRender();
+  };
+  document.querySelectorAll('[data-equip-title]').forEach((btn) => {
+    btn.onclick = async () => {
+      const r = await onlineClient.equipLoyalty({ titleKey: btn.dataset.equipTitle });
+      toast(r.ok ? '🎖️ Título atualizado!' : r.error);
+      if (r.ok) onlineRender();
+    };
+  });
+  document.querySelectorAll('[data-equip-cosmetic]').forEach((btn) => {
+    btn.onclick = async () => {
+      const themeId = btn.dataset.equipCosmetic;
+      const r = await onlineClient.equipLoyalty({ cosmetic: themeId });
+      if (!r.ok) { toast(r.error); return; }
+      const applied = setCityTheme(state, themeId);
+      if (applied.ok) { save(); toast('🎨 Tema exclusivo aplicado à sua cidade!'); }
+      onlineRender();
+    };
+  });
+}
+
+// ---------- Fase 7: PWA instalável (só via HTTP(S)) ----------
+// O arquivo único aberto do disco (file:) não registra service worker nem
+// manifest: continua funcionando sozinho, como sempre.
+(function initPwa() {
+  if (!/^https?:$/.test(window.location.protocol)) return;
+  const head = document.head;
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/manifest.webmanifest';
+    head.appendChild(link);
+  }
+  if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+    const icon = document.createElement('link');
+    icon.rel = 'apple-touch-icon';
+    icon.href = '/assets/apple-touch-icon.png';
+    head.appendChild(icon);
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then((registration) => {
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            toast('✨ Nova versão do City Empire pronta — recarregue a página quando quiser atualizar.');
+          }
+        });
+      });
+    }).catch(() => { /* PWA é opcional; o jogo segue normal */ });
+  }
+  // Botão discreto de instalação, só quando o navegador oferece.
+  let deferredInstallPrompt = null;
+  const installBtn = $('btn-install');
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (installBtn) installBtn.style.display = '';
+  });
+  if (installBtn) {
+    installBtn.onclick = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+      deferredInstallPrompt = null;
+      installBtn.style.display = 'none';
+      if (choice && choice.outcome === 'accepted') {
+        toast('📲 City Empire instalado! Abra pelo ícone na tela inicial.');
+      }
+    };
+  }
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (installBtn) installBtn.style.display = 'none';
+  });
+})();
 </script>
 </body>
 </html>

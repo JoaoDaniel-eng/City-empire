@@ -1163,6 +1163,20 @@ function optionsHtml(items, current, valueKey = 'id', labelKey = 'name') {
     return `<option value="${escHtml(value)}" ${value === current ? 'selected' : ''}>${escHtml(label)}</option>`;
   }).join('');
 }
+// Fase 7: temas cosméticos de fidelidade aparecem com 🔒 até o servidor
+// confirmar o desbloqueio (Online → Recompensas guarda a lista local).
+// Se a cidade já usa o tema, ele continua selecionável (save compatível).
+function themeOptionsHtml(current) {
+  let unlocked = [];
+  try { unlocked = JSON.parse(localStorage.getItem('cityEmpireCosmetics') || '[]'); } catch { unlocked = []; }
+  return CITY_THEMES.map((theme) => {
+    const locked = theme.loyaltyDays && theme.id !== current && !unlocked.includes(theme.id);
+    const label = locked
+      ? `🔒 ${theme.name} (marco de ${theme.loyaltyDays} dias de conta)`
+      : theme.name;
+    return `<option value="${escHtml(theme.id)}" ${theme.id === current ? 'selected' : ''} ${locked ? 'disabled' : ''}>${escHtml(label)}</option>`;
+  }).join('');
+}
 function renderEmpire() {
   const now = Date.now();
   const summary = empireSummary(state, now);
@@ -1196,7 +1210,7 @@ function renderEmpire() {
     <label class="field-label">Especialização</label><select class="online-input" id="empire-new-spec">${optionsHtml(CITY_SPECIALIZATIONS.filter((s) => s.id !== 'capital'), 'comercial')}</select>
     <label class="field-label">Terreno (semente reproduzível)</label><select class="online-input" id="empire-new-terrain">
       ${optionsHtml([['planicie','🌾 Planície'],['rio','🌊 Rio'],['floresta','🌲 Floresta'],['montanha','⛰️ Montanha'],['litoral','🏖️ Litoral'],['jazida','💎 Jazida']].map(([id,name]) => ({id,name})), 'rio')}</select>
-    <label class="field-label">Tema visual</label><select class="online-input" id="empire-new-theme">${optionsHtml(CITY_THEMES, 'classico')}</select>
+    <label class="field-label">Tema visual</label><select class="online-input" id="empire-new-theme">${themeOptionsHtml('classico')}</select>
     <label class="field-label">Emblema</label><input class="online-input" id="empire-new-emblem" maxlength="4" value="🏙️">
     <div class="online-row"><button class="act-btn primary" id="empire-found">Fundar cidade · 🪙 ${fmt(found.cost)}</button></div>`
     : '<p class="stat-rows">Império completo: 4 cidades. 🎉</p>'}
@@ -1218,7 +1232,7 @@ function renderEmpire() {
     <label class="field-label">Impostos</label><select class="online-input" id="policy-tax">${optionsHtml(POLICIES.taxRate, state.policies.taxRate)}</select>
     <label class="field-label">Incentivo</label><select class="online-input" id="policy-incentive">${optionsHtml(POLICIES.incentive, state.policies.incentive)}</select>
     <label class="field-label">Especialização da cidade</label><select class="online-input" id="city-spec">${optionsHtml(CITY_SPECIALIZATIONS, state.citySpecialization)}</select>
-    <label class="field-label">Tema de fachadas</label><select class="online-input" id="city-theme">${optionsHtml(CITY_THEMES, state.cityTheme)}</select>
+    <label class="field-label">Tema de fachadas</label><select class="online-input" id="city-theme">${themeOptionsHtml(state.cityTheme)}</select>
     <div class="section-title">🎚️ Dificuldade do império</div>
     <label class="field-label">Modo</label><select class="online-input" id="empire-difficulty">${optionsHtml(Object.values(DIFFICULTIES), summary.difficulty)}</select>
     <label class="online-check"><input type="checkbox" id="empire-crisis-reduced" ${summary.crisisReduced ? 'checked' : ''}> Crises reduzidas (chance ×0,4)</label>

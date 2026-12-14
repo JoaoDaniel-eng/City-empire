@@ -123,6 +123,16 @@ class Canvas {
     this.circle(cx - 11 * s, baseY - 20 * s, 12 * s, hex('#40c057'));
     this.circle(cx + 11 * s, baseY - 20 * s, 12 * s, hex('#37b24d'));
   }
+  // Cola outro canvas por cima (usado no ícone maskable do PWA).
+  blit(other, offsetX, offsetY) {
+    for (let y = 0; y < other.h; y++) {
+      for (let x = 0; x < other.w; x++) {
+        const i = (y * other.w + x) * 4;
+        this.set(offsetX + x, offsetY + y,
+          [other.data[i], other.data[i + 1], other.data[i + 2], other.data[i + 3]]);
+      }
+    }
+  }
 }
 
 function drawCity(cv, scale = 1) {
@@ -168,6 +178,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   save(icon, join(root, 'assets', 'icon-512.png'));
   const icon192 = new Canvas(192, 192); drawCity(icon192, 0.375);
   save(icon192, join(root, 'assets', 'icon-192.png'));
+  // Fase 7 (PWA): ícone maskable com zona segura (arte em ~80% do centro
+  // sobre fundo sólido) e apple-touch-icon 180×180.
+  const maskable = new Canvas(512, 512);
+  maskable.gradient('#4dabf7', '#1971c2');
+  const inner = new Canvas(410, 410); drawCity(inner, 410 / 512);
+  maskable.blit(inner, 51, 51);
+  save(maskable, join(root, 'assets', 'icon-maskable-512.png'));
+  const apple = new Canvas(180, 180); drawCity(apple, 180 / 512);
+  save(apple, join(root, 'assets', 'apple-touch-icon.png'));
   const feature = new Canvas(1024, 500); drawCity(feature, 1.15);
   save(feature, join(root, 'store', 'grafico-destaque-1024x500.png'));
 }

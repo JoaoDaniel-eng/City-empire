@@ -10,7 +10,13 @@ Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 6 — 1.1.1-beta, não publicada)
+## Como jogar agora (Fase 7 — 1.2.0-beta, NO AR)
+
+**Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
+celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
+oferecer. Página oficial: https://city-empire-6o3n.onrender.com/sobre
+Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
+para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
 arquivo só (~325 KB, sem internet, sem instalar). O progresso fica salvo no
@@ -34,7 +40,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 109 testes: simulação + backend + Postgres + Fases 4–6
+npm test           # 123 testes: simulação + backend + Postgres + Fases 4–7
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 
@@ -108,7 +114,8 @@ npx cap sync
   instalado e testes em aparelho real.
 - O save local (`localStorage`) continua sendo a base offline; a nuvem da
   Fase 3 é opcional e o backend está pronto para Render + Neon gratuitos,
-  mas o deploy público ainda não foi executado nesta entrega.
+  e o deploy público foi feito em 14/12/2026:
+  https://city-empire-6o3n.onrender.com (Render free + Neon).
 - Não há compras nem anúncios — por decisão do GDD, só na Fase 4, com
   validação no servidor. Login com Google, recuperação por e-mail e push
   Android também aguardam configuração (a UI diz isso, sem fingir).
@@ -122,12 +129,12 @@ Nenhum asset de terceiros é utilizado.
 
 ## Operação (Fase 6)
 
-Estrutura pronta para o dia do deploy — monitoramento com alertas,
+No ar desde 14/12/2026 em https://city-empire-6o3n.onrender.com —
+monitoramento com alertas,
 backup/restauração testados, moderação com apelação, telemetria
 econômica, experimentos A/B e calendário de conteúdo, tudo no painel
 `/admin` e documentado em [`docs/OPERACAO.md`](docs/OPERACAO.md),
 [`docs/RECUPERACAO.md`](docs/RECUPERACAO.md),
 [`docs/RELEASES.md`](docs/RELEASES.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)
-e [`docs/MANUAL-ADMIN.md`](docs/MANUAL-ADMIN.md). O jogo ainda **não foi
-deployado** (aguarda o repositório GitHub), então não há operação em
-produção nem jogadores reais.
+e [`docs/MANUAL-ADMIN.md`](docs/MANUAL-ADMIN.md). Operação em produção
+ligada; ainda sem jogadores reais além de testes (playtest pendente).

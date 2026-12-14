@@ -4,6 +4,34 @@
 
 export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 
+// Fase 7 (cross-platform): versão deste cliente. O servidor expõe
+// minClientVersion/latestClientVersion em /api/version e /health; o
+// cliente compara e avisa o jogador quando precisa atualizar. Manter em
+// sincronia com package.json e server/app.mjs (teste da Fase 7 confere).
+export const CLIENT_VERSION = '1.2.0-beta';
+
+export function compareVersions(a, b) {
+  const parse = (v) => String(v || '0').split('-')[0].split('.')
+    .map((n) => Math.max(0, Math.floor(Number(n) || 0)));
+  const pa = parse(a); const pb = parse(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+// 'ok' | 'update-available' (há versão nova, mas esta ainda sincroniza) |
+// 'update-required' (abaixo do mínimo do servidor: sync é recusado).
+export function checkCompatibility(clientVersion, serverInfo) {
+  if (!serverInfo) return 'ok';
+  const min = serverInfo.minClientVersion;
+  const latest = serverInfo.latestClientVersion || serverInfo.version;
+  if (min && compareVersions(clientVersion, min) < 0) return 'update-required';
+  if (latest && compareVersions(clientVersion, latest) < 0) return 'update-available';
+  return 'ok';
+}
+
 export function defaultApiUrl(locationLike) {
   // Servido pelo backend -> mesma origem. Arquivo único (file:) ou outro
   // host estático -> sem API padrão: o jogador informa a URL no painel.
@@ -62,6 +90,7 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         method: options.method || 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'X-Client-Version': CLIENT_VERSION,
           ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
           ...(options.headers || {}),
         },
@@ -101,7 +130,10 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         const res = await doFetch(`${base}/health`);
         if (!res.ok) return { ok: false, state: 'unavailable' };
         const data = await res.json().catch(() => ({}));
-        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow };
+        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
+          minClientVersion: data.minClientVersion,
+          latestClientVersion: data.latestClientVersion || data.version,
+          compatibility: checkCompatibility(CLIENT_VERSION, data) };
       } catch {
         return { ok: false, state: 'unavailable' };
       }
@@ -188,5 +220,12 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     myExperiments() { return request('/api/experiments/mine'); },
     myPunishments() { return request('/api/me/punishments'); },
     appealPunishment(id, text) { return request(`/api/punishments/${id}/appeal`, { method: 'POST', body: { text } }); },
+    // Fase 7: códigos promocionais, fidelidade e versão/compatibilidade
+    redeemPromo(code) { return request('/api/promo/redeem', { method: 'POST', body: { code } }); },
+    myPromos() { return request('/api/promo/mine'); },
+    loyalty() { return request('/api/me/loyalty'); },
+    equipLoyalty(payload) { return request('/api/me/loyalty', { method: 'PUT', body: payload }); },
+    versionInfo() { return request('/api/version'); },
+    publicStats() { return request('/api/public/stats'); },
   };
 }

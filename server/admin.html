@@ -73,6 +73,32 @@
       <button id="btn-news-create">Publicar</button> <span class="muted" id="news-msg"></span>
     </section>
 
+    <section class="card"><h2>📈 Métricas de negócio (Fase 7)</h2>
+      <p class="muted" id="biz-note"></p>
+      <div class="grid" id="biz-stats"></div>
+      <div id="biz-detail" class="muted" style="margin-top:10px"></div>
+      <h3 style="font-size:14px">Retenção por coorte de cadastro (2ª semana)</h3>
+      <div id="biz-cohorts"></div>
+    </section>
+
+    <section class="card"><h2>🎟️ Códigos promocionais</h2>
+      <div id="promo-codes"></div>
+      <h3 style="font-size:14px">Criar código</h3>
+      <div class="row">
+        <label style="flex:1">Código (vazio = gerar) <input id="promo-code" placeholder="CE-XXXXXX"></label>
+        <label style="flex:1">Descrição <input id="promo-desc" placeholder="Campanha / evento"></label>
+      </div>
+      <div class="row">
+        <label style="flex:1">Moedas <input id="promo-coins" type="number" value="1000"></label>
+        <label style="flex:1">Gemas <input id="promo-gems" type="number" value="10"></label>
+        <label style="flex:1">Limite de usos (vazio = ilimitado) <input id="promo-max" type="number" placeholder="∞"></label>
+        <label style="flex:1">Validade (dias, vazio = sem expiração) <input id="promo-days" type="number" placeholder="—"></label>
+      </div>
+      <button id="btn-promo-create">Criar código</button> <span class="muted" id="promo-msg"></span>
+      <h3 style="font-size:14px">Resgates recentes (auditoria)</h3>
+      <div id="promo-redemptions"></div>
+    </section>
+
     <section class="card"><h2>Contas</h2><div id="users"></div></section>
     <section class="card"><h2>Cidades</h2><div id="cities"></div></section>
     <section class="card"><h2>Denúncias</h2><div id="reports"></div></section>

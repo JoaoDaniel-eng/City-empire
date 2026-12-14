@@ -1,4 +1,4 @@
-# City Empire — Manual administrativo (Fase 6)
+# City Empire — Manual administrativo (Fase 7)
 
 Painel separado do jogo, em `/admin`, só para contas com papel `admin`.
 O admin inicial nasce das variáveis `ADMIN_EMAIL`/`ADMIN_PASSWORD` no
@@ -58,3 +58,33 @@ administrativa fica na auditoria.
 - Não credita compra (Google Play não conectado), não envia e-mail nem
   push, não apaga cidade de jogador como punição e não altera saldo
   silenciosamente — recompensas passam pelos fluxos auditados.
+
+## Códigos promocionais (Fase 7)
+
+- Seção **🎟️ Códigos promocionais** do painel: criar (código próprio ou
+  gerado `CE-XXXXXX`), recompensa em moedas/gemas, limite de usos (vazio =
+  ilimitado) e validade em dias (vazio = sem expiração). Desativar bloqueia
+  novos resgates na hora; reativar volta a valer se ainda estiver no prazo
+  e abaixo do limite.
+- Cada conta resgata **uma única vez**; o crédito é feito pelo servidor na
+  cidade da nuvem (ou fica pendente até a próxima sincronização do jogador).
+  Resgates recentes aparecem na própria seção e toda criação/desativação/
+  resgate fica na auditoria.
+- Boas práticas: prefira limite de usos e validade curta em divulgações
+  públicas; recompensa generosa demais distorce a economia do beta.
+  Código vazado = desativar e criar outro (não edite o existente).
+
+## Métricas de negócio (Fase 7)
+
+- Seção **📈 Métricas de negócio**: contas, novas contas 7/30d, ativos
+  DAU/WAU/MAU, sessões aproximadas (dias ativos por conta), retenção por
+  coorte semanal, eventos, satisfação, erros e promo/fidelidade.
+- A coleta de atividade é leve (1 registro por conta/dia, sem rastrear
+  telas) e **começou na Fase 7**: enquanto não houver período completo, os
+  cartões mostram "sem dados suficientes" em vez de números parciais
+  disfarçados. Não compare WAU/MAU com períodos anteriores à coleta.
+- Retenção: coortes pequenas ou recentes também aparecem como "sem dados
+  suficientes" — percentual de coorte com 2 contas não é decisão de produto.
+- Use as métricas para decidir o próximo passo (ex.: muita conta nova e
+  pouca retenção = olhar o começo do jogo), nunca para punir jogador ou
+  forçar sessão diária: fidelidade é por tempo de conta, sem streak.

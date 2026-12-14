@@ -32,3 +32,13 @@ const html = read('src/index.template.html')
 writeFileSync(join(root, 'city-empire.html'), html);
 writeFileSync(join(root, 'index.html'), html);
 console.log(`OK: city-empire.html + index.html (${(html.length / 1024).toFixed(1)} KB)`);
+
+// Fase 7 (PWA): manifest + service worker na raiz p/ hospedagem estática,
+// a partir das fontes em public/ com a versão carimbada (cache versionado).
+// O servidor também serve os mesmos arquivos de public/ com a versão do
+// backend; o arquivo único city-empire.html não depende de nenhum deles.
+const { version } = JSON.parse(read('package.json'));
+writeFileSync(join(root, 'manifest.webmanifest'), read('public/manifest.webmanifest'));
+writeFileSync(join(root, 'sw.js'),
+  read('public/sw.js').replaceAll('__CE_VERSION__', version));
+console.log(`OK: manifest.webmanifest + sw.js (cache city-empire-shell-${version})`);

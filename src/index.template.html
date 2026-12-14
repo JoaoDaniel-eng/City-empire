@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1971c2">
+<meta name="description" content="City Empire: Idle Tycoon + City Builder. 53 prédios, até 4 cidades, joga offline; alianças, mercado e rankings online são opcionais.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="City Empire">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="City Empire">
+<meta property="og:title" content="City Empire — Construa seu império">
+<meta property="og:description" content="Construa uma cidadezinha, faça ela crescer e transforme em um império de até 4 cidades.">
+<meta property="og:image" content="/assets/icon-512.png">
+<meta name="twitter:card" content="summary">
 <title>City Empire — Construa seu império</title>
 <style>/*__CSS__*/</style>
 </head>
@@ -203,9 +214,16 @@
     <div class="modal" style="text-align:left">
       <div class="big-emoji" style="text-align:center">☁️</div>
       <h2 style="text-align:center">Qual cidade vale?</h2>
-      <p>A cidade na nuvem mudou desde a última sincronização. Nada foi sobrescrito — escolha qual versão manter:</p>
+      <p>⚠️ <b>Conflito entre aparelhos:</b> a cidade na nuvem foi alterada em outro
+      aparelho (ou por uma recompensa do servidor) desde a última sincronização deste
+      aparelho. <b>Nada foi sobrescrito nem perdido</b> — as duas versões estão guardadas.
+      Escolha qual delas passa a valer:</p>
       <p class="stat-rows" id="conflict-local" style="margin-top:10px"></p>
       <p class="stat-rows" id="conflict-cloud"></p>
+      <p class="online-note">“Manter a deste aparelho” envia esta versão para a nuvem
+      (a versão anterior da nuvem fica no histórico de revisões do suporte).
+      “Usar a da nuvem” substitui a cidade deste aparelho pela da nuvem.
+      “Decidir depois” não altera nada e pausa a sincronização até você escolher.</p>
       <button class="big-btn" id="conflict-keep-local">Manter a deste aparelho ⬆️</button>
       <button class="big-btn blue" id="conflict-use-cloud">Usar a da nuvem ⬇️</button>
       <button class="ghost-btn" id="conflict-later">Decidir depois</button>
@@ -224,8 +242,9 @@
       <button class="ghost-btn" id="btn-new" data-i18n="newCity">✨ Nova cidade</button>
       <button class="ghost-btn" id="btn-title-settings" data-i18n="settings">⚙️ Configurações</button>
       <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
+      <button class="ghost-btn" id="btn-install" style="display:none">📲 Instalar app</button>
     </div>
-    <div class="version" data-i18n="version">1.1.1-beta · império e alianças · offline sempre funciona · nuvem opcional</div>
+    <div class="version" data-i18n="version">1.2.0-beta · PWA instalável · offline sempre funciona · nuvem opcional</div>
   </div>
 </div>
 <script>/*__JS__*/</script>

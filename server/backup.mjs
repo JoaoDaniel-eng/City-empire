@@ -21,6 +21,9 @@ export const BACKUP_TABLES = [
   'marketplace_tx', 'messages', 'seasons', 'league_entries', 'diplomacy',
   'suggestions', 'suggestion_votes', 'ops_alerts', 'punishments',
   'satisfaction', 'experiments', 'experiment_assignments', 'backups_log',
+  // Fase 7 (promo depois de users; resgates depois do código e do usuário)
+  'app_meta', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks',
+  'activity_days',
 ];
 
 function checksumOf(tables) {

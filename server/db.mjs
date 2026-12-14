@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const MIGRATIONS = [
   `
@@ -386,13 +386,66 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_ops_alerts_created ON ops_alerts(created_at DESC);
   `,
 
+  // Fase 7: códigos promocionais, fidelidade saudável e atividade leve
+  // agregada p/ métricas de negócio. Migração apenas ADITIVA: tabelas e
+  // colunas novas, nada apagado; contas/saves existentes seguem válidos e
+  // o rollback é voltar o código anterior (tabelas novas são ignoradas).
+  `
+  ALTER TABLE users ADD COLUMN loyalty_title_key TEXT;
+  ALTER TABLE users ADD COLUMN loyalty_cosmetic TEXT;
+  CREATE TABLE IF NOT EXISTS promo_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    coins INTEGER NOT NULL DEFAULT 0,
+    gems INTEGER NOT NULL DEFAULT 0,
+    max_uses INTEGER,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    starts_at INTEGER,
+    expires_at INTEGER,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS promo_redemptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    promo_id INTEGER NOT NULL REFERENCES promo_codes(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    coins INTEGER NOT NULL DEFAULT 0,
+    gems INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    applied_at INTEGER,
+    UNIQUE (promo_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS loyalty_unlocks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    milestone_key TEXT NOT NULL,
+    unlocked_at INTEGER NOT NULL,
+    UNIQUE (user_id, milestone_key)
+  );
+  CREATE TABLE IF NOT EXISTS activity_days (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    first_seen_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, day)
+  );
+  CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_promo_redemptions_user ON promo_redemptions(user_id, status);
+  CREATE INDEX IF NOT EXISTS idx_activity_days_day ON activity_days(day);
+  CREATE INDEX IF NOT EXISTS idx_loyalty_unlocks_user ON loyalty_unlocks(user_id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
   'gifts', 'tickets', 'ticket_messages', 'notifications', 'purchases', 'audit_log', 'suspicion_log',
   'alliances', 'alliance_requests', 'marketplace_offers', 'marketplace_tx', 'messages',
   'seasons', 'suggestions', 'city_revisions', 'ops_alerts', 'punishments',
-  'experiments', 'backups_log']);
+  'experiments', 'backups_log', 'promo_codes', 'promo_redemptions', 'loyalty_unlocks']);
 
 export function toPostgresSql(sql) {
   let i = 0;

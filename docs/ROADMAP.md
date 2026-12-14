@@ -2,14 +2,15 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 13/12/2026: **1.1.1-beta, não publicado** (sem deploy, AAB,
-conta Play ou jogadores reais).
+Estado em 14/12/2026: **1.2.0-beta NO AR** (Render free + Neon, PWA
+instalável, landing /sobre, promo/fidelidade/métricas); ainda sem AAB,
+conta Play ou jogadores reais. Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)
 
-1. **Deploy** — Joao criar o repositório privado `city-empire` no GitHub
-   e liberar o App; subir Render + Neon (já autorizado), validar na URL
-   pública, backup externo e ensaio de restauração em homologação.
+1. **Aprender com jogadores reais** — playtest do Joao, divulgação
+   inicial honesta (kit em `marketing/`), acompanhar métricas de negócio
+   no admin antes de qualquer expansão paga.
 2. **Playtest do Joao** + teste em aparelhos Android reais (ritmo de
    moedas, toque, desempenho em celular de entrada).
 3. **Google Play** — conta de desenvolvedor, AAB assinado via Capacitor,

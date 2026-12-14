@@ -1,6 +1,6 @@
 # City Empire — Status honesto por fase
 
-Última atualização: 2026-12-13 · Regra: nada é "concluído" sem teste (GDD §18.5).
+Última atualização: 2026-12-14 — **Fase 7 (1.2.0-beta)**: PWA instalável, landing oficial em /sobre, códigos promocionais, fidelidade, métricas de negócio e kit de marketing; 123/123 testes. Deploy anterior (1.1.1-beta) verificado: jogo no ar em https://city-empire-6o3n.onrender.com (Render free, Virgínia, serviço `srv-dcfsh8mq1p3s73ah98gg`), banco Neon `city-empire` (`dry-tree-38726139`, aws-us-east-1), código em https://github.com/JoaoDaniel-eng/City-empire (público, autorizado pelo Joao). Verificado em produção em 14/12/2026: /health ok com Postgres, cadastro, sync, eventos, rankings, login admin e exclusão da conta de teste. · Regra: nada é "concluído" sem teste (GDD §18.5).
 
 ## Fase 0 — Viabilidade técnica ✅
 
@@ -377,17 +377,17 @@ Plano modular e auditoria em `docs/FASE5.md`. Entregue e testado:
       moderação) — UI nas abas do painel Online
 - [x] **99/99 testes** (73 anteriores + 26 da Fase 5); screenshots 30–36
       sem erros de console; arquivo único de 324,6 KB
-- [ ] Deploy — continua aguardando Joao criar o repositório `city-empire`
-      e liberar o App; multiplayer real só existe depois disso
+- [x] Deploy feito em 14/12/2026 (Render + Neon gratuitos); multiplayer
+      no ar em https://city-empire-6o3n.onrender.com
 - [ ] Módulos 5.3–5.7 (economia global, geopolítica profunda, finanças
       avançadas, editor completo/compartilhamento, escalabilidade)
 - [ ] Playtest do Joao (fundar 2ª cidade, rotas, era futurista) e aparelhos
       Android reais; AAB/Billing/AdMob seguem pendentes da Fase 4
 
-## Fase 6 — Operação contínua (1.1.1-beta, NÃO publicada) 🟡
+## Fase 6 — Operação contínua (1.1.1-beta, NO AR desde 14/12/2026) 🟢
 
-Estrutura de operação pronta e testada localmente para ligar no deploy;
-**não existe operação em produção** (sem deploy/jogadores reais).
+Estrutura de operação ligada em produção (Render free + Neon);
+ainda sem jogadores reais além de testes — playtest pendente.
 Detalhes em `docs/OPERACAO.md`.
 
 - [x] Auditoria operacional com arquitetura, estabilidade medida,
@@ -412,5 +412,32 @@ Detalhes em `docs/OPERACAO.md`.
 - [x] `docs/ROADMAP.md` e `docs/MANUAL-ADMIN.md`; plano de
       compatibilidade Android documentado (nenhum aparelho real testado)
 - [x] **109/109 testes** (99 anteriores + 10 da Fase 6)
-- [ ] Deploy/operação real — continua aguardando o repositório GitHub;
+- [x] Deploy/operação real no ar desde 14/12/2026;
       AAB/Play/Billing/aparelhos reais/playtest seguem pendentes
+
+## Fase 7 — Expansão comercial e multiplataforma (1.2.0-beta) 🟢
+
+Detalhes e auditoria honesta em `docs/FASE7.md`; kit em `marketing/`.
+Estado real: recém-publicado, zero jogadores/receita reais — hipóteses
+rotuladas, nada de plataforma/parceria fictícia.
+
+- [x] PWA instalável (manifest + service worker network-first p/ HTML,
+      API/admin nunca cacheados, offline continua, botão de instalação
+      quando o navegador oferece; ícones gerados no build)
+- [x] Site oficial em `/sobre` (alias `/site`): funcionalidades reais,
+      capturas reais, notícias/eventos/rankings públicos, estatísticas
+      agregadas honestas (`/api/public/stats`), privacidade/termos/suporte
+- [x] Códigos promocionais reais (admin cria/desativa; resgate único por
+      conta, idempotente, validade/limite testados, auditado)
+- [x] Fidelidade saudável (marcos 7/30/90/180/365 dias + aniversários,
+      títulos de veterano e cosméticos exclusivos, sem pagamento/streak)
+- [x] Cross-platform: conflito entre aparelhos com mensagem clara e
+      compatibilidade de versão cliente/servidor (426 sem gravar)
+- [x] Métricas de negócio no admin com dados reais e rótulo
+      "sem dados suficientes" (coleta leve de atividade desde o deploy)
+- [x] Auditoria comercial, multiplataforma, internacionalização,
+      marketing/criadores, monetização complementar, projeções com
+      premissas, PI/INPI e roadmap comercial documentados
+- [x] **123/123 testes** (109 anteriores + 14 da Fase 7); schema v5 aditivo
+- [ ] Playtest/divulgação inicial, conta Play + AAB, INPI e domínio
+      dependem do Joao; iOS/Steam/Billing não iniciados (sem demanda medida)

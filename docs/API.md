@@ -1,4 +1,4 @@
-# City Empire — API do backend (Fase 6, beta 1.1.1 — servidor local, aguardando deploy)
+# City Empire — API do backend (Fase 7, beta 1.2.0 — no ar em https://city-empire-6o3n.onrender.com)
 
 Base: mesma origem do jogo quando servido pelo backend. Autenticação por
 `Authorization: Bearer <token>` (token opaco, sessão revogável no servidor).
@@ -8,10 +8,14 @@ Erros em JSON: `{ "error": "mensagem", ... }`. Corpo máximo: 1 MB (413).
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/health` | Aprofundado: `{ ok, version, environment, database, schemaVersion, serverNow, uptimeMs }`; 503 se o banco cair |
-| GET | `/api/version` | Versão beta e recursos honestos (`googleLogin: false` etc.) |
+| GET | `/health` | Aprofundado: `{ ok, version, minClientVersion, environment, database, schemaVersion, serverNow, uptimeMs }`; 503 se o banco cair |
+| GET | `/api/version` | Versão, `latestClientVersion`, `minClientVersion` (compatibilidade cliente/servidor) e recursos honestos (`googleLogin: false`, `purchases: false`, `pwa/promoCodes/loyalty: true`) |
 | GET | `/` | O jogo (index.html gerado) |
 | GET | `/admin` | Painel administrativo (separado do jogo) |
+| GET | `/sobre` (alias `/site`) | Site oficial/landing: funcionalidades reais, capturas, notícias/eventos/rankings públicos e estatísticas agregadas |
+| GET | `/privacidade` · `/termos` · `/suporte` | Páginas públicas (privacidade/termos renderizados de `docs/`) |
+| GET | `/manifest.webmanifest` · `/sw.js` · `/assets/icon-*.png` | PWA instalável (só via HTTP; o arquivo único `city-empire.html` não depende deles) |
+| GET | `/api/public/stats` | Estatísticas públicas agregadas p/ a landing (contas/cidades/população/alianças; sem login e sem dados pessoais) |
 
 ## Contas
 
@@ -144,3 +148,54 @@ Mensagens, sugestões, tickets e comentários passam por filtro de conteúdo
 (links, linguagem, spam) — recusa `400 { code: "content_filter" }`.
 Silêncio ativo bloqueia mensagens/sugestões (`403 muted`); suspensão
 revoga sessões e bloqueia login (`403 suspended`).
+
+## Fase 7 — códigos promocionais, fidelidade, compatibilidade e métricas
+
+### Códigos promocionais
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/promo/redeem` | (login) `{ code }` — resgata uma única vez por conta. Crédito pelo servidor na cidade da nuvem (sobe a revisão, como eventos/presentes); sem cidade na nuvem, fica `pending` e é aplicado no próximo `POST /api/sync` (resposta traz `appliedCredits` e a revisão final). Repetir o resgate é idempotente: `200 { duplicate: true }` sem creditar de novo |
+| GET | `/api/promo/mine` | Meus resgates (código, recompensa, `pending`/`applied`) |
+| GET | `/api/admin/promo` | (admin) Códigos + resgates recentes (auditoria) |
+| POST | `/api/admin/promo` | (admin) Criar `{ code?, description?, coins, gems, maxUses? (null = ilimitado), startsAt?, expiresAt? }`; sem `code`, gera um `CE-XXXXXX` |
+| POST | `/api/admin/promo/:id/deactivate` · `/activate` | (admin) Desativar/reativar código |
+
+Erros do resgate: `400 promo_invalid_format`, `404 promo_not_found`,
+`409 promo_inactive` / `promo_not_started` / `promo_exhausted`,
+`410 promo_expired`, `401` sem login. Limite de usos é respeitado mesmo com
+resgates simultâneos (incremento condicional em transação serializada +
+`UNIQUE(promo_id, user_id)` + claim atômico `pending → applied`).
+
+### Fidelidade saudável (marcos por tempo de conta)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/me/loyalty` | (login) Idade da conta, marcos conquistados (7/30/90/180/365 dias + aniversários anuais), próximo marco, título/distintivo atuais e cosméticos desbloqueados (tema Veterano aos 90 dias, tema Aniversário Imperial aos 365). Persiste os desbloqueios em `loyalty_unlocks` |
+| PUT | `/api/me/loyalty` | (login) Equipar `{ titleKey?, cosmetic? }` (só o que já foi conquistado; `null` volta ao automático) |
+
+Sem pagamento e sem streak diário punitivo: o marco chega com o tempo de
+conta, jogando no próprio ritmo. Título/distintivo também aparecem no
+perfil público (`GET /api/players/:id`) e nos rankings.
+
+### Compatibilidade cliente/servidor (cross-platform)
+
+- O cliente envia `X-Client-Version` e compara a própria versão com
+  `minClientVersion`/`latestClientVersion` de `/api/version` e `/health`,
+  avisando o jogador quando há atualização ou quando ela é obrigatória.
+- `POST /api/sync` com `X-Client-Version` abaixo do mínimo responde
+  `426 { code: "client_outdated", minClientVersion, latestClientVersion }`
+  sem gravar nada. Conflito entre aparelhos continua `409 sync_conflict`,
+  sem sobrescrever em silêncio — o jogador escolhe qual versão vale.
+
+### Métricas de negócio (admin)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/admin/business-metrics` | (admin) Contas (total/novas 7d/30d), ativos DAU/WAU/MAU, sessões aproximadas (dias ativos por conta), retenção por coorte semanal (2ª semana), participação em eventos, satisfação, erros desde o boot, promo e marcos de fidelidade |
+
+A atividade é um registro leve e agregado (`activity_days`: no máximo
+1 linha por conta/dia, sem rastrear telas), coletado a partir da Fase 7;
+`collectionStartedAt` marca o início e períodos sem dado suficiente vêm
+rotulados (`sufficient: false`, valores `null` onde aplicável) — nenhum
+número é estimado retroativamente nem inventado.

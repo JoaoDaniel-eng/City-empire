@@ -262,6 +262,11 @@ export const CITY_THEMES = [
   { id: 'moderno', name: '🏙️ Moderno', roofTint: '#4c6ef5', accent: '#364fc7' },
   { id: 'verde', name: '🌿 Verde', roofTint: '#2b8a3e', accent: '#087f5b' },
   { id: 'futurista', name: '🌌 Futurista', roofTint: '#7048e8', accent: '#5f3dc4' },
+  // Fase 7: cosméticos exclusivos de marco de fidelidade (tempo de conta,
+  // sem pagamento). `loyaltyDays` = dias de conta p/ desbloquear; a UI
+  // mostra 🔒 até o servidor confirmar o desbloqueio (Online → Recompensas).
+  { id: 'veterano', name: '🎖️ Veterano Dourado', roofTint: '#e8b93e', accent: '#b8860b', loyaltyDays: 90 },
+  { id: 'aniversario', name: '👑 Aniversário Imperial', roofTint: '#d6336c', accent: '#862e9c', loyaltyDays: 365 },
 ];
 export const DIFFICULTIES = {
   facil: { id: 'facil', name: '😊 Fácil', costMult: 0.8, productionMult: 1.15, crisisMult: 0.5, desc: 'Custos −20%, produção +15%, crises pela metade.' },

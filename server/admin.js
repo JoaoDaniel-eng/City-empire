@@ -25,7 +25,8 @@ function table(rows, cols) {
 
 async function refresh() {
   const [overview, metrics, users, cities, events, reports, tickets, missions, purchases, audit,
-    ops, economy, satisfaction, experiments, punishments, suggestionsAdmin] =
+    ops, economy, satisfaction, experiments, punishments, suggestionsAdmin,
+    business, promo] =
     await Promise.all([
       api('/api/admin/overview'), api('/api/admin/metrics'), api('/api/admin/users'),
       api('/api/admin/cities'), api('/api/admin/events'), api('/api/admin/reports'),
@@ -33,6 +34,7 @@ async function refresh() {
       api('/api/admin/audit'), api('/api/admin/ops'), api('/api/admin/economy'),
       api('/api/admin/satisfaction'), api('/api/admin/experiments'),
       api('/api/admin/punishments'), api('/api/admin/suggestions'),
+      api('/api/admin/business-metrics'), api('/api/admin/promo'),
     ]);
   $('overview').innerHTML = [
     ['Versão', overview.version], ['Contas', overview.users], ['Convidados', overview.guests],
@@ -154,6 +156,72 @@ async function refresh() {
     };
   });
 
+  // ----- Fase 7: métricas de negócio (dados reais, com rótulos honestos) -----
+  $('biz-note').textContent = business.collectionNote;
+  const bizStat = (value, label, sufficient = true) =>
+    `<div class="stat"><b>${sufficient ? esc(value) : '—'}</b>${esc(label)}${sufficient ? '' : '<br><span class="muted">sem dados suficientes</span>'}</div>`;
+  $('biz-stats').innerHTML = [
+    bizStat(business.accounts.totalPlayers, 'Contas de jogadores'),
+    bizStat(business.accounts.new7d, 'Novas contas (7d)'),
+    bizStat(business.accounts.new30d, 'Novas contas (30d)'),
+    bizStat(business.active.dau, 'Ativos hoje (DAU)', business.active.sufficient.dau),
+    bizStat(business.active.wau7d, 'Ativos 7d (WAU)', business.active.sufficient.wau7d),
+    bizStat(business.active.mau30d, 'Ativos 30d (MAU)', business.active.sufficient.mau30d),
+    bizStat(business.sessions.userDays30d, 'Dias ativos 30d (sessões aprox.)', business.sessions.sufficient),
+    bizStat(business.events.participants, 'Participantes de eventos'),
+    bizStat(business.satisfaction.avgScore ?? '—',
+      `Satisfação média (${business.satisfaction.responses} resp.)`,
+      business.satisfaction.responses > 0),
+    bizStat(`${business.errors.errorRatePct}%`, 'Erros 5xx desde o boot'),
+    bizStat(business.promo.redemptions, 'Resgates promocionais'),
+  ].join('');
+  $('biz-detail').textContent =
+    `Convidados ${business.accounts.guests} · com e-mail ${business.accounts.registered} · ` +
+    `com cidade na nuvem ${business.accounts.withCity}. ${business.active.note} ` +
+    `Eventos: ${business.events.participations} participações, ${business.events.claims} recompensas resgatadas, ` +
+    `${business.events.activeEvents} ativo(s). Erros: ${business.errors.errorsSinceBoot} em ` +
+    `${business.errors.requestsSinceBoot} requisições desde o boot; conflitos de sync ${business.errors.syncConflictsSinceBoot}. ` +
+    (business.loyalty.unlocksByMilestone.length
+      ? `Marcos de fidelidade: ${business.loyalty.unlocksByMilestone.map((m) => `${m.milestoneKey}: ${m.n}`).join(' · ')}.`
+      : 'Nenhum marco de fidelidade desbloqueado ainda.');
+  $('biz-cohorts').innerHTML = table(business.retention.cohorts, [
+    { label: 'Coorte (semana do cadastro)', key: 'cohortStart' },
+    { label: 'Contas', key: 'size' },
+    { label: 'Retidos na 2ª semana', render: (c) => c.sufficient
+      ? `${c.retainedWeek2} (${c.retentionWeek2Pct}%)` : 'sem dados suficientes' },
+  ]);
+
+  // ----- Fase 7: códigos promocionais -----
+  $('promo-codes').innerHTML = table(promo.codes, [
+    { label: 'Código', render: (p) => `<b>${esc(p.code)}</b><br><span class="muted">${esc(p.description || '')}</span>` },
+    { label: 'Recompensa', render: (p) => `🪙 ${p.coins} · 💎 ${p.gems}` },
+    { label: 'Usos', render: (p) => `${p.usedCount} / ${p.maxUses === null ? '∞' : p.maxUses}` },
+    { label: 'Validade', render: (p) => p.expiresAt
+      ? new Date(p.expiresAt).toLocaleString('pt-BR') : 'sem expiração' },
+    { label: 'Status', key: 'status' },
+    { label: 'Ação', render: (p) => p.active
+      ? `<button class="ghost" data-promo-deactivate="${p.id}">Desativar</button>`
+      : `<button class="ghost" data-promo-activate="${p.id}">Reativar</button>` },
+  ]);
+  $('promo-redemptions').innerHTML = table(promo.recentRedemptions.slice(0, 30), [
+    { label: 'Código', key: 'code' }, { label: 'Jogador', key: 'userName' },
+    { label: 'Recompensa', render: (r) => `🪙 ${r.coins} · 💎 ${r.gems}` },
+    { label: 'Status', render: (r) => r.status === 'applied' ? 'creditado' : 'pendente' },
+    { label: 'Quando', render: (r) => new Date(r.createdAt).toLocaleString('pt-BR') },
+  ]);
+  document.querySelectorAll('[data-promo-deactivate]').forEach((btn) => {
+    btn.onclick = async () => {
+      await api(`/api/admin/promo/${btn.dataset.promoDeactivate}/deactivate`, { method: 'POST', body: {} });
+      refresh();
+    };
+  });
+  document.querySelectorAll('[data-promo-activate]').forEach((btn) => {
+    btn.onclick = async () => {
+      await api(`/api/admin/promo/${btn.dataset.promoActivate}/activate`, { method: 'POST', body: {} });
+      refresh();
+    };
+  });
+
   document.querySelectorAll('[data-close-event]').forEach((btn) => {
     btn.onclick = async () => { await api(`/api/admin/events/${btn.dataset.closeEvent}/close`, { method: 'POST', body: {} }); refresh(); };
   });
@@ -224,6 +292,23 @@ $('btn-punish').onclick = async () => {
     $('pun-msg').textContent = 'Punição registrada e jogador avisado.';
     refresh();
   } catch (e) { $('pun-msg').textContent = e.message; }
+};
+$('btn-promo-create').onclick = async () => {
+  try {
+    const days = Number($('promo-days').value);
+    const maxUses = $('promo-max').value === '' ? null : Number($('promo-max').value);
+    const data = await api('/api/admin/promo', { method: 'POST', body: {
+      code: $('promo-code').value || undefined,
+      description: $('promo-desc').value,
+      coins: Number($('promo-coins').value),
+      gems: Number($('promo-gems').value),
+      maxUses,
+      expiresAt: days > 0 ? Date.now() + days * 24 * 3600 * 1000 : null,
+    } });
+    $('promo-msg').textContent = `Código criado: ${data.promo.code} (${data.promo.status}).`;
+    $('promo-code').value = '';
+    refresh();
+  } catch (e) { $('promo-msg').textContent = e.message; }
 };
 $('btn-event-create').onclick = async () => {
   try {

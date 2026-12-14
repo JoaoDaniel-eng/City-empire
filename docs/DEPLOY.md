@@ -1,9 +1,24 @@
 # City Empire — Deploy do beta (Render gratuito + Neon Postgres)
 
-Estado: **pronto para implantar, ainda não implantado por esta entrega.**
-O Joao autorizou publicar no plano gratuito. A execução (criar repositório,
-projeto Neon e serviço Render) é feita na conversa principal, seguindo
-exatamente estes passos. Nenhum segredo vai para o código ou para o Git.
+Estado: **IMPLANTADO em 14/12/2026** (autorizado pelo Joao; repositório
+público confirmado por ele).
+
+- Jogo: https://city-empire-6o3n.onrender.com
+- Admin: https://city-empire-6o3n.onrender.com/admin
+- Repositório: https://github.com/JoaoDaniel-eng/City-empire (público)
+- Render: serviço `city-empire` (`srv-dcfsh8mq1p3s73ah98gg`), free, Virgínia
+- Neon: projeto `city-empire` (`dry-tree-38726139`), aws-us-east-1
+
+Verificado em produção: /health ok (Postgres, schema v4), cadastro,
+sincronização, eventos, rankings, login admin e exclusão de conta de teste.
+Nenhum segredo está no código ou no Git; segredos só em variáveis do Render.
+
+Senha do admin: a variável `ADMIN_PASSWORD` foi removida do Render após o
+primeiro boot. Para definir a sua: Render → serviço city-empire →
+Environment → adicionar `ADMIN_PASSWORD` com a senha desejada → salvar
+(redeploy) → entrar em /admin com ADMIN_EMAIL e essa senha → remover a
+variável de novo. Enquanto `ADMIN_PASSWORD` estiver presente num boot, ela
+redefine a senha do admin.
 
 Por que Neon: o disco do Render gratuito é **efêmero** (some a cada deploy/
 reinício), então SQLite em produção perderia as contas. O backend usa

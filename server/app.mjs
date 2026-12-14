@@ -12,9 +12,28 @@ import { validateSave, publicCitySummary, publicSnapshot } from './validate.mjs'
 import { checkMessage, FILTER_REASON_TEXT, evaluateAlerts, DEFAULT_ALERT_THRESHOLDS,
   percentile, assignVariant, economyTelemetry, contentCalendar } from './ops.mjs';
 import { writeBackup, listBackups } from './backup.mjs';
+import { computeLoyalty, loyaltyTitleFor } from './loyalty.mjs';
+import { markdownToHtml, publicPageHtml, supportPageBody } from './site.mjs';
+import { LANDING_SHOTS_JPEG } from './landing-shots.mjs';
 import { MISSIONS, ACHIEVEMENTS } from '../src/data/buildings.js';
 
-export const BETA_VERSION = '1.1.1-beta';
+export const BETA_VERSION = '1.2.0-beta';
+// Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
+// Clientes mais antigos recebem 426 com instrução de atualização em vez de
+// gravar um save que o servidor não entende. O cliente atual avisa o jogador
+// quando o servidor exige versão maior (ver src/core/online.js).
+export const MIN_CLIENT_VERSION = '1.1.0-beta';
+
+export function compareVersions(a, b) {
+  const parse = (v) => String(v || '0').split('-')[0].split('.')
+    .map((n) => Math.max(0, Math.floor(Number(n) || 0)));
+  const pa = parse(a); const pb = parse(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
 // Catálogo planejado (docs/MONETIZACAO.md). NENHUMA compra é creditada sem
 // verificação real no Google Play — ver /api/purchases/verify.
 export const PURCHASE_PRODUCTS = {
@@ -123,6 +142,23 @@ export async function createApp(options = {}) {
     }
   }
 
+  // Fase 7: atividade leve e agregada p/ métricas de negócio — no máximo
+  // um registro por conta por dia (activity_days), sem rastrear telas,
+  // horários finos ou comportamento. A coleta começa nesta versão; o início
+  // fica em app_meta e as métricas rotulam períodos sem dados suficientes.
+  const activitySeen = new Set();
+  async function recordActivity(userRow) {
+    if (!userRow || userRow.role !== 'player') return;
+    const day = dayStr(now());
+    const key = `${userRow.id}:${day}`;
+    if (activitySeen.has(key)) return;
+    activitySeen.add(key);
+    try {
+      await db.run(`INSERT OR IGNORE INTO activity_days (user_id, day, first_seen_at)
+        VALUES (?, ?, ?)`, [userRow.id, day, now()]);
+    } catch { activitySeen.delete(key); /* métrica nunca derruba a requisição */ }
+  }
+
   async function currentUser(req) {
     const header = req.headers.authorization || '';
     if (!header.startsWith('Bearer ')) return null;
@@ -130,6 +166,7 @@ export async function createApp(options = {}) {
     const row = await db.get(
       `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`, [hash, now()]);
+    if (row) await recordActivity(row);
     return row || null;
   }
 
@@ -141,8 +178,12 @@ export async function createApp(options = {}) {
   }
 
   function publicUser(u) {
+    const loyalty = loyaltyTitleFor(u.created_at, now());
     return { id: u.id, email: u.email, displayName: u.display_name, role: u.role,
-      isGuest: !!u.is_guest, publicProfile: !!u.public_profile, createdAt: u.created_at };
+      isGuest: !!u.is_guest, publicProfile: !!u.public_profile, createdAt: u.created_at,
+      loyaltyTitle: loyalty.title, loyaltyBadge: loyalty.badge,
+      loyaltyTitleKey: u.loyalty_title_key || null,
+      loyaltyCosmetic: u.loyalty_cosmetic || null };
   }
 
   async function cityRow(userId) {
@@ -297,6 +338,240 @@ export async function createApp(options = {}) {
     await db.run('INSERT OR IGNORE INTO idempotency (user_id, key, response_json, created_at) VALUES (?, ?, ?, ?)', [userId, String(key), JSON.stringify(response), now()]);
   }
 
+  // ----- Fase 7: códigos promocionais -----
+  // Arquitetura do crédito (consistente com eventos/presentes): a recompensa
+  // é creditada pelo SERVIDOR na cidade da nuvem (creditCity, sobe a revisão)
+  // e o cliente baixa a cidade atualizada. Se ainda não há cidade na nuvem,
+  // o resgate fica 'pending' e é aplicado automaticamente no próximo sync
+  // bem-sucedido. Anti-duplicação em três camadas: UNIQUE(promo_id,user_id),
+  // used_count incrementado condicionalmente dentro de transação serializada
+  // e "claim" atômico pending->applied antes de creditar (se o crédito
+  // falhar, volta para pending).
+  let promoQueue = Promise.resolve();
+  function withPromoLock(fn) {
+    const run = promoQueue.then(fn, fn);
+    promoQueue = run.catch(() => {});
+    return run;
+  }
+  async function applyPendingPromoCredits(userId) {
+    const pending = await db.all(
+      `SELECT r.*, p.code FROM promo_redemptions r JOIN promo_codes p ON p.id = r.promo_id
+       WHERE r.user_id = ? AND r.status = 'pending' ORDER BY r.id`, [userId]);
+    const applied = [];
+    let revision = null;
+    for (const row of pending) {
+      const claim = await db.run(
+        `UPDATE promo_redemptions SET status = 'applied', applied_at = ?
+         WHERE id = ? AND status = 'pending'`, [now(), row.id]);
+      if (!claim.changes) continue; // outra requisição já aplicou
+      revision = await creditCity(userId, { coins: row.coins, gems: row.gems },
+        `código promocional ${row.code}`);
+      if (revision === null) {
+        // Sem cidade na nuvem (ou fora dos limites): volta a pendente.
+        await db.run(
+          `UPDATE promo_redemptions SET status = 'pending', applied_at = NULL WHERE id = ?`,
+          [row.id]);
+        break;
+      }
+      applied.push({ id: row.id, code: row.code, coins: row.coins, gems: row.gems, revision });
+      await audit(db, userId, 'promo.credit.applied', `${row.code}: 🪙${row.coins} 💎${row.gems}`);
+    }
+    return { applied, revision };
+  }
+  function promoStatusOf(p) {
+    const t = now();
+    if (!p.active) return 'desativado';
+    if (p.starts_at && t < p.starts_at) return 'agendado';
+    if (p.expires_at && t > p.expires_at) return 'expirado';
+    if (p.max_uses !== null && p.max_uses !== undefined && p.used_count >= p.max_uses) return 'esgotado';
+    return 'ativo';
+  }
+  function promoView(p) {
+    return { id: p.id, code: p.code, description: p.description,
+      coins: p.coins, gems: p.gems,
+      maxUses: p.max_uses === null || p.max_uses === undefined ? null : Number(p.max_uses),
+      usedCount: Number(p.used_count),
+      startsAt: p.starts_at || null, expiresAt: p.expires_at || null,
+      active: !!p.active, status: promoStatusOf(p), createdAt: p.created_at };
+  }
+
+  // ----- Fase 7: fidelidade saudável -----
+  async function loyaltyView(userRow) {
+    const loyalty = computeLoyalty(userRow.created_at, now());
+    for (const m of loyalty.achieved) {
+      await db.run(`INSERT OR IGNORE INTO loyalty_unlocks (user_id, milestone_key, unlocked_at)
+        VALUES (?, ?, ?)`, [userRow.id, m.key, m.achievedAt]);
+    }
+    const equipped = loyalty.achieved.find((m) => m.key === userRow.loyalty_title_key) || null;
+    return {
+      ...loyalty,
+      equippedTitleKey: equipped ? equipped.key : null,
+      equippedTitle: equipped ? equipped.title : loyalty.currentTitle,
+      equippedBadge: equipped ? equipped.badge : loyalty.currentBadge,
+      equippedCosmetic: userRow.loyalty_cosmetic || null,
+    };
+  }
+
+  // ----- Fase 7: estatísticas públicas agregadas (landing) -----
+  async function publicStats() {
+    const count = async (sql) => Number((await db.get(sql)).n);
+    const pop = await db.get(`SELECT COALESCE(SUM(c.population),0) AS n
+      FROM cities c JOIN users u ON u.id = c.user_id WHERE u.role = 'player'`);
+    return {
+      accounts: await count("SELECT COUNT(*) AS n FROM users WHERE role = 'player'"),
+      cities: await count(`SELECT COUNT(*) AS n FROM cities c
+        JOIN users u ON u.id = c.user_id WHERE u.role = 'player'`),
+      populationTotal: Number(pop.n),
+      alliances: await count('SELECT COUNT(*) AS n FROM alliances'),
+      activeEvents: await count(
+        `SELECT COUNT(*) AS n FROM events WHERE closed_at IS NULL
+         AND starts_at <= ${now()} AND ends_at > ${now()}`),
+      generatedAt: now(),
+      note: 'Contagens reais e agregadas do servidor; nenhum dado pessoal é exposto.',
+    };
+  }
+
+  // ----- Fase 7: métricas de negócio (admin, dados reais) -----
+  async function businessMetrics() {
+    const t = now();
+    const DAY = 24 * 3600 * 1000;
+    const count = async (sql, params = []) => Number((await db.get(sql, params)).n);
+    const meta = await db.get(
+      "SELECT value FROM app_meta WHERE key = 'activity_collection_started_at'");
+    const collectionStartedAt = meta ? Number(meta.value) : null;
+    const collectionAgeDays = collectionStartedAt
+      ? Math.floor((t - collectionStartedAt) / DAY) : 0;
+    const today = dayStr(t);
+    const dayOffset = (days) => dayStr(t - days * DAY);
+    const activeSince = (days) => count(
+      `SELECT COUNT(DISTINCT a.user_id) AS n FROM activity_days a
+       JOIN users u ON u.id = a.user_id WHERE u.role = 'player' AND a.day >= ?`,
+      [dayOffset(days)]);
+    const userDaysSince = (days) => count(
+      `SELECT COUNT(*) AS n FROM activity_days a
+       JOIN users u ON u.id = a.user_id WHERE u.role = 'player' AND a.day >= ?`,
+      [dayOffset(days)]);
+
+    // Retenção por coorte semanal (segunda-feira UTC do cadastro):
+    // % da coorte ativa em algum dia da 2ª semana de conta (dias 7–13).
+    const players = await db.all(
+      "SELECT id, created_at FROM users WHERE role = 'player' ORDER BY created_at");
+    const activity = await db.all('SELECT user_id, day FROM activity_days');
+    const activityByUser = new Map();
+    for (const row of activity) {
+      if (!activityByUser.has(row.user_id)) activityByUser.set(row.user_id, new Set());
+      activityByUser.get(row.user_id).add(row.day);
+    }
+    const cohortsMap = new Map();
+    for (const p of players) {
+      const d = new Date(p.created_at);
+      const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(),
+        d.getUTCDate() - ((d.getUTCDay() + 6) % 7)));
+      const key = monday.toISOString().slice(0, 10);
+      if (!cohortsMap.has(key)) cohortsMap.set(key, []);
+      cohortsMap.get(key).push(p);
+    }
+    const cohorts = [...cohortsMap.entries()]
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-8)
+      .map(([cohortStart, members]) => {
+      const cohortEnd = Date.parse(`${cohortStart}T00:00:00Z`) + 7 * DAY;
+      const mature = cohortEnd + 14 * DAY <= t;
+      const collected = collectionStartedAt !== null
+        && collectionStartedAt <= Date.parse(`${cohortStart}T00:00:00Z`) + 7 * DAY;
+      const sufficient = members.length >= 5 && mature && collected;
+      let retained = 0;
+      if (sufficient) {
+        for (const p of members) {
+          const days = activityByUser.get(p.id) || new Set();
+          for (let offset = 7; offset < 14; offset++) {
+            if (days.has(dayStr(p.created_at + offset * DAY))) { retained += 1; break; }
+          }
+        }
+      }
+      return {
+        cohortStart, size: members.length, sufficient,
+        retainedWeek2: sufficient ? retained : null,
+        retentionWeek2Pct: sufficient
+          ? Math.round((retained / members.length) * 1000) / 10 : null,
+        note: sufficient ? null
+          : 'sem dados suficientes (coorte pequena, recente ou anterior ao início da coleta de atividade)',
+      };
+    });
+
+    const satisfactionAgg = await db.get(
+      'SELECT COUNT(*) AS n, COALESCE(AVG(score),0) AS avgScore FROM satisfaction');
+    const mv = metricsView();
+    return {
+      generatedAt: t,
+      version: BETA_VERSION,
+      collectionStartedAt,
+      collectionNote: collectionStartedAt
+        ? `Coleta leve de atividade (1 registro por conta/dia, sem rastreamento de telas) desde ${new Date(collectionStartedAt).toISOString()}. Períodos anteriores não têm dado de atividade — nada é estimado retroativamente.`
+        : 'Coleta de atividade ainda não iniciada neste servidor.',
+      accounts: {
+        totalPlayers: await count("SELECT COUNT(*) AS n FROM users WHERE role = 'player'"),
+        guests: await count("SELECT COUNT(*) AS n FROM users WHERE role = 'player' AND is_guest = 1"),
+        registered: await count("SELECT COUNT(*) AS n FROM users WHERE role = 'player' AND is_guest = 0"),
+        withCity: await count(`SELECT COUNT(*) AS n FROM cities c
+          JOIN users u ON u.id = c.user_id WHERE u.role = 'player'`),
+        new7d: await count(
+          "SELECT COUNT(*) AS n FROM users WHERE role = 'player' AND created_at >= ?", [t - 7 * DAY]),
+        new30d: await count(
+          "SELECT COUNT(*) AS n FROM users WHERE role = 'player' AND created_at >= ?", [t - 30 * DAY]),
+        note: 'Contas administrativas fora da contagem.',
+      },
+      active: {
+        dau: await activeSince(0),
+        wau7d: await activeSince(6),
+        mau30d: await activeSince(29),
+        sufficient: { dau: collectionStartedAt !== null,
+          wau7d: collectionAgeDays >= 6, mau30d: collectionAgeDays >= 29 },
+        note: collectionAgeDays >= 29
+          ? 'Contas distintas com atividade registrada no período (dia UTC).'
+          : 'sem dados suficientes para o período completo: a coleta de atividade começou nesta versão, então WAU/MAU ainda são parciais (contam só desde o início da coleta).',
+      },
+      sessions: {
+        userDays7d: await userDaysSince(6),
+        userDays30d: await userDaysSince(29),
+        sufficient: collectionAgeDays >= 29,
+        note: 'Sessão aproximada = dia ativo por conta (coleta leve e respeitosa, sem rastrear aberturas individuais). Antes do início da coleta: sem dados suficientes.',
+      },
+      retention: { cohorts,
+        note: 'Retenção da 2ª semana por coorte de cadastro. Coortes pequenas/recentes aparecem como "sem dados suficientes" em vez de percentuais enganosos.' },
+      events: {
+        participants: await count('SELECT COUNT(DISTINCT user_id) AS n FROM event_progress'),
+        participations: await count('SELECT COUNT(*) AS n FROM event_progress'),
+        claims: await count('SELECT COUNT(*) AS n FROM event_progress WHERE claimed_at IS NOT NULL'),
+        activeEvents: await count(
+          `SELECT COUNT(*) AS n FROM events WHERE closed_at IS NULL
+           AND starts_at <= ${t} AND ends_at > ${t}`),
+      },
+      satisfaction: {
+        responses: Number(satisfactionAgg.n),
+        avgScore: Number(satisfactionAgg.n)
+          ? Math.round(Number(satisfactionAgg.avgScore) * 100) / 100 : null,
+        note: Number(satisfactionAgg.n) ? null : 'sem dados suficientes (nenhuma resposta ainda)',
+      },
+      errors: {
+        requestsSinceBoot: mv.requests, errorsSinceBoot: mv.errors,
+        errorRatePct: mv.errorRatePct, routeErrors: mv.routeErrors,
+        syncConflictsSinceBoot: mv.syncConflicts,
+        note: 'Erros HTTP 5xx em memória desde o boot desta instância (não é histórico completo).',
+      },
+      promo: {
+        codes: await count('SELECT COUNT(*) AS n FROM promo_codes'),
+        redemptions: await count('SELECT COUNT(*) AS n FROM promo_redemptions'),
+        pendingCredits: await count(
+          "SELECT COUNT(*) AS n FROM promo_redemptions WHERE status = 'pending'"),
+      },
+      loyalty: {
+        unlocksByMilestone: await db.all(
+          `SELECT milestone_key AS milestoneKey, COUNT(*) AS n
+           FROM loyalty_unlocks GROUP BY milestone_key ORDER BY milestone_key`),
+      },
+    };
+  }
+
   function metricValue(save, metric) {
     const stats = save.stats || {};
     if (metric === 'population') return Math.floor(save.population || 0);
@@ -367,7 +642,91 @@ export async function createApp(options = {}) {
         res.end(readFileSync(file));
         status = 200; return;
       }
-      if (path === '/favicon.ico') { res.writeHead(204); res.end(); status = 204; return; }
+      // ----- Fase 7: PWA instalável + site oficial -----
+      // Manifest/service worker/ícones só fazem sentido via HTTP(S); o
+      // arquivo único aberto do disco não registra nada disso.
+      if (method === 'GET' && path === '/manifest.webmanifest') {
+        const file = join(rootDir, 'public', 'manifest.webmanifest');
+        if (!existsSync(file)) { status = fail(res, 404, 'Manifest não encontrado.'); return; }
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+        res.end(readFileSync(file));
+        status = 200; return;
+      }
+      if (method === 'GET' && path === '/sw.js') {
+        const file = join(rootDir, 'public', 'sw.js');
+        if (!existsSync(file)) { status = fail(res, 404, 'Service worker não encontrado.'); return; }
+        // Sem cache HTTP: o navegador sempre confere se há versão nova.
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Service-Worker-Allowed', '/');
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+        res.end(readFileSync(file, 'utf8').replaceAll('__CE_VERSION__', BETA_VERSION));
+        status = 200; return;
+      }
+      const iconMatch = path.match(/^\/assets\/(icon-192|icon-512|icon-maskable-512|apple-touch-icon)\.png$/);
+      if (method === 'GET' && (iconMatch || path === '/favicon.ico')) {
+        const file = join(rootDir, 'assets',
+          path === '/favicon.ico' ? 'icon-192.png' : `${iconMatch[1]}.png`);
+        if (!existsSync(file)) { status = fail(res, 404, 'Ícone não encontrado.'); return; }
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        res.end(readFileSync(file));
+        status = 200; return;
+      }
+      // Site oficial/landing em /sobre (alias /site).
+      if (method === 'GET' && (path === '/sobre' || path === '/site')) {
+        const file = join(rootDir, 'server', 'landing.html');
+        if (!existsSync(file)) { status = fail(res, 404, 'Página não encontrada.'); return; }
+        res.setHeader('Content-Security-Policy',
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'");
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(readFileSync(file, 'utf8').replaceAll('__CE_VERSION__', BETA_VERSION));
+        status = 200; return;
+      }
+      // Capturas reais do projeto p/ a landing — lista fechada (whitelist):
+      // capturas do painel admin nunca são servidas publicamente.
+      const LANDING_SHOTS = new Set(['02-mapa-cidade.png', '03-menu-construir.png',
+        '30-mapa-terreno-futurista.png', '31-painel-imperio.png',
+        '34-online-aliancas.png', '35-online-marketplace.png']);
+      const shotMatch = path.match(/^\/sobre-assets\/([a-z0-9-]+\.png)$/);
+      if (method === 'GET' && shotMatch && LANDING_SHOTS.has(shotMatch[1])) {
+        const file = join(rootDir, 'screenshots', shotMatch[1]);
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        if (existsSync(file)) {
+          res.writeHead(200, { 'Content-Type': 'image/png' });
+          res.end(readFileSync(file));
+        } else if (LANDING_SHOTS_JPEG[shotMatch[1]]) {
+          // Produção (Render): PNGs não estão no repo (snapshot só leva
+          // texto); serve a captura real embutida em landing-shots.mjs.
+          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+          res.end(Buffer.from(LANDING_SHOTS_JPEG[shotMatch[1]], 'base64'));
+        } else { status = fail(res, 404, 'Captura não encontrada.'); return; }
+        status = 200; return;
+      }
+      // Privacidade/termos renderizados dos documentos do repositório
+      // (fonte única) e página de suporte.
+      if (method === 'GET' && ['/privacidade', '/termos', '/suporte'].includes(path)) {
+        let title; let description; let bodyHtml;
+        if (path === '/suporte') {
+          title = 'Suporte';
+          description = 'Como falar com o suporte do City Empire, recuperar conta e excluir seus dados.';
+          bodyHtml = supportPageBody();
+        } else {
+          const doc = path === '/privacidade' ? 'PRIVACIDADE.md' : 'TERMOS.md';
+          const file = join(rootDir, 'docs', doc);
+          if (!existsSync(file)) { status = fail(res, 404, 'Documento não encontrado.'); return; }
+          title = path === '/privacidade' ? 'Política de Privacidade' : 'Termos de Uso';
+          description = path === '/privacidade'
+            ? 'Coleta mínima, finalidade declarada e controle do jogador no City Empire (LGPD).'
+            : 'Termos de uso do City Empire: conta, conduta, itens virtuais e disponibilidade.';
+          bodyHtml = markdownToHtml(readFileSync(file, 'utf8'));
+        }
+        res.setHeader('Content-Security-Policy',
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'");
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(publicPageHtml({ title, description, bodyHtml, version: BETA_VERSION }));
+        status = 200; return;
+      }
       if (method === 'GET' && path === '/health') {
         let dbOk = true; let schemaVersion = null;
         try {
@@ -376,6 +735,7 @@ export async function createApp(options = {}) {
           schemaVersion = row ? Number(row.v) : null;
         } catch { dbOk = false; }
         status = json(res, dbOk ? 200 : 503, { ok: dbOk, version: BETA_VERSION,
+          minClientVersion: MIN_CLIENT_VERSION,
           environment, database: db.dialect, schemaVersion, serverNow: now(),
           uptimeMs: now() - metrics.startedAt });
         return;
@@ -388,7 +748,17 @@ export async function createApp(options = {}) {
       }
       if (method === 'GET' && path === '/api/version') {
         status = json(res, 200, { version: BETA_VERSION, beta: true, serverNow: now(),
-          features: { googleLogin: false, emailRecovery: false, pushNotifications: false, purchases: false } });
+          // Fase 7 (cross-platform): o cliente compara a própria versão com
+          // estes campos e avisa o jogador quando precisa atualizar.
+          latestClientVersion: BETA_VERSION,
+          minClientVersion: MIN_CLIENT_VERSION,
+          features: { googleLogin: false, emailRecovery: false, pushNotifications: false,
+            purchases: false, pwa: true, landing: true, promoCodes: true, loyalty: true } });
+        return;
+      }
+      // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
+      if (method === 'GET' && path === '/api/public/stats') {
+        status = json(res, 200, await publicStats());
         return;
       }
 
@@ -563,6 +933,13 @@ export async function createApp(options = {}) {
             WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?)`, [user.id, user.id, user.id]),
           tickets: await db.all('SELECT id, kind, subject, status, created_at FROM tickets WHERE user_id = ?', [user.id]),
           notifications: await db.all('SELECT kind, title, body, created_at FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 100', [user.id]),
+          promoRedemptions: await db.all(`SELECT p.code, r.coins, r.gems, r.status,
+            r.created_at AS createdAt, r.applied_at AS appliedAt
+            FROM promo_redemptions r JOIN promo_codes p ON p.id = r.promo_id
+            WHERE r.user_id = ? ORDER BY r.id`, [user.id]),
+          loyalty: await loyaltyView(user),
+          activityDays: await db.all(
+            'SELECT day FROM activity_days WHERE user_id = ? ORDER BY day', [user.id]),
         });
         return;
       }
@@ -595,6 +972,9 @@ export async function createApp(options = {}) {
           // Ordem importa por causa das chaves estrangeiras.
           await db.run('DELETE FROM ticket_messages WHERE ticket_id IN (SELECT id FROM tickets WHERE user_id = ?) OR author_id = ?', [user.id, user.id]);
           await db.run('DELETE FROM city_revisions WHERE user_id = ?', [user.id]);
+          await db.run('DELETE FROM promo_redemptions WHERE user_id = ?', [user.id]);
+          await db.run('DELETE FROM loyalty_unlocks WHERE user_id = ?', [user.id]);
+          await db.run('DELETE FROM activity_days WHERE user_id = ?', [user.id]);
           await db.run('DELETE FROM punishments WHERE user_id = ?', [user.id]);
           await db.run('DELETE FROM satisfaction WHERE user_id = ?', [user.id]);
           await db.run('DELETE FROM experiment_assignments WHERE user_id = ?', [user.id]);
@@ -631,6 +1011,17 @@ export async function createApp(options = {}) {
       }
       if (method === 'POST' && path === '/api/sync') {
         if (!requireUser()) return;
+        // Compatibilidade cliente/servidor: cliente antigo demais não grava
+        // save (426 com instrução clara); nada é sobrescrito. Sem o header
+        // (clientes antigos/testes), o comportamento anterior é mantido.
+        const clientVersion = req.headers['x-client-version'];
+        if (clientVersion && compareVersions(clientVersion, MIN_CLIENT_VERSION) < 0) {
+          status = fail(res, 426,
+            `Sua versão do jogo (${clientVersion}) é antiga demais para sincronizar. Atualize para a versão ${BETA_VERSION} (recarregue a página ou reinstale o app) — sua cidade local continua salva neste aparelho.`,
+            { code: 'client_outdated', minClientVersion: MIN_CLIENT_VERSION,
+              latestClientVersion: BETA_VERSION });
+          return;
+        }
         const idemKey = body.idempotencyKey || req.headers['idempotency-key'];
         const seen = await idempotent(user.id, idemKey);
         if (seen) { status = json(res, seen.status || 200, seen.body); return; }
@@ -670,9 +1061,17 @@ export async function createApp(options = {}) {
         await recordRevision(user.id, revision, check.state, 'sync');
         await refreshEventProgress(user.id, check.state);
         metrics.syncs += 1;
-        const responseBody = { ok: true, revision, summary: { ...check.summary, revision }, serverNow: now() };
+        // Fase 7: créditos promocionais pendentes (resgatados antes de ter
+        // cidade na nuvem) são aplicados agora, uma única vez, e a revisão
+        // final devolvida já inclui esse crédito.
+        const promoApplied = await applyPendingPromoCredits(user.id);
+        const finalRevision = promoApplied.revision || revision;
+        const responseBody = { ok: true, revision: finalRevision,
+          summary: { ...check.summary, revision: finalRevision }, serverNow: now(),
+          ...(promoApplied.applied.length
+            ? { appliedCredits: promoApplied.applied } : {}) };
         await storeIdempotent(user.id, idemKey, { status: 200, body: responseBody });
-        status = json(res, 200, responseBody, { ETag: `"rev-${revision}"` });
+        status = json(res, 200, responseBody, { ETag: `"rev-${finalRevision}"` });
         return;
       }
       if (method === 'GET' && path === '/api/sync/log') {
@@ -749,8 +1148,16 @@ export async function createApp(options = {}) {
         const kind = rankingMatch[1];
         const season = url.searchParams.get('season') || 'geral';
         const rows = await db.all(`SELECT u.id AS userId, u.display_name AS displayName, c.city_name AS cityName,
-            c.${kind} AS value, c.level, c.population FROM cities c JOIN users u ON u.id = c.user_id
+            c.${kind} AS value, c.level, c.population, u.created_at AS accountCreatedAt
+            FROM cities c JOIN users u ON u.id = c.user_id
             WHERE u.public_profile = 1 ORDER BY c.${kind} DESC, c.updated_at ASC LIMIT 50`);
+        // Distintivo de veterano (fidelidade) ao lado do nome no ranking.
+        for (const row of rows) {
+          const loyalty = loyaltyTitleFor(row.accountCreatedAt, now());
+          row.loyaltyTitle = loyalty.title;
+          row.loyaltyBadge = loyalty.badge;
+          delete row.accountCreatedAt;
+        }
         status = json(res, 200, { kind, season, serverNow: now(), ranking: rows });
         return;
       }
@@ -780,7 +1187,10 @@ export async function createApp(options = {}) {
           if (!target.public_profile && targetId !== user.id && !await areFriends(user.id, targetId)) {
             status = fail(res, 403, 'Perfil privado.'); return;
           }
-          status = json(res, 200, { player: publicCitySummary(await cityRow(targetId), target),
+          const targetLoyalty = loyaltyTitleFor(target.created_at, now());
+          status = json(res, 200, { player: {
+              ...publicCitySummary(await cityRow(targetId), target),
+              loyaltyTitle: targetLoyalty.title, loyaltyBadge: targetLoyalty.badge },
             isFriend: await areFriends(user.id, targetId) });
           return;
         }
@@ -1649,6 +2059,144 @@ export async function createApp(options = {}) {
         return;
       }
 
+      // ----- Fase 7: códigos promocionais (jogador) -----
+      if (method === 'POST' && path === '/api/promo/redeem') {
+        if (!requireUser()) return;
+        if (authLimited('promo-redeem', String(user.id))) return;
+        const code = typeof body.code === 'string'
+          ? body.code.trim().toUpperCase() : '';
+        if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)) {
+          status = fail(res, 400, 'Código em formato inválido. Confira e tente de novo.',
+            { code: 'promo_invalid_format' });
+          return;
+        }
+        const outcome = await withPromoLock(async () => {
+          let result = null;
+          await db.transaction(async () => {
+            const promo = await db.get('SELECT * FROM promo_codes WHERE code = ?', [code]);
+            if (!promo) {
+              result = { status: 404, error: 'Código não encontrado. Confira se digitou certo.',
+                code: 'promo_not_found' };
+              return;
+            }
+            const existing = await db.get(
+              'SELECT * FROM promo_redemptions WHERE promo_id = ? AND user_id = ?',
+              [promo.id, user.id]);
+            if (existing) {
+              // Idempotente: resgatar de novo não credita duas vezes.
+              result = { status: 200, duplicate: true, promo,
+                redemptionStatus: existing.status,
+                reward: { coins: existing.coins, gems: existing.gems } };
+              return;
+            }
+            const promoStatus = promoStatusOf(promo);
+            if (promoStatus === 'desativado') {
+              result = { status: 409, error: 'Este código foi desativado.', code: 'promo_inactive' };
+              return;
+            }
+            if (promoStatus === 'agendado') {
+              result = { status: 409, error: 'Este código ainda não começou a valer.',
+                code: 'promo_not_started' };
+              return;
+            }
+            if (promoStatus === 'expirado') {
+              result = { status: 410, error: 'Este código já expirou.', code: 'promo_expired' };
+              return;
+            }
+            const inc = await db.run(
+              `UPDATE promo_codes SET used_count = used_count + 1
+               WHERE id = ? AND (max_uses IS NULL OR used_count < max_uses)`, [promo.id]);
+            if (!inc.changes) {
+              result = { status: 409, error: 'Este código já atingiu o limite de resgates.',
+                code: 'promo_exhausted' };
+              return;
+            }
+            const info = await db.run(
+              `INSERT INTO promo_redemptions (promo_id, user_id, coins, gems, status, created_at)
+               VALUES (?, ?, ?, ?, 'pending', ?)`,
+              [promo.id, user.id, promo.coins, promo.gems, now()]);
+            result = { status: 201, promo, redemptionId: Number(info.lastInsertRowid),
+              reward: { coins: promo.coins, gems: promo.gems } };
+          });
+          return result;
+        });
+        if (outcome.error) {
+          await audit(db, user.id, 'promo.redeem.rejected', `${code}: ${outcome.code}`);
+          status = fail(res, outcome.status, outcome.error, { code: outcome.code });
+          return;
+        }
+        if (outcome.duplicate) {
+          // Se ainda estava pendente e agora há cidade, aplica neste toque.
+          const appliedNow = outcome.redemptionStatus === 'pending'
+            ? await applyPendingPromoCredits(user.id) : { applied: [], revision: null };
+          status = json(res, 200, { ok: true, duplicate: true, code,
+            reward: outcome.reward,
+            status: appliedNow.applied.length ? 'applied' : outcome.redemptionStatus,
+            revision: appliedNow.revision,
+            note: 'Você já resgatou este código; nenhuma recompensa foi duplicada.' });
+          return;
+        }
+        await audit(db, user.id, 'promo.redeem',
+          `${code}: 🪙${outcome.reward.coins} 💎${outcome.reward.gems}`);
+        const appliedNow = await applyPendingPromoCredits(user.id);
+        const wasApplied = appliedNow.applied.some((a) => a.id === outcome.redemptionId);
+        await notify(db, user.id, 'reward', 'Código promocional resgatado',
+          `Você resgatou ${code}: 🪙 ${outcome.reward.coins} · 💎 ${outcome.reward.gems}.`);
+        status = json(res, 201, { ok: true, code, reward: outcome.reward,
+          status: wasApplied ? 'applied' : 'pending',
+          revision: appliedNow.revision,
+          note: wasApplied
+            ? 'Recompensa creditada na sua cidade da nuvem. Baixe a cidade para ver o saldo.'
+            : 'Recompensa guardada: ela entra na sua cidade na próxima sincronização.' });
+        return;
+      }
+      if (method === 'GET' && path === '/api/promo/mine') {
+        if (!requireUser()) return;
+        status = json(res, 200, { redemptions: await db.all(
+          `SELECT p.code, r.coins, r.gems, r.status, r.created_at AS createdAt,
+                  r.applied_at AS appliedAt
+           FROM promo_redemptions r JOIN promo_codes p ON p.id = r.promo_id
+           WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 50`, [user.id]) });
+        return;
+      }
+
+      // ----- Fase 7: fidelidade saudável (jogador) -----
+      if (method === 'GET' && path === '/api/me/loyalty') {
+        if (!requireUser()) return;
+        status = json(res, 200, { loyalty: await loyaltyView(user) });
+        return;
+      }
+      if (method === 'PUT' && path === '/api/me/loyalty') {
+        if (!requireUser()) return;
+        const loyalty = computeLoyalty(user.created_at, now());
+        let titleKey = user.loyalty_title_key || null;
+        let cosmetic = user.loyalty_cosmetic || null;
+        if (body.titleKey !== undefined) {
+          if (body.titleKey === null) titleKey = null;
+          else if (loyalty.achieved.some((m) => m.key === body.titleKey)) titleKey = body.titleKey;
+          else {
+            status = fail(res, 400, 'Esse título ainda não foi conquistado.',
+              { code: 'loyalty_title_locked' });
+            return;
+          }
+        }
+        if (body.cosmetic !== undefined) {
+          if (body.cosmetic === null) cosmetic = null;
+          else if (loyalty.cosmetics.some((c) => c.id === body.cosmetic)) cosmetic = body.cosmetic;
+          else {
+            status = fail(res, 400, 'Esse cosmético ainda não foi desbloqueado.',
+              { code: 'loyalty_cosmetic_locked' });
+            return;
+          }
+        }
+        await db.run('UPDATE users SET loyalty_title_key = ?, loyalty_cosmetic = ? WHERE id = ?',
+          [titleKey, cosmetic, user.id]);
+        await audit(db, user.id, 'loyalty.equip', `${titleKey || 'auto'}:${cosmetic || '-'}`);
+        const fresh = await db.get('SELECT * FROM users WHERE id = ?', [user.id]);
+        status = json(res, 200, { ok: true, loyalty: await loyaltyView(fresh) });
+        return;
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -1674,6 +2222,87 @@ export async function createApp(options = {}) {
         if (method === 'GET' && path === '/api/admin/metrics') {
           await checkAlerts(true);
           status = json(res, 200, metricsView());
+          return;
+        }
+        // ----- Fase 7: métricas de negócio + códigos promocionais -----
+        if (method === 'GET' && path === '/api/admin/business-metrics') {
+          status = json(res, 200, await businessMetrics());
+          return;
+        }
+        if (method === 'GET' && path === '/api/admin/promo') {
+          const codes = await db.all('SELECT * FROM promo_codes ORDER BY id DESC LIMIT 100');
+          status = json(res, 200, {
+            codes: codes.map(promoView),
+            recentRedemptions: await db.all(
+              `SELECT p.code, u.display_name AS userName, r.coins, r.gems, r.status,
+                      r.created_at AS createdAt, r.applied_at AS appliedAt
+               FROM promo_redemptions r
+               JOIN promo_codes p ON p.id = r.promo_id
+               JOIN users u ON u.id = r.user_id
+               ORDER BY r.id DESC LIMIT 50`),
+          });
+          return;
+        }
+        if (method === 'POST' && path === '/api/admin/promo') {
+          let code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+          if (!code) {
+            const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+            code = 'CE-' + Array.from({ length: 6 },
+              () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+          }
+          const coins = Math.floor(Number(body.coins) || 0);
+          const gems = Math.floor(Number(body.gems) || 0);
+          const maxUses = body.maxUses === null || body.maxUses === undefined || body.maxUses === ''
+            ? null : Math.floor(Number(body.maxUses));
+          const startsAt = body.startsAt ? Number(body.startsAt) : null;
+          const expiresAt = body.expiresAt ? Number(body.expiresAt) : null;
+          if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)) {
+            status = fail(res, 400, 'Código precisa de 3–32 caracteres (letras, números, - ou _).');
+            return;
+          }
+          if (coins < 0 || gems < 0 || (coins === 0 && gems === 0)
+              || coins > 1_000_000 || gems > 10_000) {
+            status = fail(res, 400,
+              'Recompensa precisa de moedas (até 1.000.000) e/ou gemas (até 10.000), pelo menos uma maior que zero.');
+            return;
+          }
+          if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1)) {
+            status = fail(res, 400, 'Limite de usos precisa ser um inteiro positivo ou vazio (ilimitado).');
+            return;
+          }
+          if ((startsAt !== null && !Number.isFinite(startsAt))
+              || (expiresAt !== null && !Number.isFinite(expiresAt))
+              || (startsAt !== null && expiresAt !== null && expiresAt <= startsAt)) {
+            status = fail(res, 400, 'Janela de validade inválida (início precisa ser antes do fim).');
+            return;
+          }
+          if (await db.get('SELECT 1 FROM promo_codes WHERE code = ?', [code])) {
+            status = fail(res, 409, 'Já existe um código com esse nome.');
+            return;
+          }
+          const info = await db.run(
+            `INSERT INTO promo_codes (code, description, coins, gems, max_uses,
+                starts_at, expires_at, active, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+            [code, String(body.description || '').slice(0, 200), coins, gems, maxUses,
+             startsAt, expiresAt, user.id, now()]);
+          await audit(db, user.id, 'admin.promo.create',
+            `${code}: 🪙${coins} 💎${gems} max=${maxUses ?? '∞'}`);
+          const created = await db.get('SELECT * FROM promo_codes WHERE id = ?',
+            [info.lastInsertRowid]);
+          status = json(res, 201, { ok: true, promo: promoView(created) });
+          return;
+        }
+        const promoToggle = path.match(/^\/api\/admin\/promo\/(\d+)\/(deactivate|activate)$/);
+        if (method === 'POST' && promoToggle) {
+          const promo = await db.get('SELECT * FROM promo_codes WHERE id = ?',
+            [Number(promoToggle[1])]);
+          if (!promo) { status = fail(res, 404, 'Código não encontrado.'); return; }
+          const active = promoToggle[2] === 'activate' ? 1 : 0;
+          await db.run('UPDATE promo_codes SET active = ? WHERE id = ?', [active, promo.id]);
+          await audit(db, user.id, `admin.promo.${promoToggle[2]}`, promo.code);
+          const fresh = await db.get('SELECT * FROM promo_codes WHERE id = ?', [promo.id]);
+          status = json(res, 200, { ok: true, promo: promoView(fresh) });
           return;
         }
         if (method === 'GET' && path === '/api/admin/ops') {
@@ -2085,6 +2714,11 @@ export async function createApp(options = {}) {
 
 async function seed(db, options) {
   const t = now();
+  // Fase 7: marca o início da coleta leve de atividade (activity_days).
+  // Só grava na primeira vez — as métricas de negócio usam esta data para
+  // rotular honestamente os períodos "sem dados suficientes".
+  await db.run(`INSERT OR IGNORE INTO app_meta (key, value)
+    VALUES ('activity_collection_started_at', ?)`, [String(t)]);
   // Admin inicial SOMENTE por variável de ambiente (nunca senha padrão no código).
   const adminEmail = options.adminEmail || process.env.ADMIN_EMAIL;
   const adminPassword = options.adminPassword || process.env.ADMIN_PASSWORD;
@@ -2094,6 +2728,11 @@ async function seed(db, options) {
       await db.run(`INSERT INTO users (email, password_hash, display_name, role, consent_at, created_at)
         VALUES (?, ?, 'Administração', 'admin', ?, ?)`, [adminEmail.toLowerCase(), hashPassword(adminPassword), t, t]);
       console.log(JSON.stringify({ level: 'info', msg: 'admin criado a partir de ADMIN_EMAIL' }));
+    } else if (existing.role === 'admin') {
+      // ADMIN_PASSWORD presente no boot = redefinição controlada pelo dono da
+      // infraestrutura: atualiza a senha do admin. Remova a variável depois.
+      await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(adminPassword), existing.id]);
+      console.log(JSON.stringify({ level: 'info', msg: 'senha do admin redefinida a partir de ADMIN_PASSWORD' }));
     }
   }
   if (!await db.get('SELECT 1 FROM news LIMIT 1')) {

@@ -1,6 +1,33 @@
 # City Empire — Histórico de alterações
 
-## 1.1.1-beta — Fase 6, operação contínua (13/12/2026, não publicada)
+## 1.2.0-beta — Fase 7, expansão comercial e multiplataforma (14/12/2026)
+- PWA instalável: manifest + service worker (network-first p/ HTML, API e
+  admin nunca cacheados), ícones maskable/apple, botão de instalação.
+- Site oficial em /sobre (alias /site) com capturas reais, notícias,
+  eventos, rankings públicos, estatísticas agregadas honestas e páginas
+  /privacidade, /termos e /suporte.
+- Códigos promocionais reais (admin cria/desativa; um resgate por conta,
+  validade/limite/idempotência testados, auditado) — schema v5 aditivo.
+- Programa de fidelidade saudável: marcos 7/30/90/180/365 dias e
+  aniversários, títulos de veterano e cosméticos exclusivos, sem pagamento.
+- Cross-platform: mensagem clara de conflito entre aparelhos e gate de
+  versão cliente/servidor (sync antigo recebe 426 sem gravar).
+- Métricas de negócio no admin a partir de dados reais, com "sem dados
+  suficientes" onde não há dado; coleta leve de atividade (1 registro/dia).
+- docs/FASE7.md (auditoria, multiplataforma, i18n, marketing/criadores,
+  projeções com premissas, PI/INPI, roadmap) e kit em marketing/.
+- 123 testes automatizados (109 + 14 novos).
+
+## 1.1.1-beta — DEPLOY (14/12/2026, no ar)
+- Publicado em https://city-empire-6o3n.onrender.com (Render free,
+  Virgínia) com banco Neon Postgres (aws-us-east-1); código em
+  https://github.com/JoaoDaniel-eng/City-empire (público, autorizado).
+- Verificado em produção: health, cadastro, sync, eventos, rankings,
+  admin e exclusão de conta de teste. 109 testes locais passando.
+- ADMIN_PASSWORD presente num boot redefine a senha do admin (mecanismo
+  de recuperação do dono da infraestrutura); variável removida após o boot.
+
+## 1.1.1-beta — Fase 6, operação contínua (13/12/2026)
 - Monitoramento: /health aprofundado, métricas com p95/erros por rota,
   alertas por limiar configurável com webhook opcional, painel admin de
   operação (ambiente, banco, alertas, backups, telemetria, satisfação,
@@ -14,7 +41,7 @@
   calendário de conteúdo semeado (semanal/mensal/sazonal/comunidade).
 - Documentação: OPERACAO, RECUPERACAO, RELEASES, CALENDARIO-CONTEUDO,
   ROADMAP e MANUAL-ADMIN. Schema do banco v4 (migração aditiva).
-- 109 testes automatizados. Sem deploy: nada disso está em produção.
+- 109 testes automatizados.
 
 ## 1.1.0-beta — Fase 5, módulos 5.1 + 5.2 (13/12/2026, não publicada)
 - Império local: até 4 cidades com especialização, tema, emblema e terreno

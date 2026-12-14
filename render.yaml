@@ -9,7 +9,7 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: npm install && npm run build
+    buildCommand: npm install && npm run assets && npm run build
     startCommand: npm run server
     healthCheckPath: /health
     envVars:

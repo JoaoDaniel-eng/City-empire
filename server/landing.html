@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Empire — Construa seu império | Jogo de cidade offline e online</title>
+<meta name="description" content="City Empire é um Idle Tycoon + City Builder: 53 prédios, até 4 cidades, progresso offline, alianças, mercado entre jogadores, eventos e rankings. Jogue grátis no navegador e instale como aplicativo.">
+<meta name="theme-color" content="#1971c2">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="City Empire">
+<meta property="og:title" content="City Empire — Construa seu império">
+<meta property="og:description" content="Construa uma cidadezinha, faça ela crescer e transforme em um império de até 4 cidades. Joga offline; alianças, mercado e rankings online são opcionais.">
+<meta property="og:image" content="/assets/icon-512.png">
+<meta property="og:url" content="/sobre">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="City Empire — Construa seu império">
+<meta name="twitter:description" content="53 prédios, até 4 cidades, offline e online. Jogue grátis no navegador.">
+<meta name="twitter:image" content="/assets/icon-512.png">
+<style>
+  :root { --blue:#1971c2; --dark:#1e3a5f; --green:#2f9e44; --gold:#f08c00; --bg:#f4f9f4; --card:#fff; --text:#1e293b; --muted:#64748b; }
+  * { box-sizing:border-box; }
+  html, body { overflow-x:hidden; }
+  img { max-width:100%; height:auto; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  a { color:var(--blue); }
+  header { background:linear-gradient(135deg,var(--dark),var(--blue)); color:#fff; }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 18px; }
+  nav { display:flex; align-items:center; gap:16px; padding:14px 0; flex-wrap:wrap; }
+  nav .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:20px; color:#fff; text-decoration:none; }
+  nav .logo img { width:40px; height:40px; border-radius:9px; }
+  nav .links { margin-left:auto; display:flex; gap:14px; flex-wrap:wrap; }
+  nav .links a { color:#dbeafe; text-decoration:none; font-weight:600; font-size:15px; }
+  nav .links a:hover { color:#fff; text-decoration:underline; }
+  .hero { display:grid; grid-template-columns:1.15fr .85fr; gap:28px; align-items:center; padding:34px 0 44px; }
+  .hero h1 { font-size:clamp(34px,6vw,56px); line-height:1.05; margin:0 0 14px; }
+  .hero h1 span { color:#ffd43b; }
+  .hero p.lead { font-size:clamp(16px,2.4vw,20px); color:#e0f2fe; margin:0 0 22px; }
+  .cta { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .btn { display:inline-block; background:var(--green); color:#fff; font-weight:800; font-size:18px;
+    padding:14px 28px; border-radius:14px; text-decoration:none; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .btn:hover { background:#37b24d; }
+  .btn.secondary { background:rgba(255,255,255,.14); box-shadow:none; border:2px solid rgba(255,255,255,.5); font-size:16px; padding:12px 20px; }
+  .badges { display:flex; gap:8px; flex-wrap:wrap; margin-top:20px; }
+  .badges span { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35);
+    padding:5px 12px; border-radius:999px; font-size:13.5px; font-weight:600; }
+  .hero-shot { text-align:center; }
+  .hero-shot img { width:min(262px,78vw); height:auto; border-radius:26px; border:6px solid rgba(255,255,255,.85);
+    box-shadow:0 18px 44px rgba(0,0,0,.35); }
+  .hero-shot figcaption { color:#bfdbfe; font-size:13px; margin-top:10px; }
+  section { padding:36px 0 6px; }
+  h2 { font-size:clamp(24px,4vw,32px); margin:0 0 8px; color:var(--dark); }
+  .sub { color:var(--muted); margin:0 0 20px; max-width:720px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat { background:var(--card); border-radius:16px; padding:18px; text-align:center; box-shadow:0 2px 10px rgba(30,58,95,.08); }
+  .stat b { display:block; font-size:30px; color:var(--blue); }
+  .stat span { color:var(--muted); font-size:14px; font-weight:600; }
+  .note { color:var(--muted); font-size:13.5px; margin-top:10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .card { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 2px 10px rgba(30,58,95,.08); }
+  .card .emoji { font-size:30px; }
+  .card h3 { margin:8px 0 6px; font-size:18px; color:var(--dark); }
+  .card p { margin:0; color:#475569; font-size:15px; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  .shots figure { margin:0; text-align:center; }
+  .shots img { width:100%; max-width:240px; height:auto; border-radius:18px; box-shadow:0 8px 24px rgba(30,58,95,.18); }
+  .shots figcaption { color:var(--muted); font-size:13.5px; margin-top:8px; font-weight:600; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .news-item, .rank-item { padding:10px 0; border-bottom:1px solid #e2e8f0; }
+  .news-item:last-child, .rank-item:last-child { border-bottom:0; }
+  .news-item b, .rank-item b { color:var(--dark); }
+  .news-item .when, .rank-item .meta { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; background:#e7f5ff; color:var(--blue); font-size:12px; font-weight:700;
+    padding:2px 9px; border-radius:999px; margin-right:6px; }
+  .faq details { background:var(--card); border-radius:14px; padding:14px 18px; margin-bottom:10px;
+    box-shadow:0 2px 10px rgba(30,58,95,.08); }
+  .faq summary { font-weight:700; color:var(--dark); cursor:pointer; }
+  .faq p { color:#475569; margin:8px 0 2px; }
+  .final-cta { text-align:center; background:linear-gradient(135deg,var(--dark),var(--blue));
+    color:#fff; border-radius:22px; padding:36px 20px; margin:36px 0; }
+  .final-cta h2 { color:#fff; }
+  .final-cta p { color:#dbeafe; max-width:560px; margin:0 auto 20px; }
+  footer { border-top:1px solid #e2e8f0; margin-top:30px; padding:24px 0 40px; color:var(--muted); font-size:14px; }
+  footer .links { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:10px; }
+  footer a { font-weight:600; text-decoration:none; }
+  @media (max-width:760px) {
+    .hero { grid-template-columns:1fr; padding-top:22px; }
+    .two { grid-template-columns:1fr; }
+    nav .links { margin-left:0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav aria-label="Principal">
+      <a class="logo" href="/sobre"><img src="/assets/icon-192.png" alt="Ícone do City Empire"> City Empire</a>
+      <div class="links">
+        <a href="/">▶️ Jogar</a>
+        <a href="#funcionalidades">O jogo</a>
+        <a href="#noticias">Notícias</a>
+        <a href="#rankings">Rankings</a>
+        <a href="/suporte">Suporte</a>
+      </div>
+    </nav>
+    <div class="hero">
+      <div>
+        <h1>Construa uma cidadezinha.<br>Transforme em <span>império</span>. 🏙️</h1>
+        <p class="lead">City Empire é um jogo de construção e simulação para celular e navegador:
+        erga prédios, cuide da população, expanda para até 4 cidades e — se quiser — junte-se a
+        alianças, negocie no mercado entre jogadores e dispute rankings. Sem conta, o jogo
+        funciona 100% offline no seu aparelho.</p>
+        <div class="cta">
+          <a class="btn" href="/">▶️ Jogar agora, grátis</a>
+          <a class="btn secondary" href="#instalar">📲 Instalar como app</a>
+        </div>
+        <div class="badges">
+          <span>🏗️ 53 prédios</span><span>👑 até 4 cidades</span><span>📴 joga offline</span>
+          <span>🛡️ alianças online</span><span>🏪 mercado entre jogadores</span><span>🌎 PT · EN · ES</span>
+        </div>
+      </div>
+      <figure class="hero-shot">
+        <img src="/sobre-assets/02-mapa-cidade.png" alt="Captura real do jogo: mapa isométrico de uma cidade em crescimento" width="780" height="1688">
+        <figcaption>Captura real do jogo (beta __CE_VERSION__)</figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="stats-title">
+    <h2 id="stats-title">O império em números reais</h2>
+    <p class="sub">Contagens reais e agregadas do servidor neste momento — sem inflar e sem
+    expor dados pessoais. O jogo está em beta, então os números ainda são de uma comunidade
+    começando.</p>
+    <div class="stats" id="public-stats">
+      <div class="stat"><b>…</b><span>contas de jogadores</span></div>
+      <div class="stat"><b>…</b><span>cidades na nuvem</span></div>
+      <div class="stat"><b>…</b><span>população total</span></div>
+      <div class="stat"><b>…</b><span>alianças</span></div>
+    </div>
+    <p class="note" id="stats-note">Carregando estatísticas do servidor…</p>
+  </section>
+
+  <section id="funcionalidades" aria-labelledby="features-title">
+    <h2 id="features-title">O que tem no jogo</h2>
+    <p class="sub">Só funcionalidades que já existem e funcionam nesta versão.</p>
+    <div class="grid">
+      <div class="card"><div class="emoji">🏗️</div><h3>53 prédios, 8 categorias</h3>
+        <p>Residências, comércio, indústria, serviços, lazer, infraestrutura, monumentos e a era
+        futurista — cada um com custo, tempo de construção, empregos, energia e evolução até o nível 5.</p></div>
+      <div class="card"><div class="emoji">👑</div><h3>Império de até 4 cidades</h3>
+        <p>Funde novas cidades com nome, emblema, especialização e tema próprios, tesouro
+        compartilhado e comércio interno entre elas.</p></div>
+      <div class="card"><div class="emoji">📴</div><h3>Offline de verdade</h3>
+        <p>Sem internet e sem conta, a cidade continua produzindo no seu aparelho, com progresso
+        ao reabrir. A nuvem é opcional, para sincronizar entre dispositivos.</p></div>
+      <div class="card"><div class="emoji">🛡️</div><h3>Alianças e diplomacia</h3>
+        <p>Crie ou entre numa aliança, cumpra missões coletivas e defina relações de aliança,
+        neutralidade ou rivalidade — sem destruir a cidade de ninguém.</p></div>
+      <div class="card"><div class="emoji">🏪</div><h3>Mercado entre jogadores</h3>
+        <p>Publique ofertas de matéria-prima e produtos da sua cidade sincronizada e negocie com
+        outros prefeitos, com taxa comercial transparente.</p></div>
+      <div class="card"><div class="emoji">🎉</div><h3>Eventos, ligas e rankings</h3>
+        <p>Eventos online pelo relógio do servidor, ligas por temporada com promoção e
+        rebaixamento, e rankings de nível, população e desenvolvimento.</p></div>
+      <div class="card"><div class="emoji">🚀</div><h3>Era futurista e espaço</h3>
+        <p>Centro de IA, fábrica robótica, fusão, centro espacial e missões espaciais com
+        recompensas para cidades avançadas.</p></div>
+      <div class="card"><div class="emoji">🧑‍💼</div><h3>Gestores, missões e crises</h3>
+        <p>Contrate gestores com habilidades reais, complete missões diárias e semanais e decida
+        como sua cidade reage às crises.</p></div>
+      <div class="card"><div class="emoji">🤝</div><h3>Sem pegadinha</h3>
+        <p>Sem anúncios forçados e sem pay-to-win abusivo. Compras dentro do jogo ainda
+        <b>não estão ativas</b> nesta versão — todo o conteúdo essencial é acessível jogando.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="shots-title">
+    <h2 id="shots-title">Capturas reais</h2>
+    <p class="sub">Telas do próprio jogo, sem montagem.</p>
+    <div class="shots">
+      <figure><img src="/sobre-assets/30-mapa-terreno-futurista.png" alt="Cidade com terreno procedural e prédios futuristas" loading="lazy"><figcaption>Terreno e era futurista</figcaption></figure>
+      <figure><img src="/sobre-assets/31-painel-imperio.png" alt="Painel do Império com várias cidades" loading="lazy"><figcaption>Painel do Império</figcaption></figure>
+      <figure><img src="/sobre-assets/34-online-aliancas.png" alt="Tela online de alianças" loading="lazy"><figcaption>Alianças online</figcaption></figure>
+      <figure><img src="/sobre-assets/35-online-marketplace.png" alt="Tela do mercado entre jogadores" loading="lazy"><figcaption>Mercado entre jogadores</figcaption></figure>
+    </div>
+  </section>
+
+  <div class="two">
+    <section id="noticias" aria-labelledby="news-title">
+      <h2 id="news-title">📰 Notícias e eventos</h2>
+      <p class="sub">Direto do servidor do jogo.</p>
+      <div class="card" id="news-list"><p class="note">Carregando notícias…</p></div>
+      <div class="card" id="events-list" style="margin-top:14px"><p class="note">Carregando eventos…</p></div>
+    </section>
+    <section id="rankings" aria-labelledby="ranking-title">
+      <h2 id="ranking-title">🏆 Ranking de prefeitos</h2>
+      <p class="sub">Cidades sincronizadas e validadas pelo servidor. Perfis privados não aparecem.</p>
+      <div class="card" id="ranking-list"><p class="note">Carregando ranking…</p></div>
+    </section>
+  </div>
+
+  <section id="instalar" aria-labelledby="install-title">
+    <h2 id="install-title">📲 Instale como aplicativo</h2>
+    <p class="sub">O City Empire é um PWA: dá para instalar na tela inicial, abrir em tela cheia
+    e jogar offline, sem baixar nada de loja.</p>
+    <div class="grid">
+      <div class="card"><h3>Android (Chrome)</h3><p>Abra o jogo, toque no menu <b>⋮</b> e em
+        <b>“Instalar aplicativo”</b> — ou use o botão “Instalar app” que aparece na tela inicial
+        do jogo quando o navegador oferece.</p></div>
+      <div class="card"><h3>iPhone/iPad (Safari)</h3><p>Abra o jogo, toque em <b>Compartilhar</b>
+        e em <b>“Adicionar à Tela de Início”</b>.</p></div>
+      <div class="card"><h3>Computador (Chrome/Edge)</h3><p>Abra o jogo e clique no ícone de
+        instalação na barra de endereço.</p></div>
+    </div>
+  </section>
+
+  <section class="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Perguntas frequentes</h2>
+    <details><summary>Preciso criar conta para jogar?</summary>
+      <p>Não. O jogo completo funciona offline, sem conta. A conta (ou o modo convidado) serve
+      para sincronizar a cidade na nuvem, participar de alianças, mercado, eventos e rankings.</p></details>
+    <details><summary>É grátis? Tem compras ou anúncios?</summary>
+      <p>É grátis nesta fase beta. Não há anúncios forçados e as compras dentro do jogo ainda
+      não estão ativas. Se um dia entrarem, serão opcionais e sem bloquear o progresso.</p></details>
+    <details><summary>Funciona sem internet?</summary>
+      <p>Sim. Depois de abrir uma vez (ou instalar o app), o jogo abre e joga offline; sua cidade
+      fica salva no aparelho e sincroniza quando a conexão voltar, se você tiver conta.</p></details>
+    <details><summary>Troquei de celular. Perco minha cidade?</summary>
+      <p>Com conta vinculada a um e-mail, basta entrar no aparelho novo e baixar a cidade da
+      nuvem. Se os dois aparelhos tiverem versões diferentes, o jogo mostra as duas e você
+      escolhe qual vale — nada é sobrescrito em silêncio.</p></details>
+    <details><summary>Como falo com o suporte?</summary>
+      <p>Dentro do jogo, em <b>Online → Suporte</b>, ou veja a página de <a href="/suporte">suporte</a>.</p></details>
+  </section>
+
+  <div class="final-cta">
+    <h2>Sua cidade está esperando, prefeito! 🏛️</h2>
+    <p>Comece com a prefeitura, a primeira residência e o primeiro mercado — o resto é com você.</p>
+    <a class="btn" href="/">▶️ Jogar City Empire</a>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="/">Jogar</a>
+      <a href="/privacidade">Privacidade</a>
+      <a href="/termos">Termos de uso</a>
+      <a href="/suporte">Suporte</a>
+    </div>
+    <p>City Empire · versão __CE_VERSION__ (beta) · Feito para jogar no navegador e instalar como
+    aplicativo. Estatísticas desta página são contagens reais e agregadas do servidor.</p>
+  </div>
+</footer>
+
+<script>
+'use strict';
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fmt(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+function getJson(path) {
+  return fetch(path).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+
+getJson('/api/public/stats').then(function (s) {
+  var box = document.getElementById('public-stats');
+  box.innerHTML =
+    '<div class="stat"><b>' + fmt(s.accounts) + '</b><span>contas de jogadores</span></div>' +
+    '<div class="stat"><b>' + fmt(s.cities) + '</b><span>cidades na nuvem</span></div>' +
+    '<div class="stat"><b>' + fmt(s.populationTotal) + '</b><span>população total</span></div>' +
+    '<div class="stat"><b>' + fmt(s.alliances) + '</b><span>alianças</span></div>';
+  document.getElementById('stats-note').textContent =
+    'Números reais do servidor, atualizados em ' +
+    new Date(s.generatedAt).toLocaleString('pt-BR') +
+    '. Só contagens agregadas — nenhum dado pessoal é exibido.';
+}).catch(function () {
+  document.getElementById('stats-note').textContent =
+    'Estatísticas indisponíveis agora (o servidor pode estar acordando). O jogo offline continua normalmente.';
+});
+
+getJson('/api/news').then(function (data) {
+  var box = document.getElementById('news-list');
+  var kinds = { news: 'Notícia', update: 'Atualização', maintenance: 'Manutenção' };
+  if (!data.news.length) { box.innerHTML = '<p class="note">Nenhuma notícia publicada ainda.</p>'; return; }
+  box.innerHTML = data.news.slice(0, 5).map(function (n) {
+    return '<div class="news-item"><span class="tag">' + esc(kinds[n.kind] || 'Notícia') + '</span>' +
+      '<b>' + esc(n.title) + '</b><br>' + esc(n.body) +
+      '<br><span class="when">' + new Date(n.publishedAt).toLocaleDateString('pt-BR') + '</span></div>';
+  }).join('');
+}).catch(function () {
+  document.getElementById('news-list').innerHTML = '<p class="note">Notícias indisponíveis agora.</p>';
+});
+
+getJson('/api/events').then(function (data) {
+  var box = document.getElementById('events-list');
+  var visible = data.events.filter(function (e) { return e.status !== 'closed'; }).slice(0, 3);
+  if (!visible.length) { box.innerHTML = '<p class="note">Nenhum evento ativo ou programado agora.</p>'; return; }
+  box.innerHTML = '<h3 style="margin-top:0">🎉 Eventos</h3>' + visible.map(function (e) {
+    var when = e.status === 'active'
+      ? 'Ativo até ' + new Date(e.endsAt).toLocaleString('pt-BR')
+      : 'Começa em ' + new Date(e.startsAt).toLocaleString('pt-BR');
+    return '<div class="news-item"><b>' + esc(e.title) + '</b><br>' + esc(e.description) +
+      '<br><span class="when">' + when + ' · recompensa 🪙 ' + fmt(e.reward.coins) +
+      ' · 💎 ' + fmt(e.reward.gems) + '</span></div>';
+  }).join('');
+}).catch(function () {
+  document.getElementById('events-list').innerHTML = '<p class="note">Eventos indisponíveis agora.</p>';
+});
+
+getJson('/api/rankings/level').then(function (data) {
+  var box = document.getElementById('ranking-list');
+  if (!data.ranking.length) {
+    box.innerHTML = '<p class="note">Nenhuma cidade sincronizada ainda. Seja a primeira do ranking!</p>';
+    return;
+  }
+  var medals = ['🥇', '🥈', '🥉'];
+  box.innerHTML = data.ranking.slice(0, 10).map(function (row, i) {
+    return '<div class="rank-item">' + (medals[i] || (i + 1) + '.') + ' <b>' + esc(row.cityName) +
+      '</b> <span class="meta">de ' + esc(row.displayName) + ' · nível ' + fmt(row.level) +
+      ' · 👥 ' + fmt(row.population) + '</span></div>';
+  }).join('');
+}).catch(function () {
+  document.getElementById('ranking-list').innerHTML = '<p class="note">Ranking indisponível agora.</p>';
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(function () { /* PWA é opcional */ });
+}
+</script>
+</body>
+</html>
