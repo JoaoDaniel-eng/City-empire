@@ -1,5 +1,33 @@
 # City Empire — Histórico de alterações
 
+## 1.23.0-beta — Fase 28, economia/sociedade/governança universal (15/12/2026)
+- **Camada universal sobre o existente** (mercados F10/F11, comércio
+  regional F25, organizações/legislação F24, governos regionais F21,
+  sociedade F17, economia/dívida F8, civilizações F15/F27), sem
+  segundo jogo nem catálogo duplicado.
+- **Mercados inter-regionais** 9 regiões × 6 mercadorias com oferta,
+  demanda, preços, volume, logística por distância, taxas,
+  restrições, dependência, concorrência e oportunidades; compra/
+  venda com conservação testada e sinks declarados; inflação
+  limitada por construção (índice em [0,5; 2]).
+- **Integração econômica**: 7 tipos de acordo (tratado, fornecimento,
+  contrato longo, investimento estrangeiro, projeto compartilhado,
+  mercado integrado, bloco econômico), crédito com taxa por risco,
+  tarifas limitadas a 25% e sanções abstratas com teto coordenado de
+  15% — benefícios e riscos declarados.
+- **Governança federada** em 7 níveis com responsabilidades,
+  orçamento e competências próprias; **11 políticas públicas** com
+  efeitos mensuráveis e trade-offs, sem privilégio de crença.
+- **Desenvolvimento humano** com fórmula transparente: crescimento
+  econômico não garante desenvolvimento social (testado); cultura/
+  intercâmbio; **crises de governança com causa** e recuperação sem
+  destruição de progresso; painel de administração universal com
+  filtros por região/civilização/planeta/sistema/período.
+- Servidor autoritativo: camada universal no mundo vivo e 4 projetos
+  cooperativos universais com escrow/idempotência; schema v24
+  aditivo; 20 testes novos (549 no total). Detalhes em
+  `docs/FASE28.md`.
+
 ## 1.22.0-beta — Fase 27, inteligência artificial e autonomia total do universo (15/12/2026)
 - **Camada de autonomia sobre o existente** (civilizações F15,
   ecossistemas F16, assistente F8/F18, IA civilizacional F21,

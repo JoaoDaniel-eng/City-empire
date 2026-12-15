@@ -1211,3 +1211,40 @@ com projetos cooperativos de autonomia em escrow/idempotência;
 saves preservados (campo e schema aditivos); offline no teto. A lista
 numerada de 282 decisões aprovadas segue não localizada no projeto.
 Detalhes em `docs/FASE27.md`. Fase 28 não iniciada sem autorização.
+
+### Registro Fase 28 (1.23.0-beta, 15/12/2026)
+
+Economia, sociedade e governança em **escala universal** como camada
+sobre mercados (F10/F11), comércio regional (F25),
+organizações/legislação (F24), governos regionais (F21),
+sociedade/cultura (F17), economia/dívida (F8) e civilizações
+autônomas (F15/F27), sem segundo jogo: economia universal integrada
+(produção/consumo/comércio/importação/exportação/investimentos/
+crédito/dívida/tributação/inflação limitada/escassez/excedentes) com
+conservação testada e sem recurso infinito; mercados inter-regionais
+com oferta/demanda/preços/volume/logística/taxas/restrições/
+dependência/concorrência/oportunidades, distância e infraestrutura
+afetando custo/eficiência; integração econômica entre civilizações
+(tratados, fornecimento, contratos longos, investimento estrangeiro,
+projetos compartilhados, tarifas limitadas, sanções abstratas com
+teto coordenado de 15%, mercados integrados, blocos econômicos) com
+benefícios e riscos declarados; governança federada em 7 níveis
+(local/regional/planetário/interestelar/central/organizações/
+instituições universais) com responsabilidades, orçamento e
+competências próprias; legislação e políticas públicas em 11 áreas
+com efeitos mensuráveis e trade-offs, sem privilégio de crença;
+sociedade e desenvolvimento humano em escala maior, com crescimento
+econômico **não** garantindo desenvolvimento social automaticamente;
+cultura e identidade das civilizações com intercâmbio gerando
+cooperação/integração/tensão administrável; estabilidade e crises de
+governança como consequência de sistemas/decisões (causas
+identificáveis, respostas e recuperação sem destruição de progresso),
+não punição aleatória constante; painel de administração universal
+com filtros por região/civilização/planeta/sistema/período; servidor
+autoritativo com projetos cooperativos universais em
+escrow/idempotência; IA determinística por regras, sem API externa
+paga, jogador no controle; ~zero jogadores reais declarado e
+civilizações simuladas rotuladas nos mesmos tetos; saves preservados
+(campo e schema aditivos); offline no teto. A lista numerada de 282
+decisões aprovadas segue não localizada no projeto. Detalhes em
+`docs/FASE28.md`. Fase 29 não iniciada sem autorização.

@@ -735,3 +735,30 @@ externa/paga; controles locais do jogador não alteram o servidor.
 | POST | `/api/autonomy27/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
 | POST | `/api/autonomy27/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
 | GET | `/api/admin/autonomy27/summary` | (admin) Resumo de autonomia e contagens |
+
+## Fase 28 — economia, sociedade e governança universal
+
+Camada universal no mundo vivo (tick mensal determinístico, mercados
+inter-regionais derivados dos mercados do mundo, civilizações
+simuladas rotuladas nos mesmos tetos, desenvolvimento humano,
+integração com transferência entre tesouros existentes e crises de
+governança com causa) + projetos cooperativos universais.
+Escrow/idempotência/mutex; cancelar/expirar devolve 90% do escrow;
+concluir distribui prestígio proporcional e devolve o excedente;
+ranking só com opt-in. Schema v24 aditivo (`uni28_*`). Feature flag:
+`universalGovernance`. ~Zero jogadores reais e civilizações
+simuladas rotuladas nas respostas; políticas/orçamento do cliente são
+locais e não alteram o servidor.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/universal28` | (público) Mercados, civilizações, crises, decisões e projetos |
+| GET | `/api/universal28/report` | (público) Mesmo relatório universal do servidor |
+| GET | `/api/universal28/decisions` | (público) Decisões recentes com motivo/consequência |
+| GET | `/api/universal28/overview` | Meu prestígio/opt-in, projetos, histórico e ranking opt-in |
+| POST | `/api/universal28/privacy` | Opt-in de ranking |
+| POST | `/api/universal28/projects` | Criar projeto universal cooperativo (tipo/moedas), idempotente |
+| POST | `/api/universal28/projects/:id/contribute` | Contribuir em escrow, idempotente |
+| POST | `/api/universal28/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
+| POST | `/api/universal28/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
+| GET | `/api/admin/universal28/summary` | (admin) Resumo universal e contagens |

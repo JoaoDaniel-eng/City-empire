@@ -2,7 +2,7 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 15/12/2026: **1.22.0-beta** (Render free + Neon, PWA instalável,
+Estado em 15/12/2026: **1.23.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
@@ -55,7 +55,13 @@ diplomacia autônomas nas regras reais com conservação, ambiente
 reagindo, emergentes com causa, assistente estratégico que explica
 sem decidir, controles de autonomia por domínio, IA por regras sem
 API externa; servidor com projetos de autonomia em escrow —
-`docs/FASE27.md`); ainda sem AAB, conta Play ou jogadores
+`docs/FASE27.md`) e, na Fase 28, economia/sociedade/governança em
+escala universal (mercados inter-regionais com conservação,
+integração econômica entre civilizações, governança federada em 7
+níveis, políticas públicas com trade-offs, desenvolvimento humano
+que não segue automaticamente a economia, cultura/intercâmbio e
+crises de governança com causa/recuperação; servidor com projetos
+universais em escrow — `docs/FASE28.md`); ainda sem AAB, conta Play ou jogadores
 reais. Pacotes sequenciais 15–19 e 20–24 **concluídos**; auditorias
 integradas em `docs/AUDITORIA-PACOTE-15-19.md` e
 `docs/AUDITORIA-PACOTE-20-24.md`.
