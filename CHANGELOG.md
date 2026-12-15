@@ -1,5 +1,22 @@
 # City Empire — Histórico de alterações
 
+## 1.26.0-beta — Gráficos novos (15/12/2026, aprovados pelo Joao)
+- **Só camada visual — nenhuma regra de economia muda.** Prédios com
+  fachadas em gradiente e tom variado, janelas com moldura/reflexo,
+  varandas, vitrine e placa no comércio, telhados detalhados, sombras
+  suaves em camadas, prefeitura com colunas e cúpula, obra com
+  guindaste e moeda de coleta pulsante.
+- **Cidade mais viva:** árvores e pinheiros, arbustos com flores,
+  parque com caminho e lago, rio com brilho animado, montanha com
+  neve, moradores com sombra e carrinhos circulando; céu com sol e
+  halo, lua/estrelas nas eras avançadas, nuvens e passarinhos.
+- **Desempenho:** detalhe por zoom/qualidade (Economia = essencial),
+  LOD acima de 170 edifícios, culling de viewport e desenho em lote;
+  cidade típica ~7 ms/quadro medido, sem custo de quadro vs. 1.25.
+  Zero assets externos; arquivo único ~2,29 MB (gzip ~564 KB).
+- Schema v25 sem mudança; 4 testes novos de gráficos (581 no total).
+  Detalhes e antes/depois em `docs/GRAFICOS.md`. Fase 30 não iniciada.
+
 ## 1.25.0-beta — Pontos fracos adiados (15/12/2026, PUBLICADA e verificada em produção)
 - **Entrada do jogador novo**: revelação progressiva — cidade,
   construção, missões e tutorial primeiro; painéis avançados

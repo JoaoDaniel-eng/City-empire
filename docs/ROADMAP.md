@@ -2,7 +2,8 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 15/12/2026: **1.25.0-beta PUBLICADA e verificada em produção**
+Estado em 15/12/2026: **1.26.0-beta — gráficos novos aprovados pelo Joao**
+(só camada visual, `docs/GRAFICOS.md`), sobre a 1.25.0-beta publicada
 (pontos fracos adiados: entrada guiada do jogador novo, servidor dormindo
 mitigado sem gastar, métricas locais, EN/ES da entrada e pacotes de
 playtest/lançamento/Android/retenção — `docs/PONTOS-FRACOS.md`). Base: Render free + Neon, PWA instalável,

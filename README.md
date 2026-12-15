@@ -12,6 +12,7 @@ Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-P
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
 Auditoria do Pacote 3 (25–29): [`docs/AUDITORIA-PACOTE-25-29.md`](docs/AUDITORIA-PACOTE-25-29.md) ·
 Pontos fracos 1.25: [`docs/PONTOS-FRACOS-1.25.md`](docs/PONTOS-FRACOS-1.25.md) ·
+Gráficos 1.26: [`docs/GRAFICOS.md`](docs/GRAFICOS.md) ·
 Rodada completa: [`docs/PONTOS-FRACOS.md`](docs/PONTOS-FRACOS.md) ·
 Playtest: [`docs/PLAYTEST.md`](docs/PLAYTEST.md) ·
 Lançamento: [`docs/LANCAMENTO.md`](docs/LANCAMENTO.md) ·
