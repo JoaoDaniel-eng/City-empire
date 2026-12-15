@@ -786,6 +786,11 @@ const ACHIEVEMENTS = [
   { id: 'a_reg25_reserva', title: '🔋 Reserva estratégica', desc: 'Acumule 20.000 de reserva energética regional', metric: 'reg25Reserve', target: 20000, rewardCoins: 280000, rewardGems: 110 },
   { id: 'a_reg25_habitats', title: '🏝️ Habitats interligados', desc: 'Crie 1 rede de habitats interligados', metric: 'reg25HabitatNetworks', target: 1, rewardCoins: 300000, rewardGems: 120 },
   { id: 'a_reg25_comercio', title: '⚓ Comércio inter-regional', desc: 'Mova 500 recursos entre regiões', metric: 'reg25Trade', target: 500, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_deep26_era', title: '🌠 Era universal', desc: 'Alcance a 3ª era universal pelo estado do universo', metric: 'deep26Era', target: 2, rewardCoins: 350000, rewardGems: 140 },
+  { id: 'a_deep26_anos', title: '⏳ Longuíssimo prazo', desc: 'Simule 100 anos universais em resumo', metric: 'deep26Years', target: 100, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_deep26_adaptacao', title: '⭐ Adaptação estelar', desc: 'Adapte 3 regiões às suas estrelas', metric: 'deep26Adaptations', target: 3, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_deep26_historia', title: '📜 Linha do tempo universal', desc: 'Registre 25 acontecimentos universais reais', metric: 'deep26Timeline', target: 25, rewardCoins: 280000, rewardGems: 110 },
+  { id: 'a_deep26_surgimento', title: '🌱 Nova civilização', desc: 'Presencie o surgimento de 1 civilização simulada', metric: 'deep26Emergences', target: 1, rewardCoins: 380000, rewardGems: 150 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.
@@ -1285,6 +1290,11 @@ const MISSION_I18N = {
   a_reg25_reserva: ['🔋 Strategic reserve', 'Accumulate 20,000 regional energy reserve', '🔋 Reserva estratégica', 'Acumula 20.000 de reserva energética regional'],
   a_reg25_habitats: ['🏝️ Linked habitats', 'Create 1 linked habitat network', '🏝️ Hábitats interconectados', 'Crea 1 red de hábitats interconectados'],
   a_reg25_comercio: ['⚓ Inter-regional trade', 'Move 500 resources between regions', '⚓ Comercio interregional', 'Mueve 500 recursos entre regiones'],
+  a_deep26_era: ['🌠 Universal era', 'Reach the 3rd universal era by universe state', '🌠 Era universal', 'Alcanza la 3ª era universal por el estado del universo'],
+  a_deep26_anos: ['⏳ Deep time', 'Simulate 100 universal years in summary', '⏳ Largo plazo', 'Simula 100 años universales en resumen'],
+  a_deep26_adaptacao: ['⭐ Stellar adaptation', 'Adapt 3 regions to their stars', '⭐ Adaptación estelar', 'Adapta 3 regiones a sus estrellas'],
+  a_deep26_historia: ['📜 Universal timeline', 'Record 25 real universal events', '📜 Línea de tiempo universal', 'Registra 25 acontecimientos universales reales'],
+  a_deep26_surgimento: ['🌱 New civilization', 'Witness 1 simulated civilization emerge', '🌱 Nueva civilización', 'Presencia el surgimiento de 1 civilización simulada'],
 };
 
 let currentLanguage = 'pt-BR';
@@ -1362,6 +1372,8 @@ function categoryName(categoryId) {
 // Fase 24: governança cósmica/ordem universal (mesmo padrão).
 
 // Fase 25: camada regional/de rede sobre estruturas existentes.
+
+// Fase 26: simulação universal de longuíssimo prazo (mesmo padrão).
 
 const SAVE_VERSION = 3;
 const DEFAULT_SETTINGS = {
@@ -2091,6 +2103,7 @@ function accrue(state, now, rng) {
     phen23EmpireTick(state, dtMin, now); // Fase 23: fenômenos/ciência (dia = 24h sim.)
     gov24EmpireTick(state, dtMin, now); // Fase 24: governança cósmica (dia = 24h sim.)
     reg25EmpireTick(state, dtMin, now); // Fase 25: regiões/redes (dia = 24h sim.)
+    deep26EmpireTick(state, dtMin, now); // Fase 26: tempo universal resumido
   }
   return dtMin;
 }
@@ -2264,6 +2277,8 @@ function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...gov24Offline(state, result, now)];
   // Fase 25: regiões/redes dentro do mesmo teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...reg25Offline(state, result, now)];
+  // Fase 26: tempo universal dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...deep26Offline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -2288,6 +2303,7 @@ function getMetric(state, metric, now) {
   if (metric.startsWith('phen23')) return phen23Metric(state, metric, now); // Fase 23
   if (metric.startsWith('gov24')) return gov24Metric(state, metric, now); // Fase 24
   if (metric.startsWith('reg25')) return reg25Metric(state, metric, now); // Fase 25
+  if (metric.startsWith('deep26')) return deep26Metric(state, metric, now); // Fase 26
   return s[metric] || 0;
 }
 function missionProgress(state, mission, now) {
@@ -3133,6 +3149,7 @@ function migrateState(parsed, now) {
   if (parsed.phenomena23 && typeof parsed.phenomena23 === 'object') delete parsed.phenomena23._v23; // Fase 23: renormalizar
   if (parsed.governance24 && typeof parsed.governance24 === 'object') delete parsed.governance24._v24; // Fase 24: renormalizar
   if (parsed.regions25 && typeof parsed.regions25 === 'object') delete parsed.regions25._v25; // Fase 25: renormalizar
+  if (parsed.deepTime26 && typeof parsed.deepTime26 === 'object') delete parsed.deepTime26._v26; // Fase 26: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
@@ -26061,6 +26078,779 @@ function reg25Panel(state, now) {
     gate: cosmosUnlocked(state, now) };
 }
 
+// ===== src/core/deeptime26.js =====
+// City Empire — Fase 26: simulação universal e evolução de
+// longuíssimo prazo (cliente offline determinístico). CAMADA TEMPORAL
+// sobre o que já existe — não duplica eras (F9/F18), calendário/mundo
+// vivo (F10), história (F9/F15/F19), regiões (F20/F25), recursos/
+// reservas (F13/F14/F23) nem civilizações (F15/F19/F21): acrescenta
+// eras UNIVERSAIS condicionadas pelo estado do universo, evolução
+// simplificada de estrelas/regiões/galáxias, recursos em escalas
+// extensas com conservação, surgimento/transformação de civilizações
+// simuladas (declínio com recuperação, nunca destruição do progresso
+// do jogador), linha do tempo universal consultável e controle de
+// velocidade temporal local (sem vantagem multiplayer; o servidor
+// mantém o tempo autoritativo do mundo compartilhado). Agregado por
+// intervalos resumidos com tetos de processamento; nunca simula cada
+// objeto; offline dentro do teto de 8h; migração apenas aditiva
+// (state.deepTime26, _v26). ~Zero jogadores reais declarado.
+
+
+
+
+
+const clamp26 = (v, lo, hi) => Math.max(lo, Math.min(hi,
+  Number.isFinite(v) ? v : lo));
+const num26 = (v, f = 0) => (typeof v === 'number'
+  && Number.isFinite(v) ? v : f);
+const round26 = (v) => Math.round(v * 100) / 100;
+function hash26(text) {
+  let h = 2166136261; const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i); h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+const DEEP26_LIMITS = { regions: 9, stars: 9, resources: 7,
+  civs: 10, emergentCivs: 3, timeline: 260, series: 72,
+  decisionsPerCiv: 24, maxStepsPerCall: 240, stepDays: 360,
+  maxYearsPerCall: 240, reserveCap: 1e12, prestigeCap: 1e9 };
+// 1 dia simulado do jogo = 30 dias universais na velocidade normal
+// (a camada temporal é um resumo de longuíssimo prazo, não o relógio
+// da cidade). Velocidades são LOCAIS e não dão vantagem competitiva.
+const DEEP26_SPEEDS = {
+  pausado: { name: '⏸️ Pausado', mult: 0,
+    desc: 'A camada temporal local não avança.' },
+  normal: { name: '▶️ Normal', mult: 1,
+    desc: '1 dia do jogo ≈ 30 dias universais.' },
+  acelerada: { name: '⏩ Acelerada', mult: 10,
+    desc: '10× o resumo temporal local.' },
+  muito_acelerada: { name: '⏭️ Muito acelerada', mult: 100,
+    desc: '100×, sempre por processamento resumido com teto.' },
+};
+const DEEP26_HONESTY = 'A Fase 26 é a camada de '
+  + 'longuíssimo prazo sobre as eras, regiões, recursos e '
+  + 'civilizações existentes — não cria um segundo jogo. Eras '
+  + 'universais avançam pelo ESTADO do universo (regiões, '
+  + 'megaconstruções, ciência, sustentabilidade, vitalidade), nunca '
+  + 'só pelo tempo. Estrelas e galáxias evoluem por modelos '
+  + 'matemáticos simplificados e abstratos (sem astrofísica em tempo '
+  + 'real e sem punição destrutiva: habitabilidade tem piso e '
+  + 'adaptação é administrável). Recursos têm reservas finitas com '
+  + 'conservação (extraído + reserva = inicial + regenerado + '
+  + 'descoberto). Civilizações simuladas podem surgir, declinar, se '
+  + 'transformar e se recuperar; o seu progresso nunca é apagado. '
+  + 'A velocidade temporal é local e não dá vantagem multiplayer; '
+  + 'no mundo compartilhado o tempo autoritativo é o do servidor. '
+  + 'Hoje há ~zero jogadores reais; as outras civilizações são '
+  + 'simuladas e rotuladas.';
+const DEEP26_ERAS = [
+  { id: 'expansao', name: '🌱 Era de Expansão Universal',
+    desc: 'Civilizações ocupam novos sistemas e regiões.',
+    effects: { research: 1, trade: 1, energy: 1, regen: 1,
+      maintenance: 1 },
+    req: {} },
+  { id: 'consolidacao', name: '🏛️ Era de Consolidação',
+    desc: 'Redes regionais e instituições estabilizam a expansão.',
+    effects: { research: 1.05, trade: 1.05, energy: 1, regen: 1.05,
+      maintenance: 0.97 },
+    req: { regions: 1, classification: 12, sustainability: 35 } },
+  { id: 'grandes_civilizacoes', name: '👑 Era das Grandes Civilizações',
+    desc: 'Civilizações maduras administram múltiplas regiões.',
+    effects: { research: 1.1, trade: 1.1, energy: 1.05, regen: 1.05,
+      maintenance: 0.95 },
+    req: { regions: 3, classification: 28, civVitality: 45,
+      sustainability: 40 } },
+  { id: 'integracao_interestelar',
+    name: '🕸️ Era de Integração Interestelar',
+    desc: 'Regiões e civilizações formam redes econômicas estáveis.',
+    effects: { research: 1.15, trade: 1.18, energy: 1.08, regen: 1.1,
+      maintenance: 0.93 },
+    req: { regions: 5, classification: 42, networks: 2,
+      civVitality: 50 } },
+  { id: 'megaconstrucoes', name: '🏗️ Era das Megaconstruções Universais',
+    desc: 'Estruturas de escala estelar viram infraestrutura comum.',
+    effects: { research: 1.2, trade: 1.2, energy: 1.2, regen: 1.1,
+      maintenance: 1.05 },
+    req: { regions: 5, classification: 55, megastructures: 4,
+      sustainability: 45 } },
+  { id: 'inteligencia_avancada',
+    name: '🤖 Era de Inteligência Avançada',
+    desc: 'IA supervisionada coordena redes sem retirar o controle.',
+    effects: { research: 1.35, trade: 1.22, energy: 1.15, regen: 1.2,
+      maintenance: 0.9 },
+    req: { regions: 7, classification: 68, science: 16,
+      civVitality: 55, sustainability: 50 } },
+  { id: 'transformacoes_cosicas',
+    name: '🌠 Era das Transformações Cósmicas',
+    desc: 'Civilizações adaptam-se a estrelas e regiões em mudança.',
+    effects: { research: 1.45, trade: 1.25, energy: 1.3, regen: 1.35,
+      maintenance: 0.92 },
+    req: { regions: 8, classification: 80, megastructures: 8,
+      science: 20, sustainability: 60, civVitality: 60 } },
+];
+const deep26EraDef = (i) => DEEP26_ERAS[
+  clamp26(Math.floor(num26(i)), 0, DEEP26_ERAS.length - 1)];
+const STAR_TYPES = [
+  { type: 'tipo solar', baseLum: 1, drift: 0.02 },
+  { type: 'anã vermelha estável', baseLum: 0.35, drift: 0.005 },
+  { type: 'estrela jovem brilhante', baseLum: 1.8, drift: 0.06 },
+  { type: 'sistema binário', baseLum: 1.4, drift: 0.04 },
+  { type: 'gigante azul distante', baseLum: 2.6, drift: 0.09 },
+  { type: 'berçário estelar', baseLum: 0.8, drift: 0.03 },
+  { type: 'anã laranja', baseLum: 0.6, drift: 0.01 },
+  { type: 'estrela variável calma', baseLum: 1.1, drift: 0.05 },
+  { type: 'pulsar distante (observado)', baseLum: 0.5, drift: 0.02 },
+];
+const DEEP26_GALAXIES = [
+  { id: 'braco_origem', name: '🌌 Braço de Origem',
+    desc: 'Regiões próximas e conhecidas; exploração mais barata.' },
+  { id: 'halo_exterior', name: '✨ Halo Exterior',
+    desc: 'Regiões distantes, ricas e mais difíceis de administrar.' },
+  { id: 'nuvem_fronteira', name: '🌫️ Nuvem de Fronteira',
+    desc: 'Condições especiais e ciência rara; logística lenta.' },
+];
+const GALAXY_OF = { origem: 'braco_origem',
+  corredor_comercial: 'braco_origem', cinturao_forja: 'braco_origem',
+  jardim_interestelar: 'braco_origem', aglomerado_aurora: 'halo_exterior',
+  oceano_mare_azul: 'halo_exterior', fronteira_sinal: 'halo_exterior',
+  nebulosa_serena: 'nuvem_fronteira', vale_observatorio: 'nuvem_fronteira' };
+const RESOURCE_SEED = { minerais_raros: 4.2e9, materiais_avancados: 3.1e9,
+  construcao_espacial: 2.6e9, energeticos: 5.4e9, componentes: 3.8e9,
+  biologicos: 6.2e9, cientificos: 1.9e9 };
+const REGEN_RATE = { biologicos: 0.0016, energeticos: 0.0011,
+  cientificos: 0.0006, componentes: 0.0002 };
+const ORG_FORMS = ['federação regional', 'rede de cidades',
+  'comunidade interestelar', 'confederação de habitats',
+  'administração distribuída', 'aliança de regiões'];
+const EMERGENT_NAMES = ['Pacto das Marés Altas', 'Liga do Amanhecer Lento',
+  'Comunidade dos Faróis'];
+
+function defaultDeep26(now) {
+  return { v: 1, epochDay: 0, carryDays: 0, speed: 'normal',
+    eraIndex: 0, eraSinceEpochDay: 0, prestige: 0,
+    stars: {}, regions: {}, resources: {}, civs: {}, emergent: [],
+    timeline: [], series: [],
+    counters: { eras: 0, adaptations: 0, decisions: 0, emergences: 0,
+      transformations: 0, discoveries: 0, simulatedYears: 0,
+      scienceYield: 0 },
+    lastAt: now || 0 };
+}
+function seedStarsRegions(dt, seed) {
+  REG25_REGION_DEFS.forEach((def, i) => {
+    const st = STAR_TYPES[i % STAR_TYPES.length];
+    if (!dt.stars[def.id]) {
+      dt.stars[def.id] = { regionId: def.id, type: st.type,
+        luminosity: round26(st.baseLum
+          * (0.9 + hash26(`${seed}|star|${def.id}`) * 0.2)),
+        baseLuminosity: st.baseLum, drift: st.drift,
+        habitability: Math.round(55
+          + hash26(`${seed}|hab|${def.id}`) * 35),
+        energyAvailable: Math.round(40
+          + hash26(`${seed}|energy|${def.id}`) * 50),
+        phase: 'estavel', adaptation: 20, adaptationNeed: 10 };
+    }
+    if (!dt.regions[def.id]) {
+      const h = (k) => hash26(`${seed}|reg26|${def.id}|${k}`);
+      dt.regions[def.id] = { id: def.id,
+        galaxyId: GALAXY_OF[def.id] || 'braco_origem',
+        resourceRichness: Math.round(35 + h('rich') * 60),
+        difficulty: Math.round(20 + h('diff') * 65),
+        concentration: Math.round(15 + h('conc') * 70),
+        advancement: Math.round(20 + h('adv') * 60),
+        decline: Math.round(h('decl') * 35),
+        isolation: Math.round(10 + h('iso') * 80),
+        extremes: Math.round(h('ext') * 70),
+        habitability: Math.round(45 + h('hab') * 50),
+        environment: Math.round(45 + h('env') * 50) };
+    }
+  });
+}
+function seedResources(dt) {
+  for (const r of COSMOS_RESOURCES) {
+    if (!dt.resources[r.id]) {
+      const initial = RESOURCE_SEED[r.id] || 1e9;
+      dt.resources[r.id] = { id: r.id, initial, reserve: initial,
+        extracted: 0, regenerated: 0, discovered: 0, substituted: 0,
+        valueIndex: 100, dependence: 50 };
+    }
+  }
+}
+function seedCivs(state, dt, seed) {
+  const c15 = ensureCivilizations(state, state.lastTick || 0);
+  for (const base of NPC_CIVILIZATIONS) {
+    if (!dt.civs[base.id]) {
+      const src = (c15.civs && c15.civs[base.id]) || {};
+      dt.civs[base.id] = { id: base.id, name: base.name,
+        simulated: true, emergent: false,
+        vitality: Math.round(clamp26(num26(src.economy, 55), 5, 100)),
+        phase: 'estavel',
+        organization: ORG_FORMS[Math.floor(
+          hash26(`${seed}|org|${base.id}`) * ORG_FORMS.length)],
+        adaptations: 0, decisions: [] };
+    }
+  }
+  if (!dt.civs.jogador) {
+    dt.civs.jogador = { id: 'jogador', name: 'Sua civilização',
+      simulated: false, emergent: false, vitality: 60,
+      phase: 'estavel', organization: 'administração do jogador',
+      adaptations: 0, decisions: [] };
+  }
+}
+function ensureDeep26(state, now) {
+  const clock = now || state.lastTick || 0;
+  if (state.deepTime26 && state.deepTime26._v26 === 1) {
+    return state.deepTime26;
+  }
+  const raw = state.deepTime26 && typeof state.deepTime26 === 'object'
+    ? state.deepTime26 : {};
+  const dt = { ...defaultDeep26(clock), ...raw };
+  dt.epochDay = clamp26(Math.floor(num26(raw.epochDay)), 0, 1e12);
+  dt.carryDays = clamp26(num26(raw.carryDays), 0, 1e7);
+  dt.speed = DEEP26_SPEEDS[raw.speed] ? raw.speed : 'normal';
+  dt.eraIndex = clamp26(Math.floor(num26(raw.eraIndex)), 0,
+    DEEP26_ERAS.length - 1);
+  dt.eraSinceEpochDay = clamp26(num26(raw.eraSinceEpochDay), 0, 1e12);
+  dt.prestige = clamp26(Math.floor(num26(raw.prestige)), 0,
+    DEEP26_LIMITS.prestigeCap);
+  dt.stars = raw.stars && typeof raw.stars === 'object' ? raw.stars : {};
+  dt.regions = raw.regions && typeof raw.regions === 'object'
+    ? raw.regions : {};
+  dt.resources = raw.resources && typeof raw.resources === 'object'
+    ? raw.resources : {};
+  dt.civs = raw.civs && typeof raw.civs === 'object' ? raw.civs : {};
+  dt.emergent = (Array.isArray(raw.emergent) ? raw.emergent : [])
+    .filter((e) => e && typeof e.id === 'string')
+    .slice(0, DEEP26_LIMITS.emergentCivs);
+  dt.timeline = (Array.isArray(raw.timeline) ? raw.timeline : [])
+    .filter((e) => e && typeof e.title === 'string')
+    .slice(-DEEP26_LIMITS.timeline).map((e) => ({
+      epochDay: clamp26(num26(e.epochDay), 0, 1e12),
+      category: String(e.category || 'universo').slice(0, 30),
+      title: String(e.title).slice(0, 160),
+      detail: String(e.detail || '').slice(0, 320),
+      civId: e.civId || null, regionId: e.regionId || null,
+      era: clamp26(Math.floor(num26(e.era)), 0, DEEP26_ERAS.length - 1),
+    }));
+  dt.series = (Array.isArray(raw.series) ? raw.series : [])
+    .filter((s) => s && Number.isFinite(s.epochDay))
+    .slice(-DEEP26_LIMITS.series);
+  dt.counters = { ...defaultDeep26(clock).counters,
+    ...(raw.counters && typeof raw.counters === 'object'
+      ? raw.counters : {}) };
+  for (const k of Object.keys(dt.counters)) {
+    dt.counters[k] = clamp26(Math.floor(num26(dt.counters[k])), 0, 1e12);
+  }
+  const seed = state.citySeed || state.cityName || 'city-empire';
+  seedStarsRegions(dt, seed);
+  // Renormalização anti-adulteração dos campos numéricos.
+  for (const def of REG25_REGION_DEFS) {
+    const st = dt.stars[def.id];
+    st.luminosity = round26(clamp26(num26(st.luminosity, 1), 0.05, 8));
+    st.habitability = clamp26(num26(st.habitability, 60), 35, 100);
+    st.energyAvailable = clamp26(num26(st.energyAvailable, 50), 0, 100);
+    st.adaptation = clamp26(num26(st.adaptation, 20), 0, 100);
+    st.adaptationNeed = clamp26(num26(st.adaptationNeed, 10), 0, 100);
+    if (!['estavel', 'variavel', 'expansao_lenta', 'adaptacao']
+      .includes(st.phase)) st.phase = 'estavel';
+    const rg = dt.regions[def.id];
+    for (const f of ['resourceRichness', 'difficulty', 'concentration',
+      'advancement', 'decline', 'isolation', 'extremes', 'habitability',
+      'environment']) rg[f] = clamp26(num26(rg[f], 50), 0, 100);
+    rg.habitability = Math.max(30, rg.habitability);
+  }
+  seedResources(dt);
+  for (const r of COSMOS_RESOURCES) {
+    const rec = dt.resources[r.id];
+    rec.initial = clamp26(num26(rec.initial, RESOURCE_SEED[r.id]),
+      1, DEEP26_LIMITS.reserveCap);
+    rec.reserve = clamp26(num26(rec.reserve, rec.initial), 0,
+      DEEP26_LIMITS.reserveCap);
+    rec.extracted = clamp26(num26(rec.extracted), 0,
+      DEEP26_LIMITS.reserveCap);
+    rec.regenerated = clamp26(num26(rec.regenerated), 0,
+      DEEP26_LIMITS.reserveCap);
+    rec.discovered = clamp26(num26(rec.discovered), 0,
+      DEEP26_LIMITS.reserveCap);
+    rec.substituted = clamp26(num26(rec.substituted), 0, 100);
+    rec.valueIndex = clamp26(num26(rec.valueIndex, 100), 20, 600);
+    rec.dependence = clamp26(num26(rec.dependence, 50), 0, 100);
+    // Conservação imposta na renormalização: reserva nunca excede o
+    // total conhecido menos o extraído.
+    const known = rec.initial + rec.regenerated + rec.discovered;
+    rec.reserve = Math.min(rec.reserve,
+      Math.max(0, known - rec.extracted));
+  }
+  seedCivs(state, dt, seed);
+  for (const civ of Object.values(dt.civs)) {
+    civ.vitality = clamp26(num26(civ.vitality, 55), 1, 100);
+    civ.adaptations = clamp26(Math.floor(num26(civ.adaptations)), 0, 1e6);
+    civ.decisions = (Array.isArray(civ.decisions) ? civ.decisions : [])
+      .filter((d) => d && typeof d.title === 'string')
+      .slice(-DEEP26_LIMITS.decisionsPerCiv);
+    if (!['ascensao', 'estavel', 'declinio', 'transformacao',
+      'recuperacao'].includes(civ.phase)) civ.phase = 'estavel';
+  }
+  dt.lastAt = num26(raw.lastAt, clock);
+  dt._v26 = 1;
+  state.deepTime26 = dt;
+  return dt;
+}
+function record26(dt, category, title, detail, extra = {}) {
+  const entry = { epochDay: Math.floor(dt.epochDay), category,
+    title: String(title).slice(0, 160),
+    detail: String(detail || '').slice(0, 320),
+    civId: extra.civId || null, regionId: extra.regionId || null,
+    era: dt.eraIndex };
+  const last = dt.timeline[dt.timeline.length - 1];
+  if (last && last.title === entry.title
+    && Math.abs(last.epochDay - entry.epochDay) < 360) return last;
+  dt.timeline.push(entry);
+  if (dt.timeline.length > DEEP26_LIMITS.timeline) {
+    dt.timeline.splice(0, dt.timeline.length - DEEP26_LIMITS.timeline);
+  }
+  return entry;
+}
+function deep26UniverseState(state, now) {
+  const dt = ensureDeep26(state, now);
+  const rg25 = ensureReg25(state, now);
+  const w = ensureWorld(state, now);
+  const classification = civilizationClassification(state, now);
+  const classScore = clamp26(num26(
+    classification && (classification.score ?? classification.index
+      ?? classification.value), 0), 0, 100);
+  const mega = (state.cosmos && state.cosmos.counters
+    ? num26(state.cosmos.counters.megaBuilt) : 0)
+    + (state.megastructures22 && Array.isArray(state.megastructures22.built)
+      ? state.megastructures22.built.length : 0);
+  const civs = Object.values(dt.civs).filter((c) => c.simulated);
+  const civVitality = civs.length
+    ? civs.reduce((s, c) => s + c.vitality, 0) / civs.length : 50;
+  const sustainability = Object.values(dt.regions)
+    .reduce((s, r) => s + r.environment, 0)
+    / Math.max(1, Object.keys(dt.regions).length);
+  return { regions: Object.keys(rg25.administered || {}).length,
+    networks: rg25.counters ? num26(rg25.counters.networks) : 0,
+    classification: Math.round(classScore),
+    megastructures: Math.floor(mega),
+    science: w.science && Array.isArray(w.science.done)
+      ? w.science.done.length : 0,
+    civVitality: Math.round(civVitality),
+    sustainability: Math.round(sustainability),
+    eraF9: w.eraIndex || 0 };
+}
+function deep26EraCheck(state, now) {
+  const dt = ensureDeep26(state, now);
+  const metrics = deep26UniverseState(state, now);
+  const next = DEEP26_ERAS[dt.eraIndex + 1] || null;
+  if (!next) return { current: deep26EraDef(dt.eraIndex), next: null,
+    conditions: [], ready: false, metrics };
+  const labels = { regions: 'Regiões administradas (F25)',
+    classification: 'Classificação civilizacional (F14)',
+    networks: 'Projetos de rede concluídos (F25)',
+    megastructures: 'Megaconstruções (F14+F22)',
+    science: 'Projetos científicos (F9)',
+    civVitality: 'Vitalidade média das civilizações simuladas',
+    sustainability: 'Sustentabilidade média das regiões' };
+  const conditions = Object.entries(next.req).map(([key, target]) => ({
+    key, label: labels[key] || key,
+    current: Math.floor(metrics[key] || 0), target,
+    ok: (metrics[key] || 0) >= target }));
+  return { current: deep26EraDef(dt.eraIndex),
+    next: { index: dt.eraIndex + 1, ...next }, conditions,
+    ready: conditions.every((c) => c.ok), metrics };
+}
+function maybeAdvanceEra26(state, dt, now, lines) {
+  let guard = 0;
+  while (dt.eraIndex < DEEP26_ERAS.length - 1 && guard++ < 7) {
+    const check = deep26EraCheck(state, now);
+    if (!check.ready) break;
+    dt.eraIndex += 1;
+    dt.eraSinceEpochDay = Math.floor(dt.epochDay);
+    dt.counters.eras += 1;
+    dt.prestige = Math.min(DEEP26_LIMITS.prestigeCap,
+      dt.prestige + 50 * dt.eraIndex);
+    const era = deep26EraDef(dt.eraIndex);
+    record26(dt, 'era', `${era.name} começou`,
+      `${era.desc} Transição pelo estado do universo `
+      + `(${check.conditions.map((c) => `${c.label} ${c.current}/${c.target}`).join(' · ')}), não só pelo tempo.`);
+    worldRecordHistory(state, 'era',
+      `${era.name} (era universal)`,
+      'A camada de longuíssimo prazo registrou a transição pelo estado do universo.', now);
+    lines.push(`🌠 Nova era universal: ${era.name}.`);
+  }
+}
+function stepStarsRegions26(dt, years, lines) {
+  for (const def of REG25_REGION_DEFS) {
+    const st = dt.stars[def.id];
+    const rg = dt.regions[def.id];
+    const cycle = Math.sin((dt.epochDay / 36000)
+      + hash26(`cycle|${def.id}`) * Math.PI * 2);
+    const targetLum = st.baseLuminosity
+      * (1 + cycle * st.drift * Math.min(10, years / 10 + 1));
+    st.luminosity = round26(clamp26(
+      st.luminosity + (targetLum - st.luminosity)
+        * Math.min(1, years / 50), 0.05, 8));
+    const lumShift = Math.abs(st.luminosity - st.baseLuminosity)
+      / Math.max(0.1, st.baseLuminosity);
+    st.phase = lumShift > 0.35 ? 'expansao_lenta'
+      : lumShift > 0.18 ? 'variavel'
+        : st.adaptationNeed > 55 ? 'adaptacao' : 'estavel';
+    st.adaptationNeed = clamp26(st.adaptationNeed
+      + (lumShift * 60 - st.adaptation * 0.4 - 8) * Math.min(1, years / 20),
+    0, 100);
+    const pressure = Math.max(0, st.adaptationNeed - st.adaptation);
+    st.habitability = clamp26(st.habitability
+      + (pressure > 25 ? -Math.min(3, years * 0.05)
+        : Math.min(2, years * 0.03)), 35, 100);
+    st.energyAvailable = clamp26(30 + st.luminosity * 25
+      + st.adaptation * 0.2 - pressure * 0.2, 0, 100);
+    // Região/galáxia: características evoluem devagar e com piso.
+    rg.advancement = clamp26(rg.advancement
+      + (rg.concentration > 60 ? 0.4 : 0.15) * Math.min(10, years)
+      - rg.decline * 0.01 * Math.min(10, years), 0, 100);
+    rg.decline = clamp26(rg.decline
+      + (rg.environment < 40 ? 0.3 : -0.2) * Math.min(10, years), 0, 100);
+    rg.environment = clamp26(rg.environment
+      + (rg.advancement > 70 && rg.concentration > 70 ? -0.25 : 0.18)
+        * Math.min(10, years), 5, 100);
+    rg.habitability = clamp26((rg.habitability + st.habitability) / 2
+      + (rg.environment - 50) * 0.01, 30, 100);
+    rg.concentration = clamp26(rg.concentration
+      + (rg.habitability > 65 ? 0.2 : -0.15) * Math.min(10, years),
+    0, 100);
+    if (st.phase === 'expansao_lenta' && pressure > 40
+      && hash26(`star|${def.id}|${Math.floor(dt.epochDay / 3600)}`) < 0.3) {
+      record26(dt, 'cosmico',
+        `Estrela de ${def.name} exige adaptação`,
+        `Luminosidade ${st.luminosity} (base ${st.baseLuminosity}); `
+        + 'habitabilidade protegida por piso e adaptação administrável, sem destruição.',
+      { regionId: def.id });
+      lines.push(`⭐ ${def.name}: estrela em expansão lenta; adaptação recomendada.`);
+    }
+  }
+}
+function stepResources26(state, dt, years, era) {
+  const rg25 = ensureReg25(state, state.lastTick || 0);
+  const administered = Math.max(1,
+    Object.keys(rg25.administered || {}).length);
+  for (const r of COSMOS_RESOURCES) {
+    const rec = dt.resources[r.id];
+    const richness = Object.values(dt.regions)
+      .reduce((s, x) => s + x.resourceRichness, 0)
+      / Math.max(1, Object.keys(dt.regions).length) / 100;
+    const demand = rec.initial * 0.00004 * administered
+      * (1 - rec.substituted / 200) * richness;
+    const extracted = Math.min(rec.reserve, demand * years);
+    rec.reserve -= extracted;
+    rec.extracted += extracted;
+    const regenRate = (REGEN_RATE[r.id] || 0) * era.effects.regen;
+    const regenerated = Math.min(rec.initial * 0.02,
+      rec.initial * regenRate * years / 100);
+    rec.reserve += regenerated;
+    rec.regenerated += regenerated;
+    // Descoberta rara e determinística: só com ciência/presença, teto.
+    const knowledge = state.expansion && state.expansion.regions
+      ? Object.values(state.expansion.regions)
+        .reduce((s, x) => s + num26(x && x.knowledge), 0) : 0;
+    if (knowledge >= 120 && rec.discovered < rec.initial * 0.25
+      && hash26(`disc26|${r.id}|${Math.floor(dt.epochDay / 36000)}`) < 0.2) {
+      const found = rec.initial * 0.01;
+      rec.reserve += found;
+      rec.discovered += found;
+      dt.counters.discoveries += 1;
+      record26(dt, 'descoberta',
+        `Nova reserva de ${r.name} catalogada`,
+        'Descoberta da cartografia/ciência existente; reserva finita e contabilizada.');
+    }
+    const scarcity = 1 - rec.reserve
+      / Math.max(1, rec.initial + rec.regenerated + rec.discovered);
+    rec.valueIndex = clamp26(70 + scarcity * 260
+      - rec.substituted * 0.4, 20, 600);
+    rec.dependence = clamp26(30 + scarcity * 60
+      - rec.substituted * 0.5, 0, 100);
+    if (scarcity > 0.55 && rec.substituted < 80) {
+      // Substituição tecnológica gradual (ciência existente).
+      const science = state.world && state.world.science
+        ? (state.world.science.done || []).length : 0;
+      rec.substituted = clamp26(rec.substituted
+        + Math.min(2, science * 0.05) * Math.min(10, years), 0, 80);
+    }
+  }
+}
+function stepCivs26(dt, years, era, lines) {
+  const avgEnv = Object.values(dt.regions)
+    .reduce((s, r) => s + r.environment, 0)
+    / Math.max(1, Object.keys(dt.regions).length);
+  const avgHab = Object.values(dt.stars)
+    .reduce((s, r) => s + r.habitability, 0)
+    / Math.max(1, Object.keys(dt.stars).length);
+  for (const civ of Object.values(dt.civs)) {
+    const before = civ.phase;
+    const drift = ((avgEnv - 50) * 0.02 + (avgHab - 60) * 0.02
+      + (era.effects.research - 1) * 4
+      + (hash26(`civ26|${civ.id}|${Math.floor(dt.epochDay / 3600)}`)
+        - 0.5) * 2) * Math.min(10, years);
+    civ.vitality = clamp26(civ.vitality + drift, 1, 100);
+    civ.phase = civ.vitality >= 72 ? 'ascensao'
+      : civ.vitality >= 45 ? (before === 'declinio' ? 'recuperacao'
+        : 'estavel')
+        : civ.vitality >= 28 ? 'declinio' : 'transformacao';
+    if (civ.phase !== before) {
+      dt.counters.transformations += 1;
+      if (civ.phase === 'transformacao') {
+        civ.organization = ORG_FORMS[Math.floor(hash26(
+          `org26|${civ.id}|${Math.floor(dt.epochDay / 3600)}`)
+          * ORG_FORMS.length)];
+        civ.vitality = Math.max(civ.vitality, 32); // reorganiza, não some
+      }
+      record26(dt, 'civilizacao',
+        `${civ.name}: ${before} → ${civ.phase}`,
+        `Vitalidade ${Math.round(civ.vitality)}/100; organização: `
+        + `${civ.organization}. Declínio tem recuperação; nada é apagado.`,
+      { civId: civ.id });
+      if (civ.simulated) {
+        lines.push(`👑 ${civ.name} (simulada) entrou em ${civ.phase}.`);
+      }
+    }
+    // Decisão determinística de adaptação (causa identificável).
+    if (civ.simulated
+      && hash26(`dec26|${civ.id}|${Math.floor(dt.epochDay / 3600)}`) < 0.35) {
+      const title = avgEnv < 45 ? 'Conservar recursos e recuperar ambiente'
+        : avgHab < 55 ? 'Adaptar habitats às estrelas'
+          : civ.vitality < 45 ? 'Reorganizar administração e cooperar'
+            : 'Investir em redes regionais';
+      civ.decisions.push({ epochDay: Math.floor(dt.epochDay), title,
+        cause: `ambiente ${Math.round(avgEnv)}, habitabilidade `
+          + `${Math.round(avgHab)}, vitalidade ${Math.round(civ.vitality)}` });
+      if (civ.decisions.length > DEEP26_LIMITS.decisionsPerCiv) {
+        civ.decisions.splice(0,
+          civ.decisions.length - DEEP26_LIMITS.decisionsPerCiv);
+      }
+      civ.adaptations += 1;
+      dt.counters.decisions += 1;
+    }
+  }
+  // Surgimento: nova civilização simulada só com condições reais.
+  if (dt.emergent.length < DEEP26_LIMITS.emergentCivs
+    && dt.eraIndex >= 2 && avgHab >= 62 && avgEnv >= 50
+    && hash26(`emerge26|${Math.floor(dt.epochDay / 36000)}`) < 0.25) {
+    const idx = dt.emergent.length;
+    const id = `emergente_${idx + 1}`;
+    if (!dt.civs[id]) {
+      const name = EMERGENT_NAMES[idx % EMERGENT_NAMES.length];
+      dt.civs[id] = { id, name, simulated: true, emergent: true,
+        vitality: 48, phase: 'ascensao',
+        organization: 'comunidade interestelar', adaptations: 0,
+        decisions: [] };
+      dt.emergent.push({ id, name, epochDay: Math.floor(dt.epochDay) });
+      dt.counters.emergences += 1;
+      record26(dt, 'fundacao', `Surgiu ${name} (simulada)`,
+        'Nova civilização simulada em região habitável e sustentável; '
+        + 'rotulada, sem vantagem sobre o jogador.', { civId: id });
+      lines.push(`🌱 Nova civilização simulada: ${name}.`);
+    }
+  }
+}
+function snapshotSeries26(dt) {
+  const civs = Object.values(dt.civs);
+  dt.series.push({ epochDay: Math.floor(dt.epochDay),
+    era: dt.eraIndex,
+    civVitality: Math.round(civs.reduce((s, c) => s + c.vitality, 0)
+      / Math.max(1, civs.length)),
+    environment: Math.round(Object.values(dt.regions)
+      .reduce((s, r) => s + r.environment, 0)
+      / Math.max(1, Object.keys(dt.regions).length)),
+    reservePct: Math.round(Object.values(dt.resources)
+      .reduce((s, r) => s + r.reserve
+        / Math.max(1, r.initial + r.regenerated + r.discovered), 0)
+      / Math.max(1, Object.keys(dt.resources).length) * 100) });
+  if (dt.series.length > DEEP26_LIMITS.series) {
+    dt.series.splice(0, dt.series.length - DEEP26_LIMITS.series);
+  }
+}
+// Avanço resumido: passos de 1 ano universal (360 dias), com teto de
+// passos por chamada — períodos longos nunca travam o aparelho.
+function deep26StepDays(state, universalDays, now) {
+  const dt = ensureDeep26(state, now);
+  const lines = [];
+  let remaining = clamp26(num26(universalDays), 0,
+    DEEP26_LIMITS.maxStepsPerCall * DEEP26_LIMITS.stepDays);
+  let steps = 0;
+  while (remaining > 0 && steps < DEEP26_LIMITS.maxStepsPerCall) {
+    const chunk = Math.min(DEEP26_LIMITS.stepDays, remaining);
+    const years = chunk / 360;
+    dt.epochDay += chunk;
+    remaining -= chunk;
+    steps += 1;
+    const era = deep26EraDef(dt.eraIndex);
+    stepStarsRegions26(dt, years, lines);
+    stepResources26(state, dt, years, era);
+    stepCivs26(dt, years, era, lines);
+    // Rendimento científico pequeno e com teto da camada temporal.
+    const w = ensureWorld(state, now);
+    if (w.science && dt.eraIndex >= 1) {
+      const gain = Math.min(25, Math.round(
+        era.effects.research * years * 2));
+      if (gain > 0) {
+        w.science.points = clamp26(num26(w.science.points) + gain,
+          0, 100000);
+        dt.counters.scienceYield += gain;
+      }
+    }
+    maybeAdvanceEra26(state, dt, now, lines);
+    if (steps % 10 === 0) snapshotSeries26(dt);
+  }
+  if (steps > 0) snapshotSeries26(dt);
+  dt.counters.simulatedYears += Math.floor(steps);
+  dt.lastAt = now || dt.lastAt;
+  return lines.slice(0, 8);
+}
+function simulateDeepPeriod26(state, years, now) {
+  const dt = ensureDeep26(state, now);
+  const wanted = clamp26(Math.floor(num26(years)), 1,
+    DEEP26_LIMITS.maxYearsPerCall);
+  const lines = deep26StepDays(state, wanted * 360, now);
+  record26(dt, 'universo',
+    `Período resumido de ${wanted} ano(s) universais simulado`,
+    'Processamento resumido local com teto; sem vantagem multiplayer '
+    + 'e sem apagar progresso.');
+  return { ok: true, years: wanted, epochDay: Math.floor(dt.epochDay),
+    era: deep26EraDef(dt.eraIndex), lines,
+    note: 'Simulação resumida local: afeta só a camada temporal '
+      + '(eras/estrelas/recursos/civilizações simuladas), com tetos.' };
+}
+function setDeepSpeed26(state, speed, now) {
+  const dt = ensureDeep26(state, now);
+  if (!DEEP26_SPEEDS[speed]) {
+    return { ok: false, error: 'Velocidade temporal desconhecida.' };
+  }
+  dt.speed = speed;
+  return { ok: true, speed, def: DEEP26_SPEEDS[speed],
+    note: 'Velocidade local da camada temporal; o tempo do mundo '
+      + 'compartilhado continua autoritativo no servidor.' };
+}
+function adaptStarRegion26(state, regionId, now) {
+  const dt = ensureDeep26(state, now);
+  const st = dt.stars[regionId];
+  const def = REG25_REGION_DEFS.find((r) => r.id === regionId);
+  if (!st || !def) return { ok: false, error: 'Região desconhecida.' };
+  const cost = 250000 + Math.round(st.adaptationNeed * 5000);
+  if (Math.floor(state.coins || 0) < cost) {
+    return { ok: false,
+      error: `Moedas insuficientes para adaptar ${def.name}: `
+        + `🪙 ${cost.toLocaleString('pt-BR')}.` };
+  }
+  state.coins = Math.floor(state.coins) - cost;
+  st.adaptation = clamp26(st.adaptation + 25, 0, 100);
+  st.adaptationNeed = clamp26(st.adaptationNeed - 30, 0, 100);
+  st.habitability = clamp26(st.habitability + 6, 35, 100);
+  dt.civs.jogador.adaptations += 1;
+  dt.counters.adaptations += 1;
+  addLedger(state, 'deep26', `Adaptação estelar: ${def.name}`,
+    -cost, 0, now);
+  record26(dt, 'cosmico', `Adaptação concluída em ${def.name}`,
+    `Infraestrutura adaptada à estrela (${st.type}); habitabilidade `
+    + `${Math.round(st.habitability)}/100.`, { regionId });
+  return { ok: true, cost, star: { ...st } };
+}
+function deep26Timeline(state, filters = {}, now) {
+  const dt = ensureDeep26(state, now);
+  const w = ensureWorld(state, now);
+  const from = num26(filters.fromEpochDay, 0);
+  const to = num26(filters.toEpochDay, Infinity);
+  const deep = dt.timeline.map((e) => ({ ...e, source: 'tempo26',
+    year: Math.floor(e.epochDay / 360) + 1 }));
+  // História real já registrada nas camadas anteriores (F9/F15/F19),
+  // normalizada sem inventar eventos.
+  const legacy = (w.history || []).map((e) => ({
+    epochDay: 0, year: 1, category: e.kind || 'historia',
+    title: e.title, detail: e.detail || '', civId: null,
+    regionId: null, era: e.era || 0, source: 'historia' }));
+  return [...legacy, ...deep]
+    .filter((e) => e.epochDay >= from && e.epochDay <= to)
+    .filter((e) => !filters.category || e.category === filters.category)
+    .filter((e) => !filters.civId || e.civId === filters.civId)
+    .filter((e) => !filters.regionId || e.regionId === filters.regionId)
+    .slice(-200).reverse();
+}
+function deep26Compare(state, now) {
+  const dt = ensureDeep26(state, now);
+  const first = dt.series[0] || null;
+  const last = dt.series[dt.series.length - 1] || null;
+  return { first, last,
+    regions: REG25_REGION_DEFS.map((def) => ({
+      id: def.id, name: def.name, ...dt.regions[def.id],
+      star: { ...dt.stars[def.id] } }))
+      .sort((a, b) => b.advancement - a.advancement),
+    civs: Object.values(dt.civs)
+      .map((c) => ({ ...c, decisions: [...c.decisions].slice(-3) }))
+      .sort((a, b) => b.vitality - a.vitality) };
+}
+function deep26Report(state, now) {
+  const dt = ensureDeep26(state, now);
+  const check = deep26EraCheck(state, now);
+  return { epochDay: Math.floor(dt.epochDay),
+    year: Math.floor(dt.epochDay / 360) + 1, speed: dt.speed,
+    era: { index: dt.eraIndex, ...deep26EraDef(dt.eraIndex) },
+    nextEra: check.next, conditions: check.conditions,
+    metrics: check.metrics, prestige: dt.prestige,
+    counters: { ...dt.counters },
+    resources: COSMOS_RESOURCES.map((r) => {
+      const rec = dt.resources[r.id];
+      const known = rec.initial + rec.regenerated + rec.discovered;
+      return { ...r, ...rec, reservePct: Math.round(
+        rec.reserve / Math.max(1, known) * 100),
+        conservation: Math.round(known - rec.extracted - rec.reserve) };
+    }) };
+}
+function deep26Panel(state, now) {
+  const dt = ensureDeep26(state, now);
+  return { honesty: DEEP26_HONESTY, limits: DEEP26_LIMITS,
+    speeds: DEEP26_SPEEDS, eras: DEEP26_ERAS,
+    galaxies: DEEP26_GALAXIES, report: deep26Report(state, now),
+    compare: deep26Compare(state, now),
+    timeline: deep26Timeline(state, {}, now).slice(0, 40),
+    series: [...dt.series] };
+}
+function deep26EmpireTick(state, dtMin, now) {
+  const dt = ensureDeep26(state, now);
+  const mult = DEEP26_SPEEDS[dt.speed].mult;
+  if (!mult || !(dtMin > 0)) return [];
+  // dtMin são minutos simulados do jogo; 1 dia do jogo = 30 dias
+  // universais na velocidade normal, sempre resumido e com teto.
+  const universalDays = (dtMin / 1440) * 30 * mult;
+  dt.carryDays += universalDays;
+  if (dt.carryDays < 30) return [];
+  const whole = Math.floor(dt.carryDays / 30) * 30;
+  dt.carryDays -= whole;
+  return deep26StepDays(state, whole, now);
+}
+function deep26Offline(state, offlineResult, now) {
+  const dt = ensureDeep26(state, now);
+  const mult = DEEP26_SPEEDS[dt.speed].mult;
+  if (!mult) return [];
+  const hours = clamp26(num26(offlineResult
+    && offlineResult.effectiveMs) / 3600000, 0, 8); // teto offline 8h
+  if (hours <= 0) return [];
+  const universalDays = (hours / 24) * 30 * mult;
+  const lines = deep26StepDays(state, universalDays, now);
+  return lines.length
+    ? [`🌠 Tempo universal (resumo offline, teto 8h): ${lines[0]}`]
+    : [`🌠 Tempo universal avançou em resumo dentro do teto offline `
+      + `(ano universal ${Math.floor(dt.epochDay / 360) + 1}).`];
+}
+function deep26Metric(state, metric, now) {
+  const dt = ensureDeep26(state, now);
+  if (metric === 'deep26Era') return dt.eraIndex;
+  if (metric === 'deep26Years') return Math.floor(dt.epochDay / 360);
+  if (metric === 'deep26Adaptations') return dt.counters.adaptations;
+  if (metric === 'deep26Timeline') return dt.timeline.length;
+  if (metric === 'deep26Emergences') return dt.counters.emergences;
+  return 0;
+}
+
 // ===== src/core/online.js =====
 // City Empire — cliente online puro (Fase 3, testável sem DOM)
 // Fala com o backend real (server/). Sem servidor alcançável, devolve
@@ -26075,7 +26865,7 @@ const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
 // Fase 12 (geopolítica): cliente sobe para 1.7.0-beta.
 // Fase 20 (expansão cósmica integrada): cliente 1.17.0-beta.
-const CLIENT_VERSION = '1.20.0-beta';
+const CLIENT_VERSION = '1.21.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -27028,6 +27818,7 @@ function drawScene(ctx, view, state, camera, opts) {
 
 // ===== src/ui/app.js =====
 // City Empire — interface, entrada (toque/pinça), HUD, menus, tutorial e sons
+
 
 
 
@@ -28804,6 +29595,7 @@ const WORLD_TABS = [
   ['fenomenos23', '🔭 Fenômenos & ciência'],
   ['governanca24', '🏛️ Governança cósmica'],
   ['regioes25', '🕸️ Regiões & redes'],
+  ['tempo26', '🌠 Tempo universal'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -31852,6 +32644,99 @@ function renderReg25(body, now) {
   });
 }
 
+function deep26MapSvg(p) {
+  const stars = Array.from({ length: 80 }, (_, i) => {
+    const x = ((i * 37) % 100); const y = ((i * 53) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.14}" fill="#fff3bf" opacity="0.85"/>`;
+  }).join('');
+  const bodies = p.compare.regions.map((r, i) => {
+    const angle = (i / Math.max(1, p.compare.regions.length)) * Math.PI * 2 - Math.PI / 2;
+    const radius = r.id === 'origem' ? 0 : 30;
+    const x = 50 + Math.cos(angle) * radius * 1.3;
+    const y = 50 + Math.sin(angle) * radius;
+    const color = r.star.adaptationNeed > 55 ? '#ff8787'
+      : r.habitability >= 65 ? '#69db7c' : '#ffd43b';
+    return `<g><circle cx="${x}" cy="${y}" r="${3 + r.star.luminosity}" fill="#1b2a4a" stroke="${color}" stroke-width="1.1"/>`
+      + `<text x="${x}" y="${y + 1.8}" font-size="4" text-anchor="middle">⭐</text>`
+      + `<text x="${x}" y="${y + 10}" font-size="2.3" text-anchor="middle" fill="#ffe8cc">${escHtml(r.name.slice(2, 22))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#241547,#070b1f 72%);border-radius:14px" role="img" aria-label="Mapa temporal das regiões e estrelas">${stars}${bodies}</svg>`
+    + '<p class="online-note">Verde = habitável; amarelo = atenção; vermelho = adaptação estelar recomendada. Modelos abstratos fictícios.</p>';
+}
+function renderDeep26(body, now) {
+  const p = deep26Panel(state, now);
+  const rep = p.report;
+  const speedOpts = Object.entries(p.speeds).map(([id, d]) =>
+    `<option value="${id}" ${rep.speed === id ? 'selected' : ''}>${d.name} — ${d.desc}</option>`).join('');
+  let html = `<p class="stat-rows">🌠 <b>Tempo universal</b> · ano universal <b>${fmt(rep.year)}</b>`
+    + ` · ${rep.era.name} (${rep.era.index + 1}/7) · prestígio temporal <b>${fmt(rep.prestige)}</b><br>`
+    + `Efeitos da era: pesquisa ×${rep.era.effects.research} · comércio ×${rep.era.effects.trade}`
+    + ` · energia ×${rep.era.effects.energy} · regeneração ×${rep.era.effects.regen}`
+    + ` · manutenção ×${rep.era.effects.maintenance}</p>`
+    + `<p class="online-note">${escHtml(p.honesty)}</p>${deep26MapSvg(p)}`
+    + '<div class="section-title">⏳ Velocidade temporal (local, sem vantagem multiplayer)</div>'
+    + `<select class="online-input" id="deep26-speed">${speedOpts}</select>`
+    + '<div class="panel-actions">'
+    + '<button class="act-btn" data-deep26-sim="10">Resumir 10 anos</button>'
+    + '<button class="act-btn" data-deep26-sim="50">Resumir 50 anos</button>'
+    + '<button class="act-btn primary" data-deep26-sim="100">Resumir 100 anos</button></div>'
+    + '<p class="online-note">Períodos longos usam processamento resumido com teto (máx. 240 anos por chamada) e afetam só a camada temporal.</p>';
+  html += '<div class="section-title">🌅 Eras universais (pelo estado do universo)</div>';
+  html += p.eras.map((era, i) => worldCard(
+    `${i <= rep.era.index ? '✅' : '⏳'} ${era.name}`,
+    `${escHtml(era.desc)}<br><span class="online-note">Pesquisa ×${era.effects.research} · comércio ×${era.effects.trade} · energia ×${era.effects.energy} · regeneração ×${era.effects.regen}</span>`)).join('');
+  if (rep.nextEra) {
+    html += `<p class="stat-rows">Próxima: <b>${rep.nextEra.name}</b></p>`
+      + rep.conditions.map((c) => needBar(
+        `${c.ok ? '✅' : '⏳'} ${c.label} (${fmt(c.current)}/${fmt(c.target)})`,
+        Math.min(100, c.current / Math.max(1, c.target) * 100))).join('');
+  }
+  html += '<div class="section-title">⭐ Estrelas, regiões e galáxias</div>';
+  html += p.galaxies.map((g) => `<p class="stat-rows">${g.name} — <span class="online-note">${escHtml(g.desc)}</span></p>`).join('');
+  html += p.compare.regions.map((r) => worldCard(
+    `${escHtml(r.name)} · ${escHtml(r.star.type)}`,
+    `Luminosidade <b>${r.star.luminosity}</b> (base ${r.star.baseLuminosity}) · fase <b>${r.star.phase}</b>`
+    + ` · habitabilidade <b>${Math.round(r.habitability)}/100</b> · energia disponível <b>${Math.round(r.star.energyAvailable)}/100</b>`
+    + ` · necessidade de adaptação <b>${Math.round(r.star.adaptationNeed)}/100</b> (adaptação ${Math.round(r.star.adaptation)}/100)<br>`
+    + `Riqueza ${Math.round(r.resourceRichness)} · dificuldade ${Math.round(r.difficulty)} · concentração ${Math.round(r.concentration)}`
+    + ` · avanço ${Math.round(r.advancement)} · declínio ${Math.round(r.decline)} · isolamento ${Math.round(r.isolation)}`
+    + ` · extremos ${Math.round(r.extremes)} · ambiente ${Math.round(r.environment)}`,
+    `<button class="act-btn" data-deep26-adapt="${r.id}">Adaptar infraestrutura à estrela</button>`)).join('');
+  html += '<div class="section-title">💎 Recursos em escalas extensas (conservação)</div>';
+  html += rep.resources.map((r) => worldCard(r.name,
+    `Reserva <b>${r.reservePct}%</b> · extraído ${fmt(r.extracted)} · regenerado ${fmt(r.regenerated)}`
+    + ` · descoberto ${fmt(r.discovered)} · substituição tecnológica ${Math.round(r.substituted)}%<br>`
+    + `Índice de valor <b>${Math.round(r.valueIndex)}</b> · dependência <b>${Math.round(r.dependence)}/100</b>`
+    + ` · conservação (deve ser 0): <b>${fmt(r.conservation)}</b>`)).join('');
+  html += '<div class="section-title">👑 Civilizações no tempo (simuladas rotuladas)</div>';
+  html += p.compare.civs.map((c) => worldCard(
+    `${escHtml(c.name)}${c.simulated ? ' (simulada)' : ''}${c.emergent ? ' 🌱 emergente' : ''}`,
+    `Vitalidade <b>${Math.round(c.vitality)}/100</b> · fase <b>${c.phase}</b> · organização: ${escHtml(c.organization)}`
+    + ` · adaptações ${fmt(c.adaptations)}`
+    + (c.decisions.length ? `<br><span class="online-note">Última decisão: ${escHtml(c.decisions[c.decisions.length - 1].title)} (${escHtml(c.decisions[c.decisions.length - 1].cause)})</span>` : ''))).join('');
+  html += '<div class="section-title">📜 Linha do tempo universal (só eventos reais)</div>';
+  html += p.timeline.length ? p.timeline.map((e) => worldCard(
+    `${escHtml(e.title)}`,
+    `<span class="online-note">Ano universal ${fmt(e.year)} · ${escHtml(e.category)} · fonte ${escHtml(e.source)}</span><br>${escHtml(e.detail)}`)).join('')
+    : '<p class="stat-rows">Nenhum acontecimento universal registrado ainda.</p>';
+  body.innerHTML = html;
+  const speed = $('deep26-speed');
+  if (speed) speed.onchange = () => worldAct(
+    setDeepSpeed26(state, speed.value, Date.now()),
+    'Velocidade temporal local atualizada.');
+  body.querySelectorAll('[data-deep26-sim]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      simulateDeepPeriod26(state, Number(btn.dataset.deep26Sim), Date.now()),
+      'Período universal resumido simulado. 🌠');
+  });
+  body.querySelectorAll('[data-deep26-adapt]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      adaptStarRegion26(state, btn.dataset.deep26Adapt, Date.now()),
+      'Região adaptada à estrela. ⭐');
+  });
+}
+
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -31877,6 +32762,7 @@ function renderWorld() {
   if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
   if (worldTab === 'governanca24') { renderGov24(body, now); return; }
   if (worldTab === 'regioes25') { renderReg25(body, now); return; }
+  if (worldTab === 'tempo26') { renderDeep26(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -33283,6 +34169,7 @@ function onlineTabsHtml() {
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
     ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
+    ['tempo', '🌠 Tempo universal'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -33344,6 +34231,7 @@ async function onlineRender() {
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
     governanca: onlineRenderGov24, regioes: onlineRenderReg25,
+    tempo: onlineRenderDeep26,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -37498,6 +38386,130 @@ async function onlineRenderReg25() {
       { method: 'POST', body: {} }),
     'Oferta cancelada e recurso devolvido.');
   });
+}
+
+
+// Fase 26: tempo universal no servidor (era autoritativa, projetos
+// cooperativos de arquivo/observatório/adaptação com escrow).
+async function onlineRenderDeep26() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/deeptime26/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌠 Este servidor ainda não tem o tempo universal (Fase 26). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar dos projetos temporais.'
+        : '🌠 Servidor indisponível agora. O tempo universal offline continua no Painel Global 🌍 (aba 🌠 Tempo universal).';
+    onlineTabBody(`<div class="online-card"><h3>🌠 Tempo universal</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="deep26-retry">Tentar de novo</button>
+      <button class="act-btn" id="deep26-account">👤 Ir para a conta</button></div></div>`);
+    $('deep26-retry').onclick = () => onlineRender();
+    $('deep26-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const dt = d.deepTime26 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌠 Tempo universal (servidor)</h3>
+    <p>Ano universal <b>${fmt(dt.year || 1)}</b> · <b>${esc(dt.era || '')}</b>
+    · tempo autoritativo do servidor; sua velocidade local não altera este mundo.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio temporal: <b>${d.me.prestige}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="deep26-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>👑 Civilizações simuladas no tempo</h3>`
+    + (dt.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — vitalidade ${civ.vitality}/100 · fase ${esc(civ.phase)} · adaptações ${civ.adaptations}
+      ${civ.lastDecision ? `<br><span class="online-note">Decisão: ${esc(civ.lastDecision)}</span>` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>⭐ Estrelas e recursos (resumo autoritativo)</h3>`
+    + (dt.stars || []).map((st) => `<p>${esc(st.regionId)} — luminosidade ${st.luminosity}
+      · habitabilidade ${st.habitability}/100 · adaptação necessária ${st.adaptationNeed}/100
+      · ambiente ${st.environment}/100</p>`).join('')
+    + (dt.resources || []).map((res) => `<p>${esc(res.id)} — reserva ${res.reservePct}%
+      · índice de valor ${res.valueIndex} · conservação ${res.conservation}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>📜 Criar projeto temporal cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(dt.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-deep26-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos temporais (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}</p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-deep26-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-deep26-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-deep26-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-deep26-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-deep26-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Linha do tempo universal do servidor</h3>`
+    + ((dt.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano universal ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking temporal (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('deep26-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/deeptime26/privacy', {
+      method: 'POST', body: { rankingOptIn: !d.me.rankingOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-deep26-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (dt.kinds || {})[btn.dataset.deep26Create] || {};
+      act(onlineClient.api('/api/deeptime26/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.deep26Create,
+          coins: 250000, goalCoins: def.goalCoins || 5000000,
+          idempotencyKey: makeIdempotencyKey('deep26-project') },
+      }), 'Projeto temporal criado em escrow. 🌠');
+    };
+  });
+  document.querySelectorAll('[data-deep26-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/deeptime26/projects/${btn.dataset.deep26Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('deep26-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-deep26-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/deeptime26/projects/${btn.dataset[`deep26${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
 }
 </script>
 </body>
