@@ -367,6 +367,11 @@ export const MISSION_I18N = {
   a_auto27_emergente: ['✨ Emergence', 'Witness 5 emergent events with causes', '✨ Emergencia', 'Presencia 5 eventos emergentes con causa'],
   a_auto27_personalidade: ['🎭 Changing civilization', 'Witness 2 civilizational profile changes', '🎭 Civilización que cambia', 'Presencia 2 cambios de perfil civilizacional'],
   a_auto27_comercio: ['⚓ Trade between AIs', 'Record 3 conserved autonomous purchases', '⚓ Comercio entre IAs', 'Registra 3 compras autónomas conservadas'],
+  a_uni28_mercados: ['🌌 Universal markets', 'Make 10 trades in inter-regional markets', '🌌 Mercados universales', 'Haz 10 operaciones en mercados interregionales'],
+  a_uni28_integracao: ['🔗 Economic integration', 'Close 5 integration agreements with civilizations', '🔗 Integración económica', 'Cierra 5 acuerdos de integración con civilizaciones'],
+  a_uni28_credito: ['🏦 Universal credit', 'Grant 3 loans to civilizations', '🏦 Crédito universal', 'Concede 3 créditos a civilizaciones'],
+  a_uni28_crises: ['🏛️ Resilient governance', 'Resolve 3 governance crises', '🏛️ Gobernanza resiliente', 'Resuelve 3 crisis de gobernanza'],
+  a_uni28_cultura: ['🎭 Universal exchange', 'Make 4 cultural exchanges', '🎭 Intercambio universal', 'Haz 4 intercambios culturales'],
 };
 
 let currentLanguage = 'pt-BR';

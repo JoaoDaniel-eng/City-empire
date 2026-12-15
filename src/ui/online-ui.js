@@ -124,6 +124,7 @@ function onlineTabsHtml() {
     ['fenomenos', '🔭 Fenômenos'],
     ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
     ['tempo', '🌠 Tempo universal'], ['autonomia', '🤖 Autonomia'],
+    ['universal', '🌌 Universal'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -186,6 +187,7 @@ async function onlineRender() {
     fenomenos: onlineRenderPhen23,
     governanca: onlineRenderGov24, regioes: onlineRenderReg25,
     tempo: onlineRenderDeep26, autonomia: onlineRenderAuto27,
+    universal: onlineRenderUni28,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -4581,6 +4583,136 @@ async function onlineRenderAuto27() {
     document.querySelectorAll(`[data-auto27-${action}]`).forEach((btn) => {
       btn.onclick = () => act(onlineClient.api(
         `/api/autonomy27/projects/${btn.dataset[`auto27${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
+}
+
+// Fase 28: economia/sociedade/governança universal no servidor
+// (mercados, civilizações simuladas, crises com causa, projetos em escrow).
+async function onlineRenderUni28() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/universal28/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌌 Este servidor ainda não tem a camada universal (Fase 28). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar dos projetos universais.'
+        : '🌌 Servidor indisponível agora. A administração universal offline continua no Painel Global 🌍 (aba 🌌 Universal).';
+    onlineTabBody(`<div class="online-card"><h3>🌌 Universal</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="uni28-retry">Tentar de novo</button>
+      <button class="act-btn" id="uni28-account">👤 Ir para a conta</button></div></div>`);
+    $('uni28-retry').onclick = () => onlineRender();
+    $('uni28-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const au = d.universal28 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌌 Economia, sociedade e governança universal (servidor)</h3>
+    <p>Dia do mundo <b>${fmt(au.day || 0)}</b> · decisões universais registradas
+    <b>${fmt((au.counters || {}).decisions || 0)}</b> · Índice de preços limitado; crescimento não garante desenvolvimento social.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    ${au.note ? `<p class="online-note">${esc(au.note)}</p>` : ''}
+    <p>🏆 Seu prestígio universal: <b>${d.me.prestige}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="uni28-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>🌐 Mercados inter-regionais do mundo vivo</h3>`
+    + (au.markets || []).map((m) => `<p>${esc(m.emoji || '')} <b>${esc(m.name)}</b>`
+      + ` — preço 🪙 ${m.price} (base ${m.basePrice}) · oferta ${fmt(m.supply)} · demanda ${fmt(m.demand)}`
+      + ` · tendência ${m.trend}</p>`).join('')
+    + `<p class="online-note">Índice universal de preços: <b>${au.priceIndex ?? 1}</b> (limitado entre 0,5 e 2).</p></div>`;
+  html += `<div class="online-card"><h3>👑 Civilizações, sociedade e governança (simuladas rotuladas)</h3>`
+    + (au.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)`
+      + ` — população ${fmt(civ.population)} · economia ${civ.economy}`
+      + ` · desenvolvimento ${civ.development}/100 · desigualdade ${civ.inequality}/100`
+      + ` · estabilidade ${civ.stability}/100 · corrupção ${civ.corruption}/100`
+      + ` · integração ${civ.integration}/100 · tensão ${civ.tension}/100`
+      + `${civ.lastDecision ? `<br><span class="online-note">Decisão: ${esc(civ.lastDecision)}</span>` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🚨 Crises de governança do servidor (causa identificável)</h3>`
+    + ((au.crises || []).slice(0, 10).map((e) =>
+      `<p>• <b>${esc(e.title)}</b> (${esc(e.status)})<br><span class="online-note">Causa: ${esc(e.cause)}</span></p>`).join('')
+      || '<p class="online-note">Sem crises registradas ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🌌 Criar projeto universal cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(au.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-uni28-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos universais (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}</p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-uni28-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-uni28-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-uni28-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-uni28-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-uni28-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>🔍 Decisões universais recentes (transparência)</h3>`
+    + ((au.history || []).slice(0, 15).map((h) =>
+      `<p>• <b>${esc(h.title)}</b><br>
+       <span class="online-note">Motivo: ${esc(h.reason)} · Resultado: ${esc(h.consequence)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking universal (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('uni28-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/universal28/privacy', {
+      method: 'POST', body: { rankingOptIn: !d.me.rankingOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-uni28-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (au.kinds || {})[btn.dataset.uni28Create] || {};
+      act(onlineClient.api('/api/universal28/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.uni28Create,
+          coins: 250000, goalCoins: def.goalCoins || 5000000,
+          idempotencyKey: makeIdempotencyKey('uni28-project') },
+      }), 'Projeto universal criado em escrow. 🌌');
+    };
+  });
+  document.querySelectorAll('[data-uni28-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/universal28/projects/${btn.dataset.uni28Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('uni28-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-uni28-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/universal28/projects/${btn.dataset[`uni28${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
         { method: 'POST', body: {} }),
       action === 'cancel'
         ? 'Projeto cancelado e escrow devolvido (90%).'

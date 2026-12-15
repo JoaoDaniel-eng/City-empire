@@ -132,6 +132,12 @@ import {
 import {
   autonomy27Panel, setAutonomyControl27, setCivPersonality27,
 } from '../core/autonomy27.js';
+import {
+  uni28Panel, uni28MarketTrade, uni28SetPolicy, uni28SetBudgetShare,
+  uni28ContributeBudget, uni28ProposeAgreement, uni28EndAgreement,
+  uni28SetTariff, uni28Sanction, uni28LiftSanction, uni28Lend,
+  uni28CulturalExchange, uni28RespondCrisis,
+} from '../core/universal28.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1892,6 +1898,7 @@ const WORLD_TABS = [
   ['regioes25', '🕸️ Regiões & redes'],
   ['tempo26', '🌠 Tempo universal'],
   ['autonomia27', '🤖 Autonomia'],
+  ['universal28', '🌌 Universal'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -5120,6 +5127,152 @@ function renderAuto27(body, now) {
 }
 
 
+function renderUni28(body, now) {
+  const p = uni28Panel(state, now);
+  const t = p.totals;
+  let html = `<p class="stat-rows">🌌 <b>Administração universal</b> · ano <b>${p.year}</b>`
+    + ` · população total <b>${fmt(t.population)}</b> · desenvolvimento <b>${Math.round(t.development)}/100</b>`
+    + ` · desigualdade <b>${Math.round(t.inequality)}/100</b> · estabilidade <b>${Math.round(t.stability)}/100</b><br>`
+    + `Índice de preços <b>${p.priceIndex}</b> · inflação anual <b>${p.inflationAnnualPct}%</b>`
+    + ` · ambiente <b>${t.environment}/100</b> · acordos ativos <b>${t.activeAgreements}</b>`
+    + ` · crises ativas <b>${t.activeCrises}</b></p>`
+    + `<p class="online-note">${escHtml(p.honesty)}</p>`
+    + `<p class="online-note">${escHtml(p.formula)}</p>`;
+  html += '<div class="section-title">🏛️ Governança federada (7 níveis, orçamento seu)</div>';
+  html += worldCard(`💰 Fundo orçamentário: 🪙 ${fmt(p.budget.pool)}`,
+    `Gasto acumulado 🪙 ${fmt(p.budget.spentTotal)}. Sem fundo, a efetividade cai — sem endividar você.`,
+    '<button class="act-btn primary" data-uni28-budget="250000">Reservar 🪙 250.000</button>');
+  html += p.budget.levels.map((l) => worldCard(`${l.name} — ${l.sharePct}%`,
+    `${escHtml(l.scope)} · competências: ${escHtml(l.competence)} · orçamento diário estimado 🪙 ${fmt(l.dailyBudget)}`,
+    `<label class="field-label">Peso no orçamento (0–60)</label>`
+    + `<select class="online-input" data-uni28-share="${l.id}">`
+    + [0, 5, 10, 15, 20, 30, 40, 60].map((v) =>
+      `<option value="${v}" ${Math.round(l.sharePct) === v ? 'selected' : ''}>${v}</option>`).join('')
+    + '</select>')).join('');
+  html += '<div class="section-title">📜 Políticas públicas (efeitos e trade-offs)</div>';
+  html += p.policies.map((pol) => worldCard(`${pol.name} — nível ${pol.level > 0 ? '+' : ''}${pol.level}`,
+    escHtml(pol.desc),
+    `<select class="online-input" data-uni28-policy="${pol.id}">`
+    + [-2, -1, 0, 1, 2].map((v) =>
+      `<option value="${v}" ${pol.level === v ? 'selected' : ''}>${v > 0 ? '+' : ''}${v}</option>`).join('')
+    + '</select>')).join('');
+  html += '<div class="section-title">🌐 Mercados inter-regionais (oferta, demanda, logística)</div>';
+  html += p.markets.map((m) => {
+    const quotes = m.quotes.map((q) =>
+      `${q.commodityName} 🪙${q.price} (escassez ${q.scarcity}, oportunidade ${q.opportunity})`).join('<br>');
+    return worldCard(`${escHtml(m.regionName)} — ${escHtml(m.kind)}`,
+      `${escHtml(m.traits || '')}<br>Distância ${m.distance} · logística ${(m.logisticsPct * 100).toFixed(1)}%`
+      + ` · taxa ${(m.taxPct * 100).toFixed(1)}% · ${escHtml(m.restriction)} · concorrência ${m.competition}`
+      + ` · infraestrutura ${m.infra} · volume 🪙 ${fmt(m.volume)}<br>${quotes}`,
+      `<button class="act-btn" data-uni28-buy="${m.regionId}:alimentos">Comprar 100 🌾</button>`
+      + `<button class="act-btn" data-uni28-sell="${m.regionId}:alimentos">Vender 100 🌾</button>`
+      + `<button class="act-btn" data-uni28-buy="${m.regionId}:tecnologicos">Comprar 50 💠</button>`);
+  }).join('');
+  html += `<p class="stat-rows">📦 Inventário universal: ${Object.entries(p.inventory)
+    .map(([k, v]) => `${k} ${fmt(v)}`).join(' · ')}</p>`;
+  html += '<div class="section-title">👑 Civilizações, sociedade e cultura (simuladas rotuladas)</div>';
+  html += p.civilizations.map((c) => worldCard(
+    `${c.emoji} ${escHtml(c.name)} (simulada) — ${escHtml(c.capital)}`,
+    `População ${fmt(c.population)} · economia ${c.economy} · tecnologia ${c.technology}`
+    + ` · tesouro 🪙 ${fmt(c.treasury)} · dívida 🪙 ${fmt(c.debt)} · imposto ${(c.taxRate * 100).toFixed(0)}%<br>`
+    + `Desenvolvimento <b>${c.society.development}</b> · educação ${c.society.education} · saúde ${c.society.health}`
+    + ` · emprego ${c.society.employment} · desigualdade ${c.society.inequality} · mobilidade ${c.society.mobility}`
+    + ` · habitação ${c.society.housing} · segurança ${c.society.security} · cultura ${c.society.culture}`
+    + ` · serviços ${c.society.services} · estabilidade ${c.society.stability} · corrupção ${c.society.corruption}<br>`
+    + `🎭 ${escHtml(c.culture.festival || '')} · ${escHtml(c.culture.monument || '')} · ${escHtml(c.culture.arts || '')}`
+    + ` · integração ${c.culture.integration} · tensão ${c.culture.tension}<br>`
+    + `<span class="online-note">${escHtml(c.culture.note)} · tarifa ${(c.tariff * 100).toFixed(1)}%`
+    + `${c.sanctionPct ? ` · sanção abstrata ${c.sanctionPct}%` : ''}</span>`,
+    `<button class="act-btn" data-uni28-agree="${c.id}:tratado_comercial">📜 Tratado</button>`
+    + `<button class="act-btn" data-uni28-agree="${c.id}:mercado_integrado">🔗 Mercado integrado</button>`
+    + `<button class="act-btn" data-uni28-agree="${c.id}:bloco_economico">🧱 Bloco</button>`
+    + `<button class="act-btn" data-uni28-lend="${c.id}">🏦 Emprestar 🪙 250.000</button>`
+    + `<button class="act-btn" data-uni28-exchange="${c.id}">🎭 Intercâmbio</button>`
+    + `<button class="act-btn" data-uni28-sanction="${c.id}">🚫 Sanção abstrata</button>`)).join('');
+  html += '<div class="section-title">🔗 Acordos, crédito e sanções</div>';
+  html += p.agreements.length ? p.agreements.map((a) => worldCard(
+    `${escHtml(a.kindName)} — ${escHtml(a.civId)} (${escHtml(a.status)})`,
+    `Fluxo acumulado 🪙 ${fmt(a.flowTotal)} · risco: ${escHtml(a.risk)}`,
+    a.status === 'active'
+      ? `<button class="act-btn" data-uni28-end="${a.id}">Encerrar sem multa</button>` : '')).join('')
+    : '<p class="stat-rows">Nenhum acordo ainda — proponha um tratado acima.</p>';
+  html += p.credits.map((c) => worldCard(
+    `🏦 Crédito a ${escHtml(c.civId)} (${escHtml(c.status)})`,
+    `Principal 🪙 ${fmt(c.principal)} · saldo 🪙 ${fmt(c.outstanding)} · taxa ${(c.annualRate * 100).toFixed(1)}%/ano`
+    + ` · recebido 🪙 ${fmt(c.repaid)}${c.lost ? ` · perda declarada 🪙 ${fmt(c.lost)}` : ''}`)).join('');
+  html += p.sanctions.filter((s) => s.status === 'active').map((s) => worldCard(
+    `🚫 Sanção abstrata a ${escHtml(s.civId)} — ${s.impactPct}%`,
+    'Dentro do teto coordenado de 15%; temporária e reversível.',
+    `<button class="act-btn" data-uni28-lift="${s.id}">Levantar sanção</button>`)).join('');
+  html += '<div class="section-title">🚨 Crises de governança (causa identificável)</div>';
+  html += p.crises.length ? p.crises.map((c) => worldCard(
+    `${escHtml(c.kindName)}${c.civId ? ` — ${escHtml(c.civId)}` : ''} (${escHtml(c.status)})`,
+    `Causa: ${escHtml(c.cause)}<br>Severidade ${Math.round(c.severity * 100)}% · respostas ${c.responses || 0}`,
+    c.status === 'active'
+      ? `<button class="act-btn primary" data-uni28-crisis="${c.id}:reforma">Reforma 🪙 250.000</button>`
+        + `<button class="act-btn" data-uni28-crisis="${c.id}:apoio">Apoio 🪙 120.000</button>`
+        + `<button class="act-btn" data-uni28-crisis="${c.id}:mediacao">Mediação 🪙 60.000</button>` : '')).join('')
+    : '<p class="stat-rows">Nenhuma crise registrada — elas nascem de causas nos sistemas, não de sorteio constante.</p>';
+  html += '<div class="section-title">🔍 Histórico universal recente</div>';
+  html += p.history.length ? p.history.slice(0, 25).map((h) => worldCard(
+    escHtml(h.title),
+    `<span class="online-note">Dia ${fmt(h.day)} · ${escHtml(h.category)}</span><br>`
+    + `Motivo: ${escHtml(h.reason)}<br>Resultado: ${escHtml(h.consequence)}`)).join('')
+    : '<p class="stat-rows">Nenhum registro ainda.</p>';
+  body.innerHTML = html;
+  const bind = (selector, fn, msg) => {
+    body.querySelectorAll(selector).forEach((el) => {
+      el.onclick = () => worldAct(fn(el), msg);
+    });
+  };
+  bind('[data-uni28-budget]', (el) =>
+    uni28ContributeBudget(state, Number(el.dataset.uni28Budget), Date.now()),
+    'Orçamento federado reforçado. 🏛️');
+  bind('[data-uni28-buy]', (el) => {
+    const [regionId, commodity] = el.dataset.uni28Buy.split(':');
+    return uni28MarketTrade(state, regionId, commodity, 'buy',
+      commodity === 'alimentos' ? 100 : 50, Date.now());
+  }, 'Compra inter-regional concluída. 🌐');
+  bind('[data-uni28-sell]', (el) => {
+    const [regionId, commodity] = el.dataset.uni28Sell.split(':');
+    return uni28MarketTrade(state, regionId, commodity, 'sell', 100, Date.now());
+  }, 'Venda inter-regional concluída. 🌐');
+  bind('[data-uni28-agree]', (el) => {
+    const [civId, kind] = el.dataset.uni28Agree.split(':');
+    return uni28ProposeAgreement(state, civId, kind, Date.now());
+  }, 'Proposta de integração respondida. 🔗');
+  bind('[data-uni28-end]', (el) =>
+    uni28EndAgreement(state, Number(el.dataset.uni28End), Date.now()),
+    'Acordo encerrado sem multa. 🔗');
+  bind('[data-uni28-lend]', (el) =>
+    uni28Lend(state, el.dataset.uni28Lend, 250000, Date.now()),
+    'Crédito universal concedido. 🏦');
+  bind('[data-uni28-exchange]', (el) =>
+    uni28CulturalExchange(state, el.dataset.uni28Exchange, Date.now()),
+    'Intercâmbio cultural realizado. 🎭');
+  bind('[data-uni28-sanction]', (el) =>
+    uni28Sanction(state, el.dataset.uni28Sanction, 1, Date.now()),
+    'Sanção abstrata aplicada dentro do teto. 🚫');
+  bind('[data-uni28-lift]', (el) =>
+    uni28LiftSanction(state, Number(el.dataset.uni28Lift), Date.now()),
+    'Sanção levantada. 🕊️');
+  bind('[data-uni28-crisis]', (el) => {
+    const [id, option] = el.dataset.uni28Crisis.split(':');
+    return uni28RespondCrisis(state, Number(id), option, Date.now());
+  }, 'Resposta à crise aplicada. 🏛️');
+  body.querySelectorAll('[data-uni28-policy]').forEach((sel) => {
+    sel.onchange = () => worldAct(
+      uni28SetPolicy(state, sel.dataset.uni28Policy, Number(sel.value),
+        Date.now()), 'Política pública atualizada. 📜');
+  });
+  body.querySelectorAll('[data-uni28-share]').forEach((sel) => {
+    sel.onchange = () => worldAct(
+      uni28SetBudgetShare(state, sel.dataset.uni28Share,
+        Number(sel.value), Date.now()), 'Peso orçamentário atualizado. 🏛️');
+  });
+}
+
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -5147,6 +5300,7 @@ function renderWorld() {
   if (worldTab === 'regioes25') { renderReg25(body, now); return; }
   if (worldTab === 'tempo26') { renderDeep26(body, now); return; }
   if (worldTab === 'autonomia27') { renderAuto27(body, now); return; }
+  if (worldTab === 'universal28') { renderUni28(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
