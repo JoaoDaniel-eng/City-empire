@@ -272,6 +272,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_deep26_adaptacao', title: '⭐ Adaptação estelar', desc: 'Adapte 3 regiões às suas estrelas', metric: 'deep26Adaptations', target: 3, rewardCoins: 320000, rewardGems: 130 },
   { id: 'a_deep26_historia', title: '📜 Linha do tempo universal', desc: 'Registre 25 acontecimentos universais reais', metric: 'deep26Timeline', target: 25, rewardCoins: 280000, rewardGems: 110 },
   { id: 'a_deep26_surgimento', title: '🌱 Nova civilização', desc: 'Presencie o surgimento de 1 civilização simulada', metric: 'deep26Emergences', target: 1, rewardCoins: 380000, rewardGems: 150 },
+  { id: 'a_auto27_decisoes', title: '🤖 Universo autônomo', desc: 'Registre 100 decisões autônomas explicáveis', metric: 'auto27Decisions', target: 100, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_auto27_diplomacia', title: '🕊️ Diplomacia autônoma', desc: 'Registre 10 decisões diplomáticas autônomas', metric: 'auto27Diplomatic', target: 10, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_auto27_emergente', title: '✨ Emergência', desc: 'Presencie 5 eventos emergentes com causa', metric: 'auto27Emergent', target: 5, rewardCoins: 340000, rewardGems: 140 },
+  { id: 'a_auto27_personalidade', title: '🎭 Civilização que muda', desc: 'Presencie 2 mudanças de perfil civilizacional', metric: 'auto27Personality', target: 2, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_auto27_comercio', title: '⚓ Comércio entre IAs', desc: 'Registre 3 compras autônomas conservadas', metric: 'auto27Trades', target: 3, rewardCoins: 300000, rewardGems: 120 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.

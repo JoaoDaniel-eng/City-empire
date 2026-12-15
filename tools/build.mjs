@@ -35,6 +35,7 @@ const js = [
   'src/core/governance.js',
   'src/core/regions25.js',
   'src/core/deeptime26.js',
+  'src/core/autonomy27.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

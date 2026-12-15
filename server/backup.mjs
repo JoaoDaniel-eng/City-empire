@@ -87,6 +87,9 @@ export const BACKUP_TABLES = [
   // Fase 26 (tempo universal; projetos antes das contribuições)
   'deep26_settings', 'deep26_profiles', 'deep26_projects',
   'deep26_contributions', 'deep26_history',
+  // Fase 27 (autonomia total; projetos antes das contribuições)
+  'auto27_settings', 'auto27_profiles', 'auto27_projects',
+  'auto27_contributions', 'auto27_history',
 ];
 
 function checksumOf(tables) {

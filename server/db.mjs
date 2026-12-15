@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 const MIGRATIONS = [
   `
@@ -1944,6 +1944,53 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_deep26_contributions_project ON deep26_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_deep26_history_created ON deep26_history(id);
   `,
+  // Fase 27: autonomia total do universo (projetos cooperativos de
+  // observatório/conselho/mediação com escrow). Migração apenas
+  // ADITIVA: tabelas auto27_* novas; os agentes das civilizações
+  // simuladas vivem no world_state.
+  `
+  CREATE TABLE IF NOT EXISTS auto27_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auto27_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auto27_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS auto27_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES auto27_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auto27_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_auto27_projects_owner ON auto27_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_auto27_contributions_project ON auto27_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_auto27_history_created ON auto27_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -1997,7 +2044,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   'reg25_projects', 'reg25_contributions', 'reg25_trade_offers',
   'reg25_history',
   // Fase 26 (tempo universal): tabelas com id gerado pelo banco
-  'deep26_projects', 'deep26_contributions', 'deep26_history']);
+  'deep26_projects', 'deep26_contributions', 'deep26_history',
+  // Fase 27 (autonomia total): tabelas com id gerado pelo banco
+  'auto27_projects', 'auto27_contributions', 'auto27_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

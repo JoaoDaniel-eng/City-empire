@@ -362,6 +362,11 @@ export const MISSION_I18N = {
   a_deep26_adaptacao: ['⭐ Stellar adaptation', 'Adapt 3 regions to their stars', '⭐ Adaptación estelar', 'Adapta 3 regiones a sus estrellas'],
   a_deep26_historia: ['📜 Universal timeline', 'Record 25 real universal events', '📜 Línea de tiempo universal', 'Registra 25 acontecimientos universales reales'],
   a_deep26_surgimento: ['🌱 New civilization', 'Witness 1 simulated civilization emerge', '🌱 Nueva civilización', 'Presencia el surgimiento de 1 civilización simulada'],
+  a_auto27_decisoes: ['🤖 Autonomous universe', 'Record 100 explainable autonomous decisions', '🤖 Universo autónomo', 'Registra 100 decisiones autónomas explicables'],
+  a_auto27_diplomacia: ['🕊️ Autonomous diplomacy', 'Record 10 autonomous diplomatic decisions', '🕊️ Diplomacia autónoma', 'Registra 10 decisiones diplomáticas autónomas'],
+  a_auto27_emergente: ['✨ Emergence', 'Witness 5 emergent events with causes', '✨ Emergencia', 'Presencia 5 eventos emergentes con causa'],
+  a_auto27_personalidade: ['🎭 Changing civilization', 'Witness 2 civilizational profile changes', '🎭 Civilización que cambia', 'Presencia 2 cambios de perfil civilizacional'],
+  a_auto27_comercio: ['⚓ Trade between AIs', 'Record 3 conserved autonomous purchases', '⚓ Comercio entre IAs', 'Registra 3 compras autónomas conservadas'],
 };
 
 let currentLanguage = 'pt-BR';

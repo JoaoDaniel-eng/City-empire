@@ -72,6 +72,8 @@ import { ensureRegions25State, tickRegions25, regions25View }
   from './regions25.mjs';
 import { ensureDeepTime26State, tickDeepTime26, deepTime26View }
   from './deeptime26.mjs';
+import { ensureAutonomy27State, tickAutonomy27, autonomy27View }
+  from './autonomy27.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -79,7 +81,8 @@ export const MAX_CATCHUP_DAYS = 720;
 export const WORLD_YEAR_DAYS = 360;
 export const HISTORY_CATEGORIES = ['economia', 'comercio', 'diplomacia',
   'ambiente', 'tecnologia', 'politica', 'sociedade', 'desastre', 'projeto',
-  'cultura', 'fundacao', 'lideranca', 'objetivo', 'colonizacao'];
+  'cultura', 'fundacao', 'lideranca', 'objetivo', 'colonizacao',
+  'emergente', 'autonomia'];
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -850,6 +853,9 @@ function tickDay(state, history) {
   // Fase 26: tempo universal resumido das civilizações simuladas —
   // agregado e determinístico, tempo autoritativo do servidor.
   tickDeepTime26(state, history);
+  // Fase 27: autonomia total das civilizações simuladas — decisões
+  // mensais explicáveis, agregado e determinístico, sem API externa.
+  tickAutonomy27(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1236,6 +1242,29 @@ export function validateWorldState(state) {
       bad('deepTime26.history acima do teto');
     }
   }
+  // Fase 27 (quando presente): autonomia dentro dos tetos.
+  if (state.autonomy27) {
+    const au27 = state.autonomy27;
+    if (au27.agents) {
+      for (const [civId, rec] of Object.entries(au27.agents)) {
+        if (!(rec.adaptation >= 0 && rec.adaptation <= 100)) {
+          bad(`autonomy27.${civId}.adaptation fora do teto`);
+        }
+        if (!(rec.environment >= 0 && rec.environment <= 100)) {
+          bad(`autonomy27.${civId}.environment fora do teto`);
+        }
+        if (!(rec.prestige >= 0)) {
+          bad(`autonomy27.${civId}.prestige negativo`);
+        }
+        if (Array.isArray(rec.decisions) && rec.decisions.length > 24) {
+          bad(`autonomy27.${civId}.decisions acima do teto`);
+        }
+      }
+    }
+    if (Array.isArray(au27.history) && au27.history.length > 200) {
+      bad('autonomy27.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1301,6 +1330,7 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     governance: governanceView(state),
     regions25: regions25View(state),
     deepTime26: deepTime26View(state),
+    autonomy27: autonomy27View(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1342,6 +1372,7 @@ export function createWorldService(db, options = {}) {
     ensurePhenomenaState(state); // migração aditiva Fase 23
     ensureRegions25State(state); // migração aditiva Fase 25
     ensureDeepTime26State(state); // migração aditiva Fase 26
+    ensureAutonomy27State(state); // migração aditiva Fase 27
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;
