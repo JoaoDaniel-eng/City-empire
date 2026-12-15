@@ -12,7 +12,7 @@ Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-P
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 25 — 1.20.0-beta, NO AR)
+## Como jogar agora (Fase 26 — 1.21.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -21,7 +21,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~1.951 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~2.092 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -96,7 +96,15 @@ estratégicas, upgrades/impacto por estrutura, redes de habitats,
 projetos de rede em etapas, comércio entre regiões e painel
 consolidado de megaprojetos — offline e no servidor (aba
 **🕸️ Regiões & redes** no Online) com projetos cooperativos e
-comércio entre jogadores em escrow. Sem servidor, essas áreas mostram
+comércio entre jogadores em escrow. A aba **🌠 Tempo universal**
+(Fase 26) evolui o universo em longuíssimo prazo: 7 eras universais
+pelo estado do universo (nunca só por tempo), estrelas e galáxias
+com adaptação administrável, reservas de recursos com conservação,
+civilizações que surgem/declinam/se transformam/se recuperam sem
+apagar seu progresso, linha do tempo universal com eventos reais e
+velocidade temporal local (sem vantagem multiplayer) — offline e no
+servidor (aba **🌠 Tempo universal** no Online) com projetos
+cooperativos temporais em escrow. Sem servidor, essas áreas mostram
 indisponibilidade clara e o jogo offline continua completo — nada é
 simulado. Deploy (Render gratuito + Neon Postgres):
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -109,7 +117,7 @@ npm run build      # regenera city-empire.html + index.html a partir de src/
 npm start          # só o jogo estático: http://localhost:8321
 ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='defina-uma-senha' npm run server
                    # jogo + API + admin: http://localhost:8322  (/admin, /health)
-npm test           # 493 testes: simulação + backend + Postgres + Fases 4–25
+npm test           # 510 testes: simulação + backend + Postgres + Fases 4–26
 npm run backup     # backup lógico do banco (ver docs/RECUPERACAO.md)
 ```
 

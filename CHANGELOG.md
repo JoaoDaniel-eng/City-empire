@@ -1,5 +1,32 @@
 # City Empire — Histórico de alterações
 
+## 1.21.0-beta — Fase 26, evolução universal e tempo de longuíssimo prazo (14/12/2026)
+- **Camada temporal sobre o existente** (eras F9/F18, mundo vivo
+  F10, história F9/F15/F19, regiões F20/F25, recursos F13/F14/F23,
+  civilizações F15/F19/F21), sem segundo jogo nem catálogo
+  duplicado; passos resumidos/agregados com tetos.
+- **7 eras universais pelo ESTADO do universo** (regiões, redes,
+  classificação, megaconstruções, ciência, vitalidade,
+  sustentabilidade), nunca só por tempo, com efeitos declarados.
+- **Estrelas por região** (luminosidade/energia/habitabilidade com
+  piso 35/adaptação administrável) e **3 grupos galácticos** com
+  traços evolutivos sobre as 9 regiões.
+- **Recursos em escala extensa** com reservas finitas e conservação
+  (extraído + reserva = inicial + regenerado + descoberto),
+  regeneração, descobertas com teto, substituição tecnológica,
+  valor e dependência por escassez.
+- **Civilizações reagem** (ascensão/declínio/transformação/
+  recuperação, até 3 emergentes simuladas, decisões com causa);
+  progresso do jogador nunca é apagado.
+- **Linha do tempo universal** com eventos reais + histórico
+  existente, filtros e comparação; **velocidade temporal local**
+  (pausa/normal/acelerada/muito acelerada/períodos resumidos) sem
+  vantagem multiplayer e sem furar o teto offline de 8h.
+- Servidor autoritativo: tempo universal no mundo vivo e 4 projetos
+  cooperativos temporais com escrow/idempotência; schema v22
+  aditivo; 17 testes novos (510 no total). Detalhes em
+  `docs/FASE26.md`.
+
 ## 1.20.0-beta — Fase 25, escala cósmica e camada regional/de rede (14/12/2026)
 - **Sem terceiro catálogo de estruturas gigantes**: a fase é a
   camada regional sobre F14/F22 — progressão estrutura → rede →
