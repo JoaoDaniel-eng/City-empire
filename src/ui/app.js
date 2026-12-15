@@ -142,6 +142,11 @@ import {
   con29Panel, con29SetLevel, con29RunAudit, con29Profile,
 } from '../core/consolidation29.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
+import {
+  ensureOnboarding, isGroupVisible, isWorldTabVisible, visibleWorldTabs, WORLD_TAB_GROUP,
+  refreshUnlocks, markAnnounced, nextLockedGroup, setShowAllPanels, panelGroup,
+  onboardingMetricsSummary, setOnboardingMetricsEnabled, clearOnboardingMetrics,
+} from '../core/onboarding.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
 const SAVE_BACKUP_KEY = 'cityEmpireSaveV1Backup'; // Fase 29: slot rotativo anti-corrupção
@@ -284,6 +289,7 @@ function demoState(now) {
   if (obra) { obra.placedAt = now - 2000; obra.readyAt = now + 25000; }
   s.coins = 12450; s.gems = 96; s.eventTokens = 35; s.tutorialDone = true;
   s.tutorial = { step: 99, done: true, skipped: false, introSeen: true };
+  setShowAllPanels(s, true); // demo de captura: todos os painéis visíveis
   s.lastTick = now; s.lastSeen = now; s.maxSeen = now;
   s.stock = { raw: 180, goods: 240 };
   s.population = computeStats(s, now).populationTarget;
@@ -405,6 +411,7 @@ function updateHUD() {
   badge.textContent = claimable;
   badge.style.display = claimable ? 'inline-block' : 'none';
   updateTutorial(st);
+  checkUnlockAnnouncements(st);
 }
 
 function tutorialText() {
@@ -413,6 +420,7 @@ function tutorialText() {
   if (countType(state, 'residencia') === 0) return t('tutHouse');
   if (countType(state, 'mercado') === 0) return t('tutMarket');
   if (state.stats.collected === 0) return t('tutCollect');
+  if ((state.stats.upgraded || 0) === 0) return t('tutUpgrade');
   advanceTutorial(state, 5);
   return t('tutDone');
 }
@@ -423,6 +431,49 @@ function updateTutorial() {
   if (!text) { el.className = ''; return; }
   $('tutorial-text').innerHTML = text;
   el.className = 'show';
+}
+
+// ---------- Revelação progressiva (1.25) ----------
+// Jogador novo vê cidade/construção/missões/tutorial; painéis avançados
+// aparecem por marcos reais, com aviso amigável. Veterano/mostrar-tudo
+// mantém tudo visível (ver src/core/onboarding.js).
+function groupLabel(groupId) { return t(`group_${groupId}`); }
+function unlockReqText(groupId) {
+  const group = panelGroup(groupId);
+  if (!group) return '';
+  return t('unlockReqLevel', { level: group.req.cityLevel, population: fmt(group.req.population) });
+}
+function lockedPanelHtml(groupId) {
+  return `<div class="manager-card"><div class="head"><div>
+    <div class="name">${t('lockedPanelTitle')}</div>
+    <div class="desc">${t('lockedPanelBody', { req: unlockReqText(groupId) })}</div>
+    </div></div></div>`;
+}
+function applyPanelVisibility(st) {
+  if (!state) return;
+  const stats = st || computeStats(state, Date.now());
+  const show = (id, groupId) => {
+    const el = $(id);
+    if (el) el.style.display = isGroupVisible(state, groupId, stats) ? '' : 'none';
+  };
+  show('btn-intel', 'assistente'); show('city-intel', 'assistente');
+  show('btn-world', 'mundo'); show('city-world', 'mundo');
+  show('btn-online', 'online'); show('city-online', 'online');
+  show('city-empire', 'imperio');
+}
+let unlockAnnounceQueue = [];
+function checkUnlockAnnouncements(st) {
+  const newly = refreshUnlocks(state, st, Date.now());
+  for (const id of newly) if (!unlockAnnounceQueue.includes(id)) unlockAnnounceQueue.push(id);
+  applyPanelVisibility(st);
+  // Um aviso por vez, só dentro do jogo (não atrás da tela inicial).
+  if (!unlockAnnounceQueue.length) return;
+  if (!$('title').classList.contains('hidden')) return;
+  const id = unlockAnnounceQueue.shift();
+  markAnnounced(state, id);
+  sfx.build();
+  toast(t('unlockToast', { panel: groupLabel(id) }), 5200);
+  save();
 }
 
 // ---------- Toast ----------
@@ -949,6 +1000,10 @@ function openSettings() {
   };
   row(t('language'), select(cfg.language, LANGUAGES.map((l) => [l.id, `${l.flag} ${l.name}`]),
     (v) => apply({ language: v })));
+  const ob = ensureOnboarding(state, Date.now());
+  row(t('showAllPanels'), toggle(ob.showAll, (v) => {
+    setShowAllPanels(state, v); save(); applyPanelVisibility(); openSettings();
+  }));
   row(t('music'), toggle(cfg.music, (v) => apply({ music: v })));
   row(t('sfx'), toggle(cfg.sfx, (v) => apply({ sfx: v })));
   row(t('vibration'), toggle(cfg.vibration, (v) => { apply({ vibration: v }); if (v) vibrate(30); }));
@@ -961,6 +1016,27 @@ function openSettings() {
     [[0.9, '90%'], [1, '100%'], [1.15, '115%'], [1.3, '130%']],
     (v) => apply({ uiScale: Number(v) })));
   row(t('contrast'), toggle(cfg.contrast, (v) => apply({ contrast: v })));
+  // 1.25: revelação progressiva + métricas locais da sessão inicial.
+  const metrics = onboardingMetricsSummary(state);
+  row(t('metricsToggle'), toggle(metrics.enabled, (v) => {
+    setOnboardingMetricsEnabled(state, v, Date.now()); save(); openSettings();
+  }));
+  const fmtSec = (sec) => (sec === null ? t('metricsPending')
+    : sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.floor(sec / 60)}min ${sec % 60}s`
+      : `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}min`);
+  const journey = document.createElement('div');
+  journey.className = 'setting-row';
+  journey.innerHTML = `<span>${t('metricsTitle')}<br><small>${t('metricsNote')}<br>`
+    + `${t('metricsFirstBuilding')}: <b>${fmtSec(metrics.firstBuildingSec)}</b> · `
+    + `${t('metricsFirstCollect')}: <b>${fmtSec(metrics.firstCollectSec)}</b> · `
+    + `${t('metricsFirstLevel')}: <b>${fmtSec(metrics.firstLevelSec)}</b></small></span>`;
+  const clearBtn = document.createElement('button');
+  clearBtn.className = 'toggle'; clearBtn.textContent = t('metricsClear');
+  clearBtn.onclick = () => {
+    clearOnboardingMetrics(state, Date.now()); save(); toast(t('metricsCleared')); openSettings();
+  };
+  journey.appendChild(clearBtn);
+  box.appendChild(journey);
   openModal('modal-settings');
 }
 $('btn-settings').onclick = () => { sfx.pop(); openSettings(); };
@@ -1019,8 +1095,10 @@ function showIntro() {
 }
 function closeIntro(skipped) {
   closeModal('modal-intro');
-  if (skipped) skipTutorial(state);
-  else advanceTutorial(state, 1);
+  // 1.25: pular a introdução não mata o tutorial guiado — a Marta segue
+  // indicando o próximo passo (construir→produzir→coletar→melhorar).
+  // Quem quer dispensar de vez usa o ✕ do balão do tutorial.
+  advanceTutorial(state, 1);
   save(); updateHUD();
 }
 $('intro-next').onclick = () => {
@@ -1095,16 +1173,21 @@ function openReport(title, sub, bodyHtml) {
   openSheet('sheet-report');
 }
 function renderReportsHome() {
+  const st0 = computeStats(state, Date.now());
   const items = [
     ['💰 Financeiro', 'finance'], ['👥 População', 'population'],
     ['🏭 Produção e estoques', 'production'], ['🛡️ Serviços públicos', 'services'],
     ['🧑‍💼 Gestores', 'managers'], ['🗺️ Regiões', 'regions'],
     ['🏙️ Desenvolvimento', 'development'], ['🧾 Histórico', 'ledger'],
-    ['🧠 Assistente do Prefeito', 'intel'], ['🌍 Painel Global', 'world'],
+    ...(isGroupVisible(state, 'assistente', st0) ? [['🧠 Assistente do Prefeito', 'intel']] : []),
+    ...(isGroupVisible(state, 'mundo', st0) ? [['🌍 Painel Global', 'world']] : []),
   ];
+  const nextGroup = nextLockedGroup(state, st0);
   openReport('📊 Central de relatórios', 'A situação da sua cidade, sem sobrecarregar a tela.',
     `<div class="report-grid">${items.map(([label, id]) =>
-      `<button class="act-btn" data-report="${id}">${label}</button>`).join('')}</div>`);
+      `<button class="act-btn" data-report="${id}">${label}</button>`).join('')}</div>`
+    + (nextGroup ? `<p class="online-note">${t('nextPanelHint', {
+        panel: groupLabel(nextGroup.id), req: unlockReqText(nextGroup.id) })}</p>` : ''));
   document.querySelectorAll('[data-report]').forEach((btn) => {
     btn.onclick = () => { sfx.pop(); renderReport(btn.dataset.report); };
   });
@@ -1349,6 +1432,10 @@ function themeOptionsHtml(current) {
 }
 function renderEmpire() {
   const now = Date.now();
+  if (!isGroupVisible(state, 'imperio', computeStats(state, now))) {
+    $('empire-body').innerHTML = lockedPanelHtml('imperio');
+    return;
+  }
   const summary = empireSummary(state, now);
   const st = computeStats(state, now);
   const found = foundCityCost(state);
@@ -1550,6 +1637,12 @@ const INTEL_TABS = [
 ];
 function openIntel(tab) {
   if (tab) intelTab = tab;
+  if (!isGroupVisible(state, 'assistente', computeStats(state, Date.now()))) {
+    $('intel-tabs').innerHTML = '';
+    $('intel-body').innerHTML = lockedPanelHtml('assistente');
+    openSheet('sheet-intel');
+    return;
+  }
   renderIntel();
   openSheet('sheet-intel');
 }
@@ -5356,12 +5449,19 @@ function renderCon29(body, now) {
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
-  $('world-tabs').innerHTML = WORLD_TABS.map(([id, label]) =>
+  const stW = computeStats(state, now);
+  const tabsW = visibleWorldTabs(state, WORLD_TABS, stW);
+  $('world-tabs').innerHTML = tabsW.map(([id, label]) =>
     `<button class="tab ${worldTab === id ? 'active' : ''}" data-world-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('[data-world-tab]').forEach((btn) => {
     btn.onclick = () => { sfx.pop(); worldTab = btn.dataset.worldTab; renderWorld(); };
   });
   const body = $('world-body');
+  if (!isWorldTabVisible(state, worldTab, stW)) {
+    // Aba ainda bloqueada: explica o marco em vez de fingir que não existe.
+    body.innerHTML = lockedPanelHtml(WORLD_TAB_GROUP[worldTab] || 'mundo');
+    return;
+  }
   if (worldTab === 'vivo') { renderLiveWorld(body); return; }
   if (worldTab === 'espaco') { renderSpace(body, now); return; }
   if (worldTab === 'cosmico') { renderCosmos(body, now); return; }

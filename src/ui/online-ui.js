@@ -3,8 +3,16 @@
 // mostra indisponibilidade clara; o jogo offline nunca é bloqueado.
 import { createOnlineClient, defaultApiUrl, decideSync, summarizeSave,
   CLIENT_VERSION, checkCompatibility, summarizeWorldChanges } from '../core/online.js';
+import { visibleOnlineTabs, isOnlineTabVisible } from '../core/onboarding.js';
 
-const onlineClient = createOnlineClient({ getApiUrl: () => defaultApiUrl(window.location) });
+const onlineClient = createOnlineClient({
+  getApiUrl: () => defaultApiUrl(window.location),
+  // 1.25: servidor dormindo vira estado amigável, não "quebrado".
+  onRetry: () => {
+    if (!onlineHealth.ok) onlineHealth = { ok: false, state: 'waking' };
+    if ($('sheet-online').classList.contains('open')) onlineRenderStatus();
+  },
+});
 let onlineHealth = { ok: false, state: 'unknown' };
 let onlineTab = 'conta';
 let onlineConflict = null;
@@ -24,6 +32,9 @@ function onlineStatusText() {
   const user = onlineClient.session.user;
   if (onlineHealth.state === 'unconfigured') {
     return '⚪ Servidor não configurado neste aparelho. O jogo offline funciona normalmente; informe a URL do servidor abaixo para usar a nuvem.';
+  }
+  if (onlineHealth.state === 'waking') {
+    return `${t('wakingTitle')} ${t('wakingBody')} ${t('wakingRetry')}`;
   }
   if (!onlineHealth.ok) {
     return '🔴 Servidor indisponível agora. Sua cidade local está segura e o jogo offline continua normalmente.';
@@ -129,11 +140,17 @@ function onlineTabsHtml() {
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
     ['noticias', '📰 Notícias'], ['suporte', '🛟 Suporte'], ['avisos', '🔔 Avisos']];
-  return `<div class="online-tabs">${tabs.map(([id, label]) =>
+  const visible = visibleOnlineTabs(state, tabs, computeStats(state, Date.now()));
+  return `<div class="online-tabs">${visible.map(([id, label]) =>
     `<button data-online-tab="${id}" class="${onlineTab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
 }
 
 function onlineUnavailableHtml() {
+  if (onlineHealth.state === 'waking') {
+    return `<div class="online-card"><h3>${t('wakingTitle')}</h3>
+    <p>${t('wakingBody')}</p>
+    <p class="online-note">${t('wakingRetry')}</p></div>`;
+  }
   return `<div class="online-card"><h3>Servidor indisponível</h3>
     <p>Esta área precisa do backend do City Empire rodando. Nada aqui é simulado:
     sem servidor, contas, nuvem, eventos online, amigos e rankings ficam indisponíveis —
@@ -156,6 +173,9 @@ function onlineBindUrlForm() {
 }
 
 async function onlineRender() {
+  if (!isOnlineTabVisible(state, onlineTab, computeStats(state, Date.now()))) {
+    onlineTab = 'conta'; // aba avançada ainda bloqueada p/ jogador novo
+  }
   onlineRenderStatus();
   const body = $('online-body');
   if (!onlineHealth.ok) {
@@ -614,6 +634,10 @@ async function onlineRenderNotifications() {
 
 async function onlineOpenPanel() {
   openSheet('sheet-online');
+  // Feedback imediato enquanto o servidor (gratuito) acorda.
+  onlineHealth = { ok: false, state: 'waking' };
+  onlineRenderStatus();
+  $('online-body').innerHTML = onlineUnavailableHtml();
   await onlineRefreshHealth();
   await onlineRender();
 }
