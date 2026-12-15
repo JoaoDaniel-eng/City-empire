@@ -141,7 +141,7 @@ test('1.25 EN/ES dos textos de entrada/tutorial/HUD/desbloqueio/acordando', () =
     for (const key of keys) {
       assert.ok(STRINGS[lang][key], `${lang}.${key} existe`);
     }
-    assert.match(STRINGS[lang].version, /1\.25\.0-beta/);
+    assert.match(STRINGS[lang].version, /1\.26\.0-beta/);
   }
   setLanguage('en');
   assert.match(t('wakingTitle'), /Waking up/);
@@ -252,7 +252,7 @@ test('1.25 servidor listen-first: shell e waking antes do banco, ready depois', 
     const health2 = await (await fetch(`${base}/health`)).json();
     assert.equal(health2.ok, true);
     assert.equal(health2.state, 'ready');
-    assert.equal(health2.version, '1.25.0-beta');
+    assert.equal(health2.version, '1.26.0-beta');
     assert.equal(typeof health2.bootMs, 'number');
     const version = await (await fetch(`${base}/api/version`)).json();
     assert.equal(version.features.progressiveOnboarding, true);
@@ -290,8 +290,8 @@ test('1.25 PWA: service worker serve cache sem esperar o cold start', () => {
 });
 
 test('1.25 versão alvo em cliente, servidor e package', () => {
-  assert.equal(CLIENT_VERSION, '1.25.0-beta');
-  assert.equal(BETA_VERSION, '1.25.0-beta');
+  assert.equal(CLIENT_VERSION, '1.26.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '1.25.0-beta');
+  assert.equal(pkg.version, '1.26.0-beta');
 });

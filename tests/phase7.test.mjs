@@ -87,13 +87,13 @@ async function adminCreatePromo(body) {
 
 test('F7 versão 1.17.0-beta consistente (package, servidor, cliente) e compatibilidade exposta', async () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '1.25.0-beta');
-  assert.equal(BETA_VERSION, '1.25.0-beta');
-  assert.equal(CLIENT_VERSION, '1.25.0-beta');
+  assert.equal(pkg.version, '1.26.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
+  assert.equal(CLIENT_VERSION, '1.26.0-beta');
   assert.ok(pkg.scripts.test.includes('tests/phase7.test.mjs'));
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.25.0-beta');
-  assert.equal(version.data.latestClientVersion, '1.25.0-beta');
+  assert.equal(version.data.version, '1.26.0-beta');
+  assert.equal(version.data.latestClientVersion, '1.26.0-beta');
   assert.equal(version.data.minClientVersion, MIN_CLIENT_VERSION);
   assert.equal(version.data.features.pwa, true);
   assert.equal(version.data.features.promoCodes, true);
@@ -103,7 +103,7 @@ test('F7 versão 1.17.0-beta consistente (package, servidor, cliente) e compatib
   assert.equal(health.data.minClientVersion, MIN_CLIENT_VERSION);
   assert.equal(compareVersions('1.6.0-beta', '1.1.0-beta'), 1);
   assert.equal(clientCompare('1.0.0', '1.1.0-beta'), -1);
-  assert.equal(checkCompatibility('1.25.0-beta', version.data), 'ok');
+  assert.equal(checkCompatibility('1.26.0-beta', version.data), 'ok');
   assert.equal(checkCompatibility('1.1.0-beta', version.data), 'update-available');
   assert.equal(checkCompatibility('1.0.0-beta', version.data), 'update-required');
 });
@@ -132,7 +132,7 @@ test('F7 PWA: manifest, service worker versionado, ícones e botão de instalaç
   assert.equal(sw.status, 200);
   assert.match(sw.headers.get('content-type'), /javascript/);
   assert.equal(sw.headers.get('cache-control'), 'no-cache');
-  assert.ok(sw.text.includes("const VERSION = '1.25.0-beta'"), 'cache versionado pela versão');
+  assert.ok(sw.text.includes("const VERSION = '1.26.0-beta'"), 'cache versionado pela versão');
   assert.ok(sw.text.includes('city-empire-shell-'));
   assert.ok(sw.text.includes('skipWaiting') && sw.text.includes('clients.claim'));
   assert.ok(sw.text.includes("url.pathname.startsWith('/api/')"), 'API nunca é cacheada');
@@ -140,7 +140,7 @@ test('F7 PWA: manifest, service worker versionado, ícones e botão de instalaç
   // Build inclui manifest/sw na raiz (hospedagem estática).
   assert.ok(existsSync(join(root, 'manifest.webmanifest')));
   const rootSw = readFileSync(join(root, 'sw.js'), 'utf8');
-  assert.ok(rootSw.includes('1.25.0-beta'));
+  assert.ok(rootSw.includes('1.26.0-beta'));
   // Jogo: meta tags + botão instalar; manifest NÃO é link estático (o
   // arquivo único em file: não pode depender dele — é injetado via JS).
   const game = await raw('/');
@@ -151,7 +151,7 @@ test('F7 PWA: manifest, service worker versionado, ícones e botão de instalaç
   assert.ok(game.text.includes('property="og:title"'));
   assert.ok(!game.text.includes('<link rel="manifest"'),
     'single-file não referencia manifest estaticamente');
-  assert.ok(game.text.includes('1.25.0-beta'));
+  assert.ok(game.text.includes('1.26.0-beta'));
 });
 
 test('F7 site oficial /sobre (+ /site), privacidade, termos, suporte e capturas reais', async () => {

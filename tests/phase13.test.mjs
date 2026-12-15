@@ -516,10 +516,10 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('F13 servidor: versão 1.17.0-beta, schema v18, feature e mapa público', async () => {
-  assert.equal(BETA_VERSION, '1.25.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   const version = await api('/api/version');
-  assert.equal(version.data.version, '1.25.0-beta');
+  assert.equal(version.data.version, '1.26.0-beta');
   assert.equal(version.data.features.spaceCooperation, true);
   const health = await api('/health');
   assert.equal(health.data.schemaVersion, 25);

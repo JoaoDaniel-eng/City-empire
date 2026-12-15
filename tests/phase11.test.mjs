@@ -72,7 +72,7 @@ before(async () => {
 after(async () => { server.close(); await app.db.close(); });
 
 test('versão 1.17.0-beta, schema v18 e overview honesto da sociedade', async () => {
-  assert.equal(BETA_VERSION, '1.25.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.globalSociety, true);

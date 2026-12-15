@@ -349,8 +349,8 @@ async function coinsOf(token) {
 }
 
 test('F28 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.25.0-beta');
-  assert.equal(BETA_VERSION, '1.25.0-beta');
+  assert.equal(CLIENT_VERSION, '1.26.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   assert.equal(Object.keys(UNI28_KINDS_SERVER).length, 4);
   app = await createApp({ dbPath: ':memory:', quiet: true,
@@ -363,7 +363,7 @@ test('F28 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana28@exemplo.com');
   userB = await register('bia28@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.25.0-beta');
+  assert.equal(health.data.version, '1.26.0-beta');
   assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.universalGovernance, true);

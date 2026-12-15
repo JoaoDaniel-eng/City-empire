@@ -388,8 +388,8 @@ async function coinsOf(token) {
 }
 
 test('F18 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.25.0-beta');
-  assert.equal(BETA_VERSION, '1.25.0-beta');
+  assert.equal(CLIENT_VERSION, '1.26.0-beta');
+  assert.equal(BETA_VERSION, '1.26.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -400,7 +400,7 @@ test('F18 versão/schema/endpoints públicos e admin', async () => {
     { method: 'POST', body: ADMIN })).data.token;
   userA = await register('ana18@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.25.0-beta');
+  assert.equal(health.data.version, '1.26.0-beta');
   assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.futureTechnologies, true);
