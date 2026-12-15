@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 const MIGRATIONS = [
   `
@@ -2038,6 +2038,20 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_uni28_contributions_project ON uni28_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_uni28_history_created ON uni28_history(id);
   `,
+  // Fase 29: consolidação/diagnóstico interno (somente admin).
+  // Migração apenas ADITIVA: registro limitado de execuções de
+  // diagnóstico; nenhum dado de jogador novo é coletado.
+  `
+  CREATE TABLE IF NOT EXISTS diag29_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    ok INTEGER NOT NULL DEFAULT 1,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_diag29_runs_created ON diag29_runs(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -2095,7 +2109,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 27 (autonomia total): tabelas com id gerado pelo banco
   'auto27_projects', 'auto27_contributions', 'auto27_history',
   // Fase 28 (universal): tabelas com id gerado pelo banco
-  'uni28_projects', 'uni28_contributions', 'uni28_history']);
+  'uni28_projects', 'uni28_contributions', 'uni28_history',
+  // Fase 29 (diagnóstico interno)
+  'diag29_runs']);
 
 export function toPostgresSql(sql) {
   let i = 0;

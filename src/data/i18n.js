@@ -372,6 +372,10 @@ export const MISSION_I18N = {
   a_uni28_credito: ['🏦 Universal credit', 'Grant 3 loans to civilizations', '🏦 Crédito universal', 'Concede 3 créditos a civilizaciones'],
   a_uni28_crises: ['🏛️ Resilient governance', 'Resolve 3 governance crises', '🏛️ Gobernanza resiliente', 'Resuelve 3 crisis de gobernanza'],
   a_uni28_cultura: ['🎭 Universal exchange', 'Make 4 cultural exchanges', '🎭 Intercambio universal', 'Haz 4 intercambios culturales'],
+  a_con29_auditoria: ['🧩 Full audit', 'Complete 3 consolidation audits', '🧩 Auditoría completa', 'Completa 3 auditorías de consolidación'],
+  a_con29_compactacao: ['🗜️ Lean history', 'Compact histories 3 times', '🗜️ Historial ligero', 'Compacta historiales 3 veces'],
+  a_con29_economia: ['💾 Optimized save', 'Save 500 KB with summarized compaction', '💾 Guardado optimizado', 'Ahorra 500 KB con compactación resumida'],
+  a_con29_sistemas: ['🗺️ Validated systems', 'Have 12 systems classified as validated', '🗺️ Sistemas validados', 'Ten 12 sistemas clasificados como validados'],
 };
 
 let currentLanguage = 'pt-BR';

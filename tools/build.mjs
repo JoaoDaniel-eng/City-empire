@@ -14,6 +14,20 @@ function stripModule(code) {
     .replace(/^export\s+(const|function|let|class)/gm, '$1')
     .replace(/^export\s*\{[^}]*\};?\s*$/gm, '');
 }
+// Fase 29 (otimização segura do arquivo único): remove comentários de
+// linha inteira e linhas vazias do JS/CSS embutidos. Não toca em
+// comentários no fim de linha nem em strings — o offline single-file
+// continua idêntico em comportamento (validado por testes/screenshots).
+// Code-splitting foi avaliado e NÃO adotado: quebraria o arquivo único
+// offline; o ganho real vem de gzip+ETag no servidor e desta redução.
+function lightMinify(code) {
+  return code.split('\n')
+    .filter((line) => {
+      const t = line.trim();
+      return t !== '' && !t.startsWith('//');
+    })
+    .join('\n');
+}
 
 const js = [
   'src/data/buildings.js',
@@ -37,14 +51,15 @@ const js = [
   'src/core/deeptime26.js',
   'src/core/autonomy27.js',
   'src/core/universal28.js',
+  'src/core/consolidation29.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',
   'src/ui/online-ui.js',
-].map((p) => `// ===== ${p} =====\n` + stripModule(read(p))).join('\n');
+].map((p) => lightMinify(stripModule(read(p)))).join('\n');
 
 const html = read('src/index.template.html')
-  .replace('/*__CSS__*/', () => read('src/ui/styles.css'))
+  .replace('/*__CSS__*/', () => lightMinify(read('src/ui/styles.css')))
   .replace('/*__JS__*/', () => js);
 
 writeFileSync(join(root, 'city-empire.html'), html);

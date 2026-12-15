@@ -26,7 +26,7 @@ function table(rows, cols) {
 async function refresh() {
   const [overview, metrics, users, cities, events, reports, tickets, missions, purchases, audit,
     ops, economy, satisfaction, experiments, punishments, suggestionsAdmin,
-    business, promo, world, society] =
+    business, promo, world, society, diag29] =
     await Promise.all([
       api('/api/admin/overview'), api('/api/admin/metrics'), api('/api/admin/users'),
       api('/api/admin/cities'), api('/api/admin/events'), api('/api/admin/reports'),
@@ -36,6 +36,7 @@ async function refresh() {
       api('/api/admin/punishments'), api('/api/admin/suggestions'),
       api('/api/admin/business-metrics'), api('/api/admin/promo'),
       api('/api/admin/world'), api('/api/admin/society/overview'),
+      api('/api/admin/diagnostics29'),
     ]);
   $('overview').innerHTML = [
     ['Versão', overview.version], ['Contas', overview.users], ['Convidados', overview.guests],
@@ -43,6 +44,20 @@ async function refresh() {
     ['Denúncias abertas', overview.openReports], ['Suspeitas registradas', overview.suspicions],
     ['População total', overview.economy.population],
   ].map(([label, value]) => `<div class="stat"><b>${esc(value)}</b>${esc(label)}</div>`).join('');
+  $('diag29-summary').textContent = diag29.honesty;
+  $('diag29-stats').innerHTML = [
+    ['Versão', diag29.version], ['Schema', 'v' + diag29.schemaVersion],
+    ['Contas', diag29.accounts.users], ['Cidades', diag29.accounts.cities],
+    ['Saves (KB)', Math.round((diag29.saves.totalBytes || 0) / 1024)],
+    ['Problemas em saves', diag29.saves.issues.length],
+    ['Conflitos sync', diag29.saves.syncConflicts],
+    ['Mundo íntegro', diag29.world && diag29.world.integrity
+      ? (diag29.world.integrity.ok ? 'sim' : 'NÃO') : '—'],
+  ].map(([label, value]) => `<div class="stat"><b>${esc(value)}</b>${esc(label)}</div>`).join('');
+  $('diag29-systems').innerHTML = table(diag29.systems, [
+    { label: 'Sistema', key: 'name' }, { label: 'Classificação', key: 'status' },
+    { label: 'Evidência', key: 'evidence' },
+  ]);
   $('metrics').textContent = `Requisições: ${metrics.requests} · Erros: ${metrics.errors} · ` +
     `Latência média: ${metrics.avgLatencyMs} ms · Syncs: ${metrics.syncs} · Conflitos: ${metrics.syncConflicts} · ` +
     `Falhas de login: ${metrics.authFailures} · Rate-limit: ${metrics.rateLimited}`;
@@ -387,6 +402,15 @@ $('btn-soc-investigate').onclick = async () => {
     const data = await api(`/api/admin/society/investigate/${$('soc-investigate-id').value}`);
     $('soc-investigate-out').textContent = JSON.stringify(data, null, 1).slice(0, 6000);
   } catch (e) { $('soc-investigate-out').textContent = e.message; }
+};
+$('btn-diag29-run').onclick = async () => {
+  try {
+    const data = await api('/api/admin/diagnostics29/run', { method: 'POST', body: {} });
+    $('diag29-msg').textContent = data.ok
+      ? 'Diagnóstico íntegro e registrado. 🧩'
+      : 'Diagnóstico com pendências — ver sistemas/saves acima. ⚠️';
+    refresh();
+  } catch (e) { $('diag29-msg').textContent = e.message; }
 };
 $('btn-world-pause').onclick = () => worldControl('pause');
 $('btn-world-resume').onclick = () => worldControl('resume');

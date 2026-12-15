@@ -36,8 +36,12 @@ import { createRegions25Service } from './regions25.mjs';
 import { createDeepTime26Service } from './deeptime26.mjs';
 import { createAutonomy27Service } from './autonomy27.mjs';
 import { createUniversal28Service } from './universal28.mjs';
+import { diagnostics29, recordDiag29Run } from './diagnostics29.mjs';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
 
-export const BETA_VERSION = '1.23.0-beta';
+export const BETA_VERSION = '1.24.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -104,6 +108,7 @@ export async function createApp(options = {}) {
   const backupRetention = Number(options.backupRetention ?? process.env.BACKUP_RETENTION ?? 14);
   const saveRevisionsKeep = Number(options.saveRevisionsKeep ?? process.env.SAVE_REVISIONS_KEEP ?? 10);
   const rateBuckets = new Map();
+  let indexCache = null; // Fase 29: cache gzip/ETag do arquivo único
 
   await seed(db, options);
   // Fase 10: universo persistente (criado preguiçosamente no 1º acesso).
@@ -748,9 +753,31 @@ export async function createApp(options = {}) {
       if (method === 'GET' && (path === '/' || path === '/index.html' || path === '/city-empire.html')) {
         const file = join(rootDir, 'index.html');
         if (!existsSync(file)) { status = fail(res, 404, 'Jogo não encontrado. Rode npm run build.'); return; }
+        // Fase 29 (desempenho): gzip com cache por mtime/tamanho +
+        // ETag/304 — revisita não baixa o arquivo único de novo.
+        const st = statSync(file);
+        const cacheKey = `${st.mtimeMs}:${st.size}`;
+        if (!indexCache || indexCache.key !== cacheKey) {
+          const raw = readFileSync(file);
+          indexCache = { key: cacheKey, raw, gz: gzipSync(raw, { level: 9 }),
+            etag: `"${createHash('sha256').update(raw).digest('hex').slice(0, 32)}"` };
+        }
         res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https:");
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(readFileSync(file));
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('ETag', indexCache.etag);
+        res.setHeader('Vary', 'Accept-Encoding');
+        if (req.headers['if-none-match'] === indexCache.etag) {
+          res.writeHead(304); res.end(); status = 304; return;
+        }
+        if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+            'Content-Encoding': 'gzip', 'Content-Length': indexCache.gz.length });
+          res.end(indexCache.gz);
+        } else {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': indexCache.raw.length });
+          res.end(indexCache.raw);
+        }
         status = 200; return;
       }
       if (method === 'GET' && (path === '/admin' || path === '/admin.js')) {
@@ -881,7 +908,8 @@ export async function createApp(options = {}) {
             postPlanetary: true, cosmicMegastructures: true,
             cosmicPhenomena: true, cosmicGovernance: true,
             cosmicRegions: true, universalTime: true,
-            universeAutonomy: true, universalGovernance: true } });
+            universeAutonomy: true, universalGovernance: true,
+            consolidation: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -2773,6 +2801,32 @@ export async function createApp(options = {}) {
         }
         if (method === 'GET' && path === '/api/admin/world') {
           status = json(res, 200, await world.adminSummary(now()));
+          return;
+        }
+        // Fase 29: diagnóstico interno consolidado (somente admin;
+        // nunca exposto a jogadores).
+        if (method === 'GET' && path === '/api/admin/diagnostics29') {
+          const row = await db.get('SELECT MAX(version) AS v FROM schema_migrations')
+            .catch(() => null);
+          status = json(res, 200, await diagnostics29(db, { world,
+            metricsView, version: BETA_VERSION,
+            schemaVersion: row ? Number(row.v) : null, nowMs: now() }));
+          return;
+        }
+        if (method === 'POST' && path === '/api/admin/diagnostics29/run') {
+          const row = await db.get('SELECT MAX(version) AS v FROM schema_migrations')
+            .catch(() => null);
+          const diag = await diagnostics29(db, { world, metricsView,
+            version: BETA_VERSION,
+            schemaVersion: row ? Number(row.v) : null, nowMs: now() });
+          const ok = !(diag.world && diag.world.integrity
+            && diag.world.integrity.ok === false)
+            && diag.saves.issues.length === 0;
+          await recordDiag29Run(db, { kind: 'manual', ok,
+            detail: `sistemas=${JSON.stringify(diag.byStatus)} saves=${diag.saves.totalBytes}B issues=${diag.saves.issues.length}`,
+            actorId: user.id, nowMs: now() });
+          await audit(db, user.id, 'admin.diagnostics29.run', ok ? 'ok' : 'issues');
+          status = json(res, 200, { ok, diagnostics: diag });
           return;
         }
         if (method === 'POST' && path === '/api/admin/world/control') {

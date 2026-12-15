@@ -92,6 +92,8 @@ export const BACKUP_TABLES = [
   'auto27_contributions', 'auto27_history',
   'uni28_settings', 'uni28_profiles', 'uni28_projects',
   'uni28_contributions', 'uni28_history',
+  // Fase 29 (diagnóstico interno admin)
+  'diag29_runs',
 ];
 
 function checksumOf(tables) {

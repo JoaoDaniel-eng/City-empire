@@ -89,6 +89,11 @@ import {
 import {
   ensureUniversal28, uni28EmpireTick, uni28Offline, uni28Metric,
 } from './universal28.js';
+// Fase 29: consolidação/integração/otimização (auditoria transversal,
+// reparo não-destrutivo, compactação e perfil adaptativo).
+import {
+  ensureConsolidation29, con29EmpireTick, con29Offline, con29Metric,
+} from './consolidation29.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -821,6 +826,7 @@ export function accrue(state, now, rng) {
     deep26EmpireTick(state, dtMin, now); // Fase 26: tempo universal resumido
     auto27EmpireTick(state, dtMin, now); // Fase 27: autonomia (semanal/mensal agregado)
     uni28EmpireTick(state, dtMin, now); // Fase 28: universal (mensal agregado)
+    con29EmpireTick(state, dtMin, now); // Fase 29: auditoria/compactação por perfil
   }
   return dtMin;
 }
@@ -1000,6 +1006,8 @@ export function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...auto27Offline(state, result, now)];
   // Fase 28: mercados/sociedade/governança dentro do teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...uni28Offline(state, result, now)];
+  // Fase 29: consolidação dentro do mesmo teto offline de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...con29Offline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -1027,6 +1035,7 @@ export function getMetric(state, metric, now) {
   if (metric.startsWith('deep26')) return deep26Metric(state, metric, now); // Fase 26
   if (metric.startsWith('auto27')) return auto27Metric(state, metric, now); // Fase 27
   if (metric.startsWith('uni28')) return uni28Metric(state, metric, now); // Fase 28
+  if (metric.startsWith('con29')) return con29Metric(state, metric, now); // Fase 29
   return s[metric] || 0;
 }
 export function missionProgress(state, mission, now) {
@@ -1875,7 +1884,14 @@ export function migrateState(parsed, now) {
   if (parsed.deepTime26 && typeof parsed.deepTime26 === 'object') delete parsed.deepTime26._v26; // Fase 26: renormalizar
   if (parsed.autonomy27 && typeof parsed.autonomy27 === 'object') delete parsed.autonomy27._v27; // Fase 27: renormalizar
   if (parsed.universal28 && typeof parsed.universal28 === 'object') delete parsed.universal28._v28; // Fase 28: renormalizar
+  if (parsed.consolidation29 && typeof parsed.consolidation29 === 'object') delete parsed.consolidation29._v29; // Fase 29: renormalizar
+  // Fase 29 (integridade): recursos centrais sempre finitos e >= 0 na
+  // migração — save adulterado/corrompido (ex.: 1e999) não vira infinito.
+  for (const k of ['coins', 'gems', 'eventTokens', 'spaceResources']) {
+    if (typeof parsed[k] !== 'number' || !Number.isFinite(parsed[k]) || parsed[k] < 0) parsed[k] = 0;
+  }
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
+  ensureConsolidation29(parsed, now); // Fase 29: consolidação aditiva
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
   if (activeSnap && parsed.empire.cities.length === 1) {

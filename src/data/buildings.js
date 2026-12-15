@@ -282,6 +282,10 @@ export const ACHIEVEMENTS = [
   { id: 'a_uni28_credito', title: '🏦 Crédito universal', desc: 'Conceda 3 créditos a civilizações', metric: 'uni28Credits', target: 3, rewardCoins: 320000, rewardGems: 130 },
   { id: 'a_uni28_crises', title: '🏛️ Governança resiliente', desc: 'Resolva 3 crises de governança', metric: 'uni28CrisesResolved', target: 3, rewardCoins: 360000, rewardGems: 150 },
   { id: 'a_uni28_cultura', title: '🎭 Intercâmbio universal', desc: 'Faça 4 intercâmbios culturais', metric: 'uni28Exchanges', target: 4, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_con29_auditoria', title: '🧩 Auditoria completa', desc: 'Complete 3 auditorias de consolidação', metric: 'con29Audits', target: 3, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_con29_compactacao', title: '🗜️ Histórico enxuto', desc: 'Compacte históricos 3 vezes', metric: 'con29Compactions', target: 3, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_con29_economia', title: '💾 Save otimizado', desc: 'Economize 500 KB com compactação resumida', metric: 'con29BytesSaved', target: 512000, rewardCoins: 340000, rewardGems: 140 },
+  { id: 'a_con29_sistemas', title: '🗺️ Sistemas validados', desc: 'Tenha 12 sistemas classificados como validados', metric: 'con29SystemsValid', target: 12, rewardCoins: 320000, rewardGems: 130 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.
