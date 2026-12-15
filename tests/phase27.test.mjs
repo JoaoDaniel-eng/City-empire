@@ -334,9 +334,9 @@ async function coinsOf(token) {
 }
 
 test('F27 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.23.0-beta');
-  assert.equal(BETA_VERSION, '1.23.0-beta');
-  assert.equal(SCHEMA_VERSION, 24);
+  assert.equal(CLIENT_VERSION, '1.24.0-beta');
+  assert.equal(BETA_VERSION, '1.24.0-beta');
+  assert.equal(SCHEMA_VERSION, 25);
   assert.equal(Object.keys(AUTO27_KINDS_SERVER).length, 4);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -348,8 +348,8 @@ test('F27 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana27@exemplo.com');
   userB = await register('bia27@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.23.0-beta');
-  assert.equal(health.data.schemaVersion, 24);
+  assert.equal(health.data.version, '1.24.0-beta');
+  assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.universeAutonomy, true);
   const report = await api('/api/autonomy27/report');
@@ -463,7 +463,7 @@ test('F27 backup v23 inclui tabelas auto27 e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 24);
+  assert.equal(backup.schemaVersion, 25);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb(':memory:');
   const restored = await restoreBackup(fresh, backup);

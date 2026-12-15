@@ -487,9 +487,9 @@ async function coinsOf(token) {
 }
 
 test('F21 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.23.0-beta');
-  assert.equal(BETA_VERSION, '1.23.0-beta');
-  assert.equal(SCHEMA_VERSION, 24);
+  assert.equal(CLIENT_VERSION, '1.24.0-beta');
+  assert.equal(BETA_VERSION, '1.24.0-beta');
+  assert.equal(SCHEMA_VERSION, 25);
   assert.equal(POST_STAGES_SERVER.length, 7);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -501,8 +501,8 @@ test('F21 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana21@exemplo.com');
   userB = await register('bia21@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.23.0-beta');
-  assert.equal(health.data.schemaVersion, 24);
+  assert.equal(health.data.version, '1.24.0-beta');
+  assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.postPlanetary, true);
   const report = await api('/api/postplanetary/report');
@@ -618,12 +618,12 @@ test('F21 backup v17 inclui tabelas pp_* e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 24);
+  assert.equal(backup.schemaVersion, 25);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 24);
+  assert.equal(Number(migrations[0].v), 25);
   server.close();
 });
