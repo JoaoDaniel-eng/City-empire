@@ -289,9 +289,9 @@ async function coinsOf(token) {
 }
 
 test('F26 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.21.0-beta');
-  assert.equal(BETA_VERSION, '1.21.0-beta');
-  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal(CLIENT_VERSION, '1.22.0-beta');
+  assert.equal(BETA_VERSION, '1.22.0-beta');
+  assert.equal(SCHEMA_VERSION, 23);
   assert.equal(Object.keys(DEEP26_KINDS_SERVER).length, 4);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -304,8 +304,8 @@ test('F26 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana26@exemplo.com');
   userB = await register('bia26@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.21.0-beta');
-  assert.equal(health.data.schemaVersion, 22);
+  assert.equal(health.data.version, '1.22.0-beta');
+  assert.equal(health.data.schemaVersion, 23);
   const version = await api('/api/version');
   assert.equal(version.data.features.universalTime, true);
   const report = await api('/api/deeptime26/report');
@@ -411,7 +411,7 @@ test('F26 backup v22 inclui tabelas deep26 e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 22);
+  assert.equal(backup.schemaVersion, 23);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb(':memory:');
   const restored = await restoreBackup(fresh, backup);

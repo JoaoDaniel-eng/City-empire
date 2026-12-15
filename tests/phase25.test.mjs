@@ -429,9 +429,9 @@ async function resourceOf(token, resource) {
 }
 
 test('F25 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.21.0-beta');
-  assert.equal(BETA_VERSION, '1.21.0-beta');
-  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal(CLIENT_VERSION, '1.22.0-beta');
+  assert.equal(BETA_VERSION, '1.22.0-beta');
+  assert.equal(SCHEMA_VERSION, 23);
   assert.equal(Object.keys(REG25_KINDS_SERVER).length, 6);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -444,8 +444,8 @@ test('F25 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana25@exemplo.com');
   userB = await register('bia25@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.21.0-beta');
-  assert.equal(health.data.schemaVersion, 22);
+  assert.equal(health.data.version, '1.22.0-beta');
+  assert.equal(health.data.schemaVersion, 23);
   const version = await api('/api/version');
   assert.equal(version.data.features.cosmicRegions, true);
   const report = await api('/api/regions25/report');

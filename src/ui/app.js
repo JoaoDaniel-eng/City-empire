@@ -129,6 +129,9 @@ import {
   deep26Panel, setDeepSpeed26, simulateDeepPeriod26,
   adaptStarRegion26,
 } from '../core/deeptime26.js';
+import {
+  autonomy27Panel, setAutonomyControl27, setCivPersonality27,
+} from '../core/autonomy27.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1888,6 +1891,7 @@ const WORLD_TABS = [
   ['governanca24', '🏛️ Governança cósmica'],
   ['regioes25', '🕸️ Regiões & redes'],
   ['tempo26', '🌠 Tempo universal'],
+  ['autonomia27', '🤖 Autonomia'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -5029,6 +5033,93 @@ function renderDeep26(body, now) {
 }
 
 
+function renderAuto27(body, now) {
+  const p = autonomy27Panel(state, now);
+  let html = `<p class="stat-rows">🤖 <b>Autonomia total do universo</b> · dia autônomo <b>${fmt(p.day)}</b>`
+    + ` · comportamentos distintos <b>${p.distinctBehaviors}/6</b> · decisões registradas <b>${fmt(p.counters.decisions)}</b></p>`
+    + `<p class="online-note">${escHtml(p.honesty)}</p>`
+    + `<p class="online-note">${escHtml(p.externalAiNote)}</p>`;
+  html += '<div class="section-title">🎛️ Controle de autonomia (você manda)</div>';
+  html += Object.entries(p.domains).map(([domain, label]) => {
+    const opts = Object.entries(p.levels).map(([id, def]) =>
+      `<option value="${id}" ${p.controls[domain] === id ? 'selected' : ''}>${def.name} — ${def.desc}</option>`).join('');
+    return `<label class="field-label">${label} (taxa efetiva ×${p.effectiveRates[domain]})</label>`
+      + `<select class="online-input" data-auto27-control="${domain}">${opts}</select>`;
+  }).join('');
+  html += '<p class="online-note">Desligar um domínio para as decisões autônomas dele. O teto da Fase 19 também é respeitado. Controles são locais e não alteram o mundo compartilhado.</p>';
+  if (p.assistant) {
+    const a = p.assistant;
+    html += '<div class="section-title">🧭 Assistente estratégico (explica, nunca decide por você)</div>';
+    html += worldCard('📊 Desempenho e previsão',
+      `População <b>${fmt(a.performance.population)}</b> · satisfação <b>${a.performance.satisfaction}%</b>`
+      + ` · caixa 🪙 <b>${fmt(a.performance.coins)}</b> · fluxo 🪙 <b>${a.performance.cashFlowPerMin}/min</b><br>`
+      + `Previsão no ritmo atual: 1h 🪙 ${fmt(a.forecasts.cash1h)} · 6h 🪙 ${fmt(a.forecasts.cash6h)} · 24h 🪙 ${fmt(a.forecasts.cash24h)}`
+      + ` · sustentabilidade ${Math.round(a.performance.sustainability)}/100<br>`
+      + `<span class="online-note">${escHtml(a.honesty)}</span>`);
+    html += a.problems.map((r) => worldCard(`⚠️ ${escHtml(r.title)}`,
+      `${escHtml(r.reason)}<br><span class="online-note">Se agir: ${escHtml(r.consequence)}`
+      + `${r.costEstimate ? ` · custo estimado 🪙 ${fmt(r.costEstimate)}` : ''}</span>`)).join('');
+    html += a.risks.map((r) => worldCard(`🚨 ${escHtml(r.title)}`,
+      `${escHtml(r.reason)}<br><span class="online-note">${escHtml(r.action)}</span>`)).join('');
+    html += '<div class="section-title">♟️ Comparação de estratégias (projeção abstrata de 30 dias)</div>';
+    html += a.strategies.map((s) => worldCard(s.name,
+      `${escHtml(s.assumption)}<br>Caixa projetado: 🪙 <b>${fmt(s.projectedCoins30d)}</b>`
+      + ` · risco: ${escHtml(s.risk)}`)).join('');
+    html += worldCard(a.expansion.recommended
+      ? '🗺️ Expansão recomendada' : '🗺️ Expansão ainda não',
+    escHtml(a.expansion.reason));
+  } else {
+    html += '<p class="stat-rows">🧭 Assistente estratégico desligado por você.</p>';
+  }
+  html += '<div class="section-title">👑 Agentes civilizacionais (simulados rotulados)</div>';
+  html += p.agents.map((agent) => {
+    const persOpts = Object.entries(p.personalities).map(([id, def]) =>
+      `<option value="${id}" ${agent.personality === id ? 'selected' : ''}>${def.name}</option>`).join('');
+    const priorities = Object.entries(agent.priorities)
+      .sort((a, b) => b[1] - a[1]).slice(0, 4)
+      .map(([k, v]) => `${k} ${Math.round(v)}`).join(' · ');
+    return worldCard(`${escHtml(agent.name)} (simulada) — ${escHtml(agent.personalityName)}`,
+      `Objetivos: ${agent.objectives.map((o) => escHtml(o.title)).join(' · ')}<br>`
+      + `Prioridades: ${priorities}<br>`
+      + `Política: ${escHtml(agent.politicalPreference)} · expansão: ${escHtml(agent.expansionStrategy)}`
+      + ` · diplomacia: ${escHtml(agent.diplomaticProfile)} · tecnologia: ${escHtml(agent.techFocus)}<br>`
+      + `Recursos: ${escHtml(agent.resourceStrategy)} · adaptação <b>${Math.round(agent.adaptation)}/100</b>`
+      + ` · ambiente <b>${agent.environmentHealth === null ? '—' : Math.round(agent.environmentHealth)}/100</b>`
+      + ` · tesouro 🪙 ${fmt(agent.treasury)} · dívida 🪙 ${fmt(agent.debt)}<br>`
+      + (agent.decisions.length
+        ? `<span class="online-note">Última decisão: ${escHtml(agent.decisions[0].title)} — ${escHtml(agent.decisions[0].reason)}</span><br>` : '')
+      + (agent.memory.length
+        ? `<span class="online-note">Memória: ${escHtml(agent.memory[0].text)}</span>` : ''),
+      `<label class="field-label">Perfil (cenário local)</label>`
+      + `<select class="online-input" data-auto27-personality="${agent.id}">${persOpts}</select>`);
+  }).join('');
+  html += '<div class="section-title">✨ Eventos emergentes (causa identificável)</div>';
+  html += p.emergent.length ? p.emergent.map((e) => worldCard(
+    escHtml(e.title),
+    `<span class="online-note">Dia ${fmt(e.day)} · ${escHtml(e.kind)}</span><br>`
+    + `Causa: ${escHtml(e.cause)}<br>Consequência: ${escHtml(e.consequence)}`)).join('')
+    : '<p class="stat-rows">Nenhum evento emergente ainda — eles nascem da interação entre sistemas.</p>';
+  html += '<div class="section-title">🔍 Transparência: decisões recentes das IAs</div>';
+  html += p.history.length ? p.history.slice(0, 25).map((h) => worldCard(
+    escHtml(h.title),
+    `<span class="online-note">Dia ${fmt(h.day)} · ${escHtml(h.domain)}`
+    + `${h.coins ? ` · 🪙 ${fmt(h.coins)}` : ''}</span><br>`
+    + `Motivo: ${escHtml(h.reason)}<br>Resultado: ${escHtml(h.consequence)}`)).join('')
+    : '<p class="stat-rows">Nenhuma decisão registrada ainda.</p>';
+  body.innerHTML = html;
+  body.querySelectorAll('[data-auto27-control]').forEach((sel) => {
+    sel.onchange = () => worldAct(
+      setAutonomyControl27(state, sel.dataset.auto27Control, sel.value,
+        Date.now()), 'Controle de autonomia atualizado. 🎛️');
+  });
+  body.querySelectorAll('[data-auto27-personality]').forEach((sel) => {
+    sel.onchange = () => worldAct(
+      setCivPersonality27(state, sel.dataset.auto27Personality, sel.value,
+        Date.now()), 'Perfil do cenário local atualizado. 🎭');
+  });
+}
+
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -5055,6 +5146,7 @@ function renderWorld() {
   if (worldTab === 'governanca24') { renderGov24(body, now); return; }
   if (worldTab === 'regioes25') { renderReg25(body, now); return; }
   if (worldTab === 'tempo26') { renderDeep26(body, now); return; }
+  if (worldTab === 'autonomia27') { renderAuto27(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

@@ -123,7 +123,7 @@ function onlineTabsHtml() {
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
     ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
-    ['tempo', '🌠 Tempo universal'],
+    ['tempo', '🌠 Tempo universal'], ['autonomia', '🤖 Autonomia'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -185,7 +185,7 @@ async function onlineRender() {
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
     governanca: onlineRenderGov24, regioes: onlineRenderReg25,
-    tempo: onlineRenderDeep26,
+    tempo: onlineRenderDeep26, autonomia: onlineRenderAuto27,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -4458,6 +4458,129 @@ async function onlineRenderDeep26() {
     document.querySelectorAll(`[data-deep26-${action}]`).forEach((btn) => {
       btn.onclick = () => act(onlineClient.api(
         `/api/deeptime26/projects/${btn.dataset[`deep26${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
+}
+
+// Fase 27: autonomia total no servidor (agentes civilizacionais
+// simulados decidindo com motivos, projetos cooperativos com escrow).
+async function onlineRenderAuto27() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/autonomy27/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🤖 Este servidor ainda não tem a autonomia total (Fase 27). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar dos projetos de autonomia.'
+        : '🤖 Servidor indisponível agora. A autonomia offline continua no Painel Global 🌍 (aba 🤖 Autonomia).';
+    onlineTabBody(`<div class="online-card"><h3>🤖 Autonomia total</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="auto27-retry">Tentar de novo</button>
+      <button class="act-btn" id="auto27-account">👤 Ir para a conta</button></div></div>`);
+    $('auto27-retry').onclick = () => onlineRender();
+    $('auto27-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const au = d.autonomy27 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🤖 Autonomia total (servidor)</h3>
+    <p>Dia do mundo <b>${fmt(au.day || 0)}</b> · decisões autônomas registradas
+    <b>${fmt((au.counters || {}).decisions || 0)}</b> · IA por regras internas, sem API externa.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    ${au.note ? `<p class="online-note">${esc(au.note)}</p>` : ''}
+    <p>🏆 Seu prestígio de autonomia: <b>${d.me.prestige}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="auto27-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>👑 Agentes civilizacionais (simulados rotulados)</h3>`
+    + (au.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — ${esc(civ.personalityName || '')} · objetivo: ${esc(civ.objective || '')}
+      · adaptação ${civ.adaptation}/100 · confiança ${civ.trust}/100 · ambiente ${civ.environment}/100
+      ${civ.lastDecision ? `<br><span class="online-note">Decisão: ${esc(civ.lastDecision)}</span>` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>✨ Eventos emergentes do servidor</h3>`
+    + ((au.emergent || []).slice(0, 10).map((e) =>
+      `<p>• <b>${esc(e.title)}</b><br><span class="online-note">Causa: ${esc(e.cause)} · ${esc(e.consequence)}</span></p>`).join('')
+      || '<p class="online-note">Sem eventos emergentes ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🤖 Criar projeto de autonomia cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(au.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-auto27-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos de autonomia (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}</p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-auto27-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-auto27-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-auto27-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-auto27-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-auto27-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>🔍 Decisões autônomas recentes (transparência)</h3>`
+    + ((au.history || []).slice(0, 15).map((h) =>
+      `<p>• <b>${esc(h.title)}</b><br>
+       <span class="online-note">Motivo: ${esc(h.reason)} · Resultado: ${esc(h.consequence)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking de autonomia (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('auto27-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/autonomy27/privacy', {
+      method: 'POST', body: { rankingOptIn: !d.me.rankingOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-auto27-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (au.kinds || {})[btn.dataset.auto27Create] || {};
+      act(onlineClient.api('/api/autonomy27/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.auto27Create,
+          coins: 250000, goalCoins: def.goalCoins || 5000000,
+          idempotencyKey: makeIdempotencyKey('auto27-project') },
+      }), 'Projeto de autonomia criado em escrow. 🤖');
+    };
+  });
+  document.querySelectorAll('[data-auto27-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/autonomy27/projects/${btn.dataset.auto27Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('auto27-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-auto27-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/autonomy27/projects/${btn.dataset[`auto27${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
         { method: 'POST', body: {} }),
       action === 'cancel'
         ? 'Projeto cancelado e escrow devolvido (90%).'
