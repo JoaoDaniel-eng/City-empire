@@ -52,6 +52,7 @@ const js = [
   'src/core/autonomy27.js',
   'src/core/universal28.js',
   'src/core/consolidation29.js',
+  'src/core/onboarding.js',
   'src/core/online.js',
   'src/ui/render.js',
   'src/ui/app.js',

@@ -11,7 +11,7 @@ export const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
 // Fase 11 (sociedade global): cliente sobe para 1.6.0-beta.
 // Fase 12 (geopolítica): cliente sobe para 1.7.0-beta.
 // Fase 20 (expansão cósmica integrada): cliente 1.17.0-beta.
-export const CLIENT_VERSION = '1.24.0-beta';
+export const CLIENT_VERSION = '1.25.0-beta';
 
 // Fase 10: espelho local do mundo vivo do servidor. É só um cache rotulado
 // com a idade — sem servidor, o cliente mostra o espelho como espelho e
@@ -199,7 +199,19 @@ export function summarizeSave(save) {
   };
 }
 
-export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
+// 1.25 (servidor dormindo): retry com backoff só onde é seguro — GETs e
+// POSTs com idempotencyKey (o servidor deduplica). Erro de rede ou
+// 502/503/504 (servidor acordando) tenta de novo; 4xx nunca repete.
+export const RETRY_DELAYS_MS = [700, 1800, 4000];
+export const HEALTH_RETRY_DELAYS_MS = [1000, 2500, 5000, 8000];
+export function isRetryableRequest(method, body, options = {}) {
+  if (options.retry === false || options.keepalive) return false;
+  if (options.retry === true) return true;
+  if (!method || method === 'GET') return true;
+  return !!(body && typeof body === 'object' && body.idempotencyKey);
+}
+export function createOnlineClient({ fetchFn, storage, getApiUrl, sleepFn, onRetry } = {}) {
+  const sleep = sleepFn || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const doFetch = fetchFn || ((...args) => fetch(...args));
   const store = storage || {
     getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -223,9 +235,8 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     return String(configured || '').replace(/\/+$/, '');
   }
 
-  async function request(path, options = {}) {
+  async function requestOnce(path, options) {
     const base = apiUrl();
-    if (!base) return { ok: false, status: 0, offline: true, error: 'Servidor não configurado.' };
     let res;
     try {
       res = await doFetch(base + path, {
@@ -240,7 +251,9 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         keepalive: !!options.keepalive,
       });
     } catch {
-      return { ok: false, status: 0, offline: true, error: 'Servidor indisponível. O jogo offline continua normalmente.' };
+      // Sem `data`: fallback offline nunca inventa retrato (contrato F10).
+      return { ok: false, status: 0, offline: true,
+        error: 'Servidor indisponível. O jogo offline continua normalmente.' };
     }
     let data = {};
     try { data = await res.json(); } catch { /* corpo vazio */ }
@@ -248,7 +261,28 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
       // Sessão expirada/revogada: limpa o token, mantém a cidade local.
       session.token = null; session.user = null; persist();
     }
-    return { ok: res.ok, status: res.status, data, error: res.ok ? null : (data.error || `Erro ${res.status}`) };
+    return { ok: res.ok, status: res.status, data,
+      waking: !res.ok && data && data.code === 'waking',
+      error: res.ok ? null : (data.error || `Erro ${res.status}`) };
+  }
+  async function request(path, options = {}) {
+    const base = apiUrl();
+    if (!base) return { ok: false, status: 0, offline: true, error: 'Servidor não configurado.' };
+    const delays = options.retryDelays || RETRY_DELAYS_MS;
+    const retryable = isRetryableRequest(options.method || 'GET', options.body, options);
+    let result = await requestOnce(path, options);
+    for (let attempt = 0; retryable && attempt < delays.length; attempt++) {
+      const transient = result.offline || [502, 503, 504].includes(result.status);
+      if (result.ok || !transient) break;
+      const notify = options.onRetry || onRetry;
+      if (notify) {
+        try { notify({ path, attempt: attempt + 1, delayMs: delays[attempt], status: result.status }); }
+        catch { /* aviso é opcional */ }
+      }
+      await sleep(delays[attempt]);
+      result = await requestOnce(path, options);
+    }
+    return result;
   }
 
   function adoptAuth(data) {
@@ -265,20 +299,38 @@ export function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     setRevision(revision) { session.revision = Number(revision) || 0; persist(); },
     clearSession() { session = { token: null, user: null, revision: 0, apiUrl: session.apiUrl || '' }; persist(); },
 
-    async health() {
+    async health(options = {}) {
       const base = apiUrl();
       if (!base) return { ok: false, state: 'unconfigured' };
-      try {
-        const res = await doFetch(`${base}/health`);
-        if (!res.ok) return { ok: false, state: 'unavailable' };
-        const data = await res.json().catch(() => ({}));
-        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
-          minClientVersion: data.minClientVersion,
-          latestClientVersion: data.latestClientVersion || data.version,
-          compatibility: checkCompatibility(CLIENT_VERSION, data) };
-      } catch {
-        return { ok: false, state: 'unavailable' };
+      const delays = options.retryDelays || HEALTH_RETRY_DELAYS_MS;
+      let lastWaking = false;
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await doFetch(`${base}/health`);
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
+              minClientVersion: data.minClientVersion,
+              latestClientVersion: data.latestClientVersion || data.version,
+              compatibility: checkCompatibility(CLIENT_VERSION, data) };
+          }
+          lastWaking = data && (data.code === 'waking' || data.state === 'waking');
+          if (![502, 503, 504].includes(res.status)) {
+            return { ok: false, state: 'unavailable' };
+          }
+        } catch {
+          lastWaking = false;
+        }
+        if (attempt < delays.length) {
+          const notify = options.onRetry || onRetry;
+          if (notify) {
+            try { notify({ path: '/health', attempt: attempt + 1, delayMs: delays[attempt], waking: true }); }
+            catch { /* aviso é opcional */ }
+          }
+          await sleep(delays[attempt]);
+        }
       }
+      return { ok: false, state: lastWaking ? 'waking' : 'unavailable', waking: lastWaking };
     },
     async register(payload) { const r = await request('/api/auth/register', { method: 'POST', body: payload }); if (r.ok) adoptAuth(r.data); return r; },
     async login(payload) { const r = await request('/api/auth/login', { method: 'POST', body: payload }); if (r.ok) adoptAuth(r.data); return r; },

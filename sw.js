@@ -3,14 +3,15 @@
 // city-empire.html aberto do disco (file:) não registra service worker.
 //
 // Estratégia de atualização segura (nova versão nunca fica presa):
-//  - HTML/navegação: NETWORK-FIRST — com internet, sempre baixa a versão
-//    nova do servidor e atualiza o cache; sem internet, usa o cache.
+//  - HTML/navegação: NETWORK-FIRST com teto de 3,5s — versão nova na
+//    hora com internet rápida; servidor acordando/sem internet usa o
+//    cache (jogo offline abre sem esperar o cold start).
 //  - Ícones/manifest: stale-while-revalidate (rápido, mas se renova).
 //  - API (/api/*), /health e /admin: NUNCA cacheia — sempre rede.
-//  - Cache versionado pelo número da versão do jogo (1.24.0-beta é
+//  - Cache versionado pelo número da versão do jogo (1.25.0-beta é
 //    substituído pelo servidor/build): ao ativar, caches antigos são
 //    apagados, skipWaiting + clients.claim assumem sem esperar fechar abas.
-const VERSION = '1.24.0-beta';
+const VERSION = '1.25.0-beta';
 const CACHE = `city-empire-shell-${VERSION}`;
 const SHELL = [
   '/',
@@ -56,21 +57,34 @@ self.addEventListener('fetch', (event) => {
     || url.pathname === '/privacidade' || url.pathname === '/termos'
     || url.pathname === '/suporte';
   if (isNavigation) {
-    // Network-first: versão nova aparece na hora; offline usa o cache.
+    // Network-first com teto de espera (1.25, servidor dormindo): com
+    // internet rápida, a versão nova aparece na hora; se o servidor
+    // gratuito estiver acordando (dezenas de segundos), o jogo em cache
+    // abre em ~3,5s e a rede atualiza o cache em background p/ a
+    // próxima visita. Sem cache, espera a rede (primeira visita).
     event.respondWith((async () => {
-      try {
+      const cached = await caches.match(request, { ignoreSearch: true })
+        || await caches.match('/');
+      const network = (async () => {
         const fresh = await fetch(request);
         if (fresh && fresh.ok) {
           const cache = await caches.open(CACHE);
-          cache.put(request, fresh.clone()).catch(() => {});
+          await cache.put(request, fresh.clone()).catch(() => {});
         }
         return fresh;
+      })();
+      if (!cached) return network;
+      const timeout = new Promise((resolve) => {
+        setTimeout(() => resolve(null), 3500);
+      });
+      try {
+        const winner = await Promise.race([network, timeout]);
+        if (winner) return winner;
       } catch {
-        const cached = await caches.match(request, { ignoreSearch: true })
-          || await caches.match('/');
-        if (cached) return cached;
-        throw new Error('offline e sem cache do jogo');
+        return cached; // rede falhou: cache já resolve
       }
+      event.waitUntil(network.catch(() => {}));
+      return cached;
     })());
     return;
   }

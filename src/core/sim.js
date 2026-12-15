@@ -94,6 +94,9 @@ import {
 import {
   ensureConsolidation29, con29EmpireTick, con29Offline, con29Metric,
 } from './consolidation29.js';
+// Pontos fracos adiados (1.25.0-beta): revelação progressiva de painéis e
+// métricas locais de sessão inicial (módulo puro, sem import circular).
+import { ensureOnboarding, recordOnboardingMetric } from './onboarding.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -167,6 +170,7 @@ export function createState(now) {
     tutorialDone: false, soundOn: true,
     settings: { ...DEFAULT_SETTINGS },
     tutorial: { step: 0, done: false, skipped: false, introSeen: false },
+    onboarding: null, // preenchido abaixo (jogador novo: progressivo)
     createdAt: now, lastSeen: now, lastTick: now, maxSeen: now,
     // Fase 2
     regionsUnlocked: ['centro'],
@@ -191,6 +195,7 @@ export function createState(now) {
   state.spaceResources = 0;
   state.empire = null;
   ensureEmpire(state, now);
+  ensureOnboarding(state, now, { fresh: true });
   state.period.dailyBaseline = statsSnapshot(state);
   state.period.weeklyBaseline = statsSnapshot(state);
   state.event.baseline = statsSnapshot(state);
@@ -325,6 +330,7 @@ export function placeBuilding(state, type, x, y, now, rotation, opts = {}) {
       'Grande construção registrada no arquivo histórico da civilização.', now);
   }
   state.stats.built++;
+  recordOnboardingMetric(state, 'firstBuildingAt', now);
   state.stats.builtByType[type] = (state.stats.builtByType[type] || 0) + 1;
   addLedger(state, 'build', `Construção: ${def.name}${cost === 0 ? ' (grátis)' : ''}`, -cost, 0, now);
   return { ok: true, building: b, cost };
@@ -839,6 +845,7 @@ export function collectBuilding(state, id, now) {
   b.stored -= amount;
   state.coins += amount;
   state.stats.collected += amount;
+  recordOnboardingMetric(state, 'firstCollectAt', now);
   addLedger(state, 'collect', `Coleta: ${buildingDef(b.type).name}`, amount, 0, now);
   return { ok: true, amount };
 }
@@ -1892,6 +1899,7 @@ export function migrateState(parsed, now) {
   }
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   ensureConsolidation29(parsed, now); // Fase 29: consolidação aditiva
+  ensureOnboarding(parsed, now); // 1.25: veterano mantém tudo visível
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
   if (activeSnap && parsed.empire.cities.length === 1) {

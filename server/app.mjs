@@ -41,7 +41,7 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 
-export const BETA_VERSION = '1.24.0-beta';
+export const BETA_VERSION = '1.25.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -79,8 +79,9 @@ const cleanName = (n, fallback) => {
   return s || fallback;
 };
 
-export async function createApp(options = {}) {
-  const db = await openDb({
+async function buildApp(options, boot, registerHandle) {
+  const open = options.openDb || openDb;
+  const db = await open({
     dbPath: options.dbPath || process.env.DB_PATH || join(rootDir, 'server', 'data', 'city-empire.db'),
     databaseUrl: options.databaseUrl,
     pgPool: options.pgPool,
@@ -881,6 +882,8 @@ export async function createApp(options = {}) {
           schemaVersion = row ? Number(row.v) : null;
         } catch { dbOk = false; }
         status = json(res, dbOk ? 200 : 503, { ok: dbOk, version: BETA_VERSION,
+          state: dbOk ? 'ready' : 'unavailable',
+          bootMs: boot && boot.readyAt ? boot.readyAt - boot.startedAt : null,
           minClientVersion: MIN_CLIENT_VERSION,
           environment, database: db.dialect, schemaVersion, serverNow: now(),
           uptimeMs: now() - metrics.startedAt });
@@ -909,7 +912,8 @@ export async function createApp(options = {}) {
             cosmicPhenomena: true, cosmicGovernance: true,
             cosmicRegions: true, universalTime: true,
             universeAutonomy: true, universalGovernance: true,
-            consolidation: true } });
+            consolidation: true, progressiveOnboarding: true,
+            wakingServer: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -3336,11 +3340,120 @@ export async function createApp(options = {}) {
     }
   }
 
-  const server = createServer((req, res) => { handle(req, res); });
-  return { server, db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
+  registerHandle(handle);
+  return { db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
     humanDevelopment, futureTechnologies, universe, expansion, postplanetary,
     megastructures, phenomena, governance, regions25, deeptime26, autonomy27, universal28,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
+}
+
+// 1.25 (servidor dormindo, mitigação sem gastar): listen-first.
+// O processo abre a porta IMEDIATAMENTE e inicializa banco/seed em
+// background com retries (backoff). Enquanto acorda:
+//  - o jogo (shell estático/PWA) já é servido — offline jogável;
+//  - /health responde 503 {state:'waking'} (o cliente mostra
+//    "acordando o servidor" e tenta de novo com backoff);
+//  - /api/* responde 503 {code:'waking', retryAfterMs}.
+// Sem listenFirst, createApp aguarda ficar pronto (contrato dos testes).
+// O sono da plataforma gratuita (Render) em si não é removível sem plano
+// pago — isto só encurta e humaniza a espera depois que o processo sobe.
+export async function createApp(options = {}) {
+  const boot = { startedAt: now(), readyAt: null, ready: false,
+    attempts: 0, error: null };
+  let innerHandle = null;
+  const wakingHandle = (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+    const bootMs = now() - boot.startedAt;
+    const sendJson = (status, body) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store', 'Retry-After': '2' });
+      res.end(JSON.stringify(body));
+    };
+    if (req.method === 'GET' && path === '/health') {
+      sendJson(503, { ok: false, state: boot.error ? 'error' : 'waking',
+        code: 'waking', version: BETA_VERSION,
+        minClientVersion: MIN_CLIENT_VERSION, serverNow: now(),
+        bootMs, attempts: boot.attempts, retryAfterMs: 2000 });
+      return;
+    }
+    const shell = {
+      '/': ['index.html', 'text/html; charset=utf-8'],
+      '/index.html': ['index.html', 'text/html; charset=utf-8'],
+      '/city-empire.html': ['index.html', 'text/html; charset=utf-8'],
+      '/manifest.webmanifest': ['public/manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+      '/assets/icon-192.png': ['assets/icon-192.png', 'image/png'],
+      '/assets/icon-512.png': ['assets/icon-512.png', 'image/png'],
+      '/assets/icon-maskable-512.png': ['assets/icon-maskable-512.png', 'image/png'],
+      '/assets/apple-touch-icon.png': ['assets/apple-touch-icon.png', 'image/png'],
+    }[path];
+    if (req.method === 'GET' && path === '/sw.js') {
+      const file = join(rootDir, 'public', 'sw.js');
+      if (existsSync(file)) {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8',
+          'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
+        res.end(readFileSync(file, 'utf8').replaceAll('__CE_VERSION__', BETA_VERSION));
+        return;
+      }
+    }
+    if (req.method === 'GET' && shell) {
+      const file = join(rootDir, shell[0]);
+      if (existsSync(file)) {
+        res.writeHead(200, { 'Content-Type': shell[1], 'Cache-Control': 'no-cache',
+          'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https:" });
+        res.end(readFileSync(file));
+        return;
+      }
+    }
+    sendJson(503, { ok: false, code: 'waking', state: 'waking',
+      error: 'Servidor acordando… tente de novo em instantes. O jogo offline continua normalmente.',
+      retryAfterMs: 2000, bootMs, attempts: boot.attempts });
+  };
+  const server = createServer((req, res) => {
+    if (innerHandle) { innerHandle(req, res); return; }
+    wakingHandle(req, res);
+  });
+  const sleep = options.bootSleepFn
+    || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const maxAttempts = Math.max(1, Number(options.bootAttempts ?? 6));
+  const ready = (async () => {
+    let delay = Number(options.bootRetryBaseMs ?? 1000);
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      boot.attempts = attempt;
+      try {
+        const app = await buildApp(options, boot, (handle) => { innerHandle = handle; });
+        boot.ready = true;
+        boot.readyAt = now();
+        boot.error = null;
+        return { ...app, server, boot, ready };
+      } catch (err) {
+        boot.error = err;
+        innerHandle = null;
+        if (attempt >= maxAttempts) throw err;
+        console.error(JSON.stringify({ level: 'warn',
+          msg: 'inicialização falhou; tentando de novo (banco acordando?)',
+          attempt, retryInMs: delay, error: String(err && err.message || err) }));
+        await sleep(delay);
+        delay = Math.min(delay * 2, 8000);
+      }
+    }
+    throw boot.error;
+  })();
+  if (options.listenFirst) {
+    const port = Number(options.port ?? process.env.PORT ?? 8322);
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, () => { server.removeListener('error', reject); resolve(); });
+    });
+    // Quem chama observa `ready`; sem isso, rejeição não tratada derrubaria
+    // o processo que já está servindo o jogo offline.
+    ready.catch((err) => console.error(JSON.stringify({ level: 'error',
+      msg: 'servidor não ficou pronto; shell offline segue servido',
+      error: String(err && err.stack || err) })));
+    return { server, boot, ready,
+      get db() { return null; } };
+  }
+  return ready;
 }
 
 async function seed(db, options) {
