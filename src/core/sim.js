@@ -77,6 +77,10 @@ import {
 import {
   ensureReg25, reg25EmpireTick, reg25Offline, reg25Metric,
 } from './regions25.js';
+// Fase 26: simulação universal de longuíssimo prazo (mesmo padrão).
+import {
+  ensureDeep26, deep26EmpireTick, deep26Offline, deep26Metric,
+} from './deeptime26.js';
 
 export const SAVE_VERSION = 3;
 export const DEFAULT_SETTINGS = {
@@ -806,6 +810,7 @@ export function accrue(state, now, rng) {
     phen23EmpireTick(state, dtMin, now); // Fase 23: fenômenos/ciência (dia = 24h sim.)
     gov24EmpireTick(state, dtMin, now); // Fase 24: governança cósmica (dia = 24h sim.)
     reg25EmpireTick(state, dtMin, now); // Fase 25: regiões/redes (dia = 24h sim.)
+    deep26EmpireTick(state, dtMin, now); // Fase 26: tempo universal resumido
   }
   return dtMin;
 }
@@ -979,6 +984,8 @@ export function applyOffline(state, now) {
   result.worldSummary = [...(result.worldSummary || []), ...gov24Offline(state, result, now)];
   // Fase 25: regiões/redes dentro do mesmo teto de 8h.
   result.worldSummary = [...(result.worldSummary || []), ...reg25Offline(state, result, now)];
+  // Fase 26: tempo universal dentro do mesmo teto de 8h.
+  result.worldSummary = [...(result.worldSummary || []), ...deep26Offline(state, result, now)];
   syncActiveCity(state);
   return result;
 }
@@ -1003,6 +1010,7 @@ export function getMetric(state, metric, now) {
   if (metric.startsWith('phen23')) return phen23Metric(state, metric, now); // Fase 23
   if (metric.startsWith('gov24')) return gov24Metric(state, metric, now); // Fase 24
   if (metric.startsWith('reg25')) return reg25Metric(state, metric, now); // Fase 25
+  if (metric.startsWith('deep26')) return deep26Metric(state, metric, now); // Fase 26
   return s[metric] || 0;
 }
 export function missionProgress(state, mission, now) {
@@ -1848,6 +1856,7 @@ export function migrateState(parsed, now) {
   if (parsed.phenomena23 && typeof parsed.phenomena23 === 'object') delete parsed.phenomena23._v23; // Fase 23: renormalizar
   if (parsed.governance24 && typeof parsed.governance24 === 'object') delete parsed.governance24._v24; // Fase 24: renormalizar
   if (parsed.regions25 && typeof parsed.regions25 === 'object') delete parsed.regions25._v25; // Fase 25: renormalizar
+  if (parsed.deepTime26 && typeof parsed.deepTime26 === 'object') delete parsed.deepTime26._v26; // Fase 26: renormalizar
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   // A cidade ativa do save é a fonte da verdade no topo.
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);

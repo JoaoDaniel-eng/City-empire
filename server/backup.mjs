@@ -84,6 +84,9 @@ export const BACKUP_TABLES = [
   // Fase 25 (regiões/redes; projetos antes das contribuições)
   'reg25_settings', 'reg25_profiles', 'reg25_projects',
   'reg25_contributions', 'reg25_trade_offers', 'reg25_history',
+  // Fase 26 (tempo universal; projetos antes das contribuições)
+  'deep26_settings', 'deep26_profiles', 'deep26_projects',
+  'deep26_contributions', 'deep26_history',
 ];
 
 function checksumOf(tables) {

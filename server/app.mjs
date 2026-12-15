@@ -33,8 +33,9 @@ import { createMegastructuresService } from './megastructures.mjs';
 import { createPhenomenaService } from './phenomena.mjs';
 import { createGovernanceService } from './governance.mjs';
 import { createRegions25Service } from './regions25.mjs';
+import { createDeepTime26Service } from './deeptime26.mjs';
 
-export const BETA_VERSION = '1.20.0-beta';
+export const BETA_VERSION = '1.21.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
@@ -151,6 +152,8 @@ export async function createApp(options = {}) {
   // Fase 25: camada regional/de rede (projetos de rede cooperativos
   // e comércio inter-regional com escrow/idempotência).
   const regions25 = createRegions25Service(db, { world, filterExtraTerms });
+  // Fase 26: tempo universal (projetos cooperativos com escrow).
+  const deeptime26 = createDeepTime26Service(db, { world, filterExtraTerms });
 
   function rateLimit(key, limit, windowMs) {
     const t = now();
@@ -872,7 +875,7 @@ export async function createApp(options = {}) {
             livingUniverse: true, cosmicExpansion: true,
             postPlanetary: true, cosmicMegastructures: true,
             cosmicPhenomena: true, cosmicGovernance: true,
-            cosmicRegions: true } });
+            cosmicRegions: true, universalTime: true } });
         return;
       }
       // Estatísticas públicas agregadas da landing (sem login, sem dados pessoais).
@@ -1118,6 +1121,8 @@ export async function createApp(options = {}) {
         // Fase 25: liquida projetos de rede e ofertas comerciais
         // abertas sem prender escrow.
         await regions25.cleanupUser(user.id);
+        // Fase 26: liquida projetos temporais abertos sem prender escrow.
+        await deeptime26.cleanupUser(user.id);
         // Liderança de aliança: transfere ou dissolve antes de excluir.
         const myAlliance = await db.get(
           `SELECT a.id, m.role FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
@@ -2714,6 +2719,13 @@ export async function createApp(options = {}) {
         if (handled) { status = json(res, handled.status, handled.body); return; }
       }
 
+      // ----- Fase 26: tempo universal (módulo deeptime26.mjs) -----
+      if (path.startsWith('/api/deeptime26')
+          || path.startsWith('/api/admin/deeptime26/')) {
+        const handled = await deeptime26.handle({ method, path, url, body, user });
+        if (handled) { status = json(res, handled.status, handled.body); return; }
+      }
+
       // ----- Admin -----
       if (path.startsWith('/api/admin/')) {
         if (!requireUser()) return;
@@ -3250,7 +3262,7 @@ export async function createApp(options = {}) {
   const server = createServer((req, res) => { handle(req, res); });
   return { server, db, metrics, backupNow, checkAlerts, world, civilizations, ecosystems,
     humanDevelopment, futureTechnologies, universe, expansion, postplanetary,
-    megastructures, phenomena, governance, regions25,
+    megastructures, phenomena, governance, regions25, deeptime26,
     close: async () => { if (backupTimer) clearInterval(backupTimer); } };
 }
 

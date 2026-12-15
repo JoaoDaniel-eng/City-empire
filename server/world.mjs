@@ -70,6 +70,8 @@ import { ensureGovernanceState, tickGovernance, governanceView }
   from './governance.mjs';
 import { ensureRegions25State, tickRegions25, regions25View }
   from './regions25.mjs';
+import { ensureDeepTime26State, tickDeepTime26, deepTime26View }
+  from './deeptime26.mjs';
 
 export const WORLD_DAY_MS = Math.max(1,
   Math.floor(Number(process.env.WORLD_DAY_MS) || 3600000));
@@ -845,6 +847,9 @@ function tickDay(state, history) {
   // Fase 25: regiões/redes das civilizações simuladas nos mesmos
   // tetos — agregado e determinístico.
   tickRegions25(state, history);
+  // Fase 26: tempo universal resumido das civilizações simuladas —
+  // agregado e determinístico, tempo autoritativo do servidor.
+  tickDeepTime26(state, history);
 }
 
 // Avança `days` dias (mutando `state`) e devolve as entradas de histórico
@@ -1200,6 +1205,37 @@ export function validateWorldState(state) {
       bad('regions25.history acima do teto');
     }
   }
+  // Fase 26 (quando presente): tempo universal dentro dos tetos.
+  if (state.deepTime26) {
+    const dt26 = state.deepTime26;
+    if (!(dt26.eraIndex >= 0 && dt26.eraIndex <= 6)) {
+      bad('deepTime26.eraIndex fora do teto');
+    }
+    if (!(dt26.epochDay >= 0)) bad('deepTime26.epochDay negativo');
+    if (dt26.civs) {
+      for (const [civId, rec] of Object.entries(dt26.civs)) {
+        if (!(rec.vitality >= 0 && rec.vitality <= 100)) {
+          bad(`deepTime26.${civId}.vitality fora do teto`);
+        }
+        if (!(rec.prestige >= 0)) {
+          bad(`deepTime26.${civId}.prestige negativo`);
+        }
+      }
+    }
+    if (dt26.resources) {
+      for (const [rid, rec] of Object.entries(dt26.resources)) {
+        if (!(rec.reserve >= 0)) bad(`deepTime26.${rid}.reserve negativa`);
+        const known = (rec.initial || 0) + (rec.regenerated || 0)
+          + (rec.discovered || 0);
+        if (rec.reserve > known - (rec.extracted || 0) + 1) {
+          bad(`deepTime26.${rid} viola conservação`);
+        }
+      }
+    }
+    if (Array.isArray(dt26.history) && dt26.history.length > 200) {
+      bad('deepTime26.history acima do teto');
+    }
+  }
   if (!['expansao', 'estabilidade', 'contracao'].includes(state.cycle && state.cycle.id)) {
     bad('cycle inválido');
   }
@@ -1264,6 +1300,7 @@ export function buildWorldView(state, meta, { history = [], changesSince = [],
     // Fase 24: governança cósmica das civilizações simuladas.
     governance: governanceView(state),
     regions25: regions25View(state),
+    deepTime26: deepTime26View(state),
     projects: state.projects.map(projectView),
     news: history.slice(0, 10),
     history,
@@ -1304,6 +1341,7 @@ export function createWorldService(db, options = {}) {
     ensurePostPlanetaryState(state); // migração aditiva Fase 21
     ensurePhenomenaState(state); // migração aditiva Fase 23
     ensureRegions25State(state); // migração aditiva Fase 25
+    ensureDeepTime26State(state); // migração aditiva Fase 26
     const check = validateWorldState(state);
     if (!check.ok) throw corruptError(check.problems.slice(0, 5).join('; '));
     return state;

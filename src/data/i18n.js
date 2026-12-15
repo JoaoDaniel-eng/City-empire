@@ -357,6 +357,11 @@ export const MISSION_I18N = {
   a_reg25_reserva: ['🔋 Strategic reserve', 'Accumulate 20,000 regional energy reserve', '🔋 Reserva estratégica', 'Acumula 20.000 de reserva energética regional'],
   a_reg25_habitats: ['🏝️ Linked habitats', 'Create 1 linked habitat network', '🏝️ Hábitats interconectados', 'Crea 1 red de hábitats interconectados'],
   a_reg25_comercio: ['⚓ Inter-regional trade', 'Move 500 resources between regions', '⚓ Comercio interregional', 'Mueve 500 recursos entre regiones'],
+  a_deep26_era: ['🌠 Universal era', 'Reach the 3rd universal era by universe state', '🌠 Era universal', 'Alcanza la 3ª era universal por el estado del universo'],
+  a_deep26_anos: ['⏳ Deep time', 'Simulate 100 universal years in summary', '⏳ Largo plazo', 'Simula 100 años universales en resumen'],
+  a_deep26_adaptacao: ['⭐ Stellar adaptation', 'Adapt 3 regions to their stars', '⭐ Adaptación estelar', 'Adapta 3 regiones a sus estrellas'],
+  a_deep26_historia: ['📜 Universal timeline', 'Record 25 real universal events', '📜 Línea de tiempo universal', 'Registra 25 acontecimientos universales reales'],
+  a_deep26_surgimento: ['🌱 New civilization', 'Witness 1 simulated civilization emerge', '🌱 Nueva civilización', 'Presencia el surgimiento de 1 civilización simulada'],
 };
 
 let currentLanguage = 'pt-BR';

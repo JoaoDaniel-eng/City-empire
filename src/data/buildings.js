@@ -267,6 +267,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_reg25_reserva', title: '🔋 Reserva estratégica', desc: 'Acumule 20.000 de reserva energética regional', metric: 'reg25Reserve', target: 20000, rewardCoins: 280000, rewardGems: 110 },
   { id: 'a_reg25_habitats', title: '🏝️ Habitats interligados', desc: 'Crie 1 rede de habitats interligados', metric: 'reg25HabitatNetworks', target: 1, rewardCoins: 300000, rewardGems: 120 },
   { id: 'a_reg25_comercio', title: '⚓ Comércio inter-regional', desc: 'Mova 500 recursos entre regiões', metric: 'reg25Trade', target: 500, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_deep26_era', title: '🌠 Era universal', desc: 'Alcance a 3ª era universal pelo estado do universo', metric: 'deep26Era', target: 2, rewardCoins: 350000, rewardGems: 140 },
+  { id: 'a_deep26_anos', title: '⏳ Longuíssimo prazo', desc: 'Simule 100 anos universais em resumo', metric: 'deep26Years', target: 100, rewardCoins: 300000, rewardGems: 120 },
+  { id: 'a_deep26_adaptacao', title: '⭐ Adaptação estelar', desc: 'Adapte 3 regiões às suas estrelas', metric: 'deep26Adaptations', target: 3, rewardCoins: 320000, rewardGems: 130 },
+  { id: 'a_deep26_historia', title: '📜 Linha do tempo universal', desc: 'Registre 25 acontecimentos universais reais', metric: 'deep26Timeline', target: 25, rewardCoins: 280000, rewardGems: 110 },
+  { id: 'a_deep26_surgimento', title: '🌱 Nova civilização', desc: 'Presencie o surgimento de 1 civilização simulada', metric: 'deep26Emergences', target: 1, rewardCoins: 380000, rewardGems: 150 },
 ];
 
 // Eventos LOCAIS sazonais (sem servidor). Evento online é Fase 3.
