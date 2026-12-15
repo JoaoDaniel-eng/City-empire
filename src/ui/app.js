@@ -138,9 +138,13 @@ import {
   uni28SetTariff, uni28Sanction, uni28LiftSanction, uni28Lend,
   uni28CulturalExchange, uni28RespondCrisis,
 } from '../core/universal28.js';
+import {
+  con29Panel, con29SetLevel, con29RunAudit, con29Profile,
+} from '../core/consolidation29.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
+const SAVE_BACKUP_KEY = 'cityEmpireSaveV1Backup'; // Fase 29: slot rotativo anti-corrupção
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
@@ -221,7 +225,17 @@ const sfx = {
 // ---------- Persistência ----------
 function save() {
   if (isDemo()) return; // demo de captura (?demo=1&dev=1) nunca grava no save do jogador
-  try { localStorage.setItem(SAVE_KEY, serializeState(state, Date.now())); } catch (e) { /* sem espaço */ }
+  try {
+    // Fase 29: o save anterior válido vira backup antes de sobrescrever;
+    // se o principal corromper, load() recupera do backup em vez de
+    // começar do zero e sobrescrever o progresso.
+    const prev = localStorage.getItem(SAVE_KEY);
+    if (prev) {
+      try { JSON.parse(prev); localStorage.setItem(SAVE_BACKUP_KEY, prev); }
+      catch (e) { /* anterior já corrompido: preserva o backup antigo */ }
+    }
+    localStorage.setItem(SAVE_KEY, serializeState(state, Date.now()));
+  } catch (e) { /* sem espaço */ }
 }
 function load() {
   const now = Date.now();
@@ -229,7 +243,14 @@ function load() {
   if (params.has('demo') && params.has('dev')) { state = demoState(now); return; }
   let raw = null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { /* ignore */ }
-  const loaded = deserializeState(raw, now);
+  let loaded = deserializeState(raw, now);
+  if (loaded.recovered) {
+    // Fase 29: principal corrompido → tenta o backup rotativo.
+    let backupRaw = null;
+    try { backupRaw = localStorage.getItem(SAVE_BACKUP_KEY); } catch (e) { /* ignore */ }
+    const fromBackup = deserializeState(backupRaw, now);
+    if (!fromBackup.recovered && !fromBackup.fresh) loaded = fromBackup;
+  }
   state = loaded.state;
   recoveredSave = loaded.recovered;
   if (!loaded.fresh && !loaded.recovered) {
@@ -1899,6 +1920,7 @@ const WORLD_TABS = [
   ['tempo26', '🌠 Tempo universal'],
   ['autonomia27', '🤖 Autonomia'],
   ['universal28', '🌌 Universal'],
+  ['consolidacao29', '🧩 Consolidação'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -5273,11 +5295,67 @@ function renderUni28(body, now) {
 }
 
 
+// ---------- Fase 29: consolidação (auditoria do próprio save) ----------
+function renderCon29(body, now) {
+  const hints = { hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: navigator.deviceMemory };
+  const p = con29Panel(state, now, hints);
+  const a = p.audit;
+  const statusLabel = { validado: '✅ validado', parcial: '🟡 parcial',
+    'nao-validado': '⚪ não validado', pendente: '⏳ pendente',
+    planejado: '🗓️ planejado' };
+  let html = `<p class="stat-rows">🧩 <b>Consolidação e otimização</b> · perfil `
+    + `<b>${escHtml(p.profile.name)}</b> · save ~<b>${fmt(Math.round(a.saveBytes / 1024))} KB</b>`
+    + ` · auditoria <b>${a.ok ? 'íntegra ✅' : 'com pendências ⚠️'}</b><br>`
+    + `<span class="online-note">${escHtml(p.honesty)}</span></p>`;
+  html += '<div class="section-title">⚙️ Nível de desempenho (simulação adaptativa)</div>';
+  html += worldCard(`Atual: ${escHtml(p.profile.name)}`,
+    escHtml(p.profile.desc) + ' Perto detalhado, longe agregado; '
+    + 'mudar o nível não muda regras, economia nem progresso.',
+    `<select class="online-input" id="con29-level">`
+    + [['auto', 'Automático (dispositivo)'], ['completo', 'Completo'],
+      ['equilibrado', 'Equilibrado'], ['economia', 'Economia']]
+      .map(([v, label]) => `<option value="${v}" ${p.profile.level === v ? 'selected' : ''}>${label}</option>`).join('')
+    + '</select>');
+  html += '<div class="section-title">🔎 Auditoria do seu save</div>';
+  html += worldCard(a.ok ? '✅ Sem erros de integridade' : '⚠️ Pendências encontradas',
+    (a.issues.length ? a.issues.map((i) => `${i.severity === 'erro' ? '⛔' : '⚠️'} ${escHtml(i.detail)}`).join('<br>')
+      : 'Recursos finitos, IDs únicos, tetos econômicos respeitados.')
+    + `<br><span class="online-note">Auditorias: ${p.counters.audits} · reparos: ${p.counters.repairs}`
+    + ` · compactações: ${p.counters.compactions} · economizados ~${fmt(Math.round(p.counters.bytesSaved / 1024))} KB</span>`,
+    '<button class="act-btn primary" id="con29-audit">Auditar e reparar (sem apagar nada)</button>');
+  if (a.sizes.length) {
+    html += '<div class="section-title">💾 Maiores subsistemas do save</div>';
+    html += a.sizes.map((r) => worldCard(escHtml(r.key),
+      `~${fmt(Math.round(r.bytes / 1024))} KB`)).join('');
+  }
+  html += '<div class="section-title">🗺️ Sistemas do jogo (classificação honesta)</div>';
+  html += a.systems.map((sys) => worldCard(
+    `${escHtml(sys.name)} — ${statusLabel[sys.status] || sys.status}`,
+    escHtml(sys.evidence))).join('');
+  if (p.audits.length) {
+    html += '<div class="section-title">📜 Auditorias recentes</div>';
+    html += p.audits.slice(0, 8).map((r) => worldCard(
+      `Dia ${fmt(r.day)} — ${r.ok ? '✅ íntegra' : '⚠️ pendências'}`,
+      `Save ~${fmt(Math.round(r.saveBytes / 1024))} KB · erros ${r.errors} · avisos ${r.warnings}`
+      + `${r.bytesSaved ? ` · compactou ~${fmt(Math.round(r.bytesSaved / 1024))} KB` : ''}`)).join('');
+  }
+  body.innerHTML = html;
+  const levelSel = $('con29-level');
+  if (levelSel) levelSel.onchange = () => worldAct(
+    con29SetLevel(state, levelSel.value, Date.now()),
+    'Nível de desempenho atualizado. ⚙️');
+  const auditBtn = $('con29-audit');
+  if (auditBtn) auditBtn.onclick = () => {
+    const run = con29RunAudit(state, Date.now(), { repair: true });
+    worldAct({ ok: true }, run.ok
+      ? 'Auditoria íntegra. 🧩' : 'Auditoria com pendências registradas. ⚠️');
+  };
+}
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
-  const panel = worldPanel(state, now);
-  const m = panel.metrics;
   $('world-tabs').innerHTML = WORLD_TABS.map(([id, label]) =>
     `<button class="tab ${worldTab === id ? 'active' : ''}" data-world-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('[data-world-tab]').forEach((btn) => {
@@ -5301,6 +5379,11 @@ function renderWorld() {
   if (worldTab === 'tempo26') { renderDeep26(body, now); return; }
   if (worldTab === 'autonomia27') { renderAuto27(body, now); return; }
   if (worldTab === 'universal28') { renderUni28(body, now); return; }
+  if (worldTab === 'consolidacao29') { renderCon29(body, now); return; }
+  // Fase 29 (lazy init): painel do mundo só é calculado nas abas que
+  // o usam — abas de camada têm painel próprio e não pagam este custo.
+  const panel = worldPanel(state, now);
+  const m = panel.metrics;
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `
@@ -6555,7 +6638,13 @@ let lastSave = 0;
 let lastFrame = 0;
 function loop(timeMs) {
   const cfg = settings();
-  const minFrameMs = cfg.batterySaver ? 66 : cfg.quality === 'baixa' ? 33 : 0;
+  // Fase 29: perfil adaptativo (dispositivo + escolha do jogador)
+  // limita quadros/HUD sem mudar regras nem economia.
+  const profile29 = con29Profile(state, Date.now(), {
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: navigator.deviceMemory });
+  const minFrameMs = cfg.batterySaver ? 66
+    : Math.max(cfg.quality === 'baixa' ? 33 : 0, profile29.frameMs);
   if (minFrameMs && timeMs - lastFrame < minFrameMs) { requestAnimationFrame(loop); return; }
   lastFrame = timeMs;
   const now = Date.now();
@@ -6565,7 +6654,7 @@ function loop(timeMs) {
     ghost: placing ? { type: placing.type, x: placing.x, y: placing.y, valid: placing.valid, rotation: placing.rotation || 0 } : null,
     highlight: placing ? intelHighlight : null,
   });
-  if (now - lastHud > 500) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); checkIntelEvent(); checkWorldEra(); } }
+  if (now - lastHud > profile29.hudMs) { lastHud = now; if ($('title').classList.contains('hidden')) { updateHUD(); checkCrisis(); checkNarrative(); checkIntelEvent(); checkWorldEra(); } }
   if (now - lastSave > 5000) { lastSave = now; if (!isDemo()) save(); }
   requestAnimationFrame(loop);
 }
