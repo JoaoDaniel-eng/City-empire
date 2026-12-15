@@ -688,3 +688,26 @@ declarado nas respostas.
 | POST | `/api/regions25/trade/:id/buy` | Comprar oferta (recurso ao comprador, vendedor menos 2%), idempotente |
 | POST | `/api/regions25/trade/:id/cancel` | Cancelar oferta devolvendo o recurso |
 | GET | `/api/admin/regions25/summary` | (admin) Resumo regional e contagens |
+
+## Fase 26 — tempo universal
+
+Tempo de longuíssimo prazo autoritativo no mundo vivo (tick mensal;
+900 dias universais por mês do mundo) + projetos cooperativos
+temporais. Escrow/idempotência/mutex; cancelar/expirar devolve 90%
+do escrow; concluir distribui prestígio proporcional e devolve o
+excedente; ranking só com opt-in. Schema v22 aditivo (`deep26_*`).
+Feature flag: `universalTime`. ~Zero jogadores reais, declarado nas
+respostas; velocidade temporal local não altera o servidor.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/deeptime26` | (público) Ano/era universal, estrelas, recursos, civilizações simuladas e projetos |
+| GET | `/api/deeptime26/report` | (público) Mesmo relatório temporal do servidor |
+| GET | `/api/deeptime26/timeline` | (público) Linha do tempo universal do servidor |
+| GET | `/api/deeptime26/overview` | Meu prestígio/opt-in, projetos, histórico e ranking opt-in |
+| POST | `/api/deeptime26/privacy` | Opt-in de ranking |
+| POST | `/api/deeptime26/projects` | Criar projeto temporal cooperativo (tipo/moedas), idempotente |
+| POST | `/api/deeptime26/projects/:id/contribute` | Contribuir em escrow, idempotente |
+| POST | `/api/deeptime26/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
+| POST | `/api/deeptime26/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
+| GET | `/api/admin/deeptime26/summary` | (admin) Resumo temporal e contagens |

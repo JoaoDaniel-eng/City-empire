@@ -1153,3 +1153,26 @@ este GDD, documentos de fase e STATUS, sem alteração silenciosa.
 Detalhes em `docs/FASE25.md`; diagnóstico em
 `docs/DIAGNOSTICO-PACOTE3.md`. Fase 26 não iniciada sem
 autorização.
+
+### Registro Fase 26 (1.21.0-beta, 14/12/2026)
+
+Evolução universal e tempo de longuíssimo prazo como **camada
+temporal** sobre eras, mundo vivo, história, regiões, recursos e
+civilizações existentes, sem segundo jogo: 7 eras universais
+condicionadas pelo estado do universo (nunca só por tempo) com
+efeitos declarados; estrelas por região com luminosidade/energia/
+habitabilidade com piso e adaptação administrável (modelo abstrato,
+sem punição destrutiva); grupos galácticos com traços evolutivos;
+reservas de recursos finitas com conservação, regeneração,
+descobertas com teto, substituição tecnológica, valor e
+dependência; civilizações que surgem, declinam, se transformam e
+se recuperam com decisões determinísticas e causa identificável,
+sem apagar progresso do jogador; linha do tempo universal só com
+eventos reais da simulação mais o histórico existente, com filtros
+e comparação; velocidade temporal local sem vantagem multiplayer e
+sem furar o teto offline; servidor mantém o tempo autoritativo e
+projetos cooperativos temporais em escrow/idempotência; ~zero
+jogadores reais declarado; saves preservados (campo e schema
+aditivos). A lista numerada de 282 decisões aprovadas segue não
+localizada no projeto. Detalhes em `docs/FASE26.md`. Fase 27 não
+iniciada sem autorização.
