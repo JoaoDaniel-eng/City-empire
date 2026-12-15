@@ -12,7 +12,7 @@ Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-P
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 26 — 1.21.0-beta, NO AR)
+## Como jogar agora (Fase 27 — 1.22.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -21,7 +21,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~2.092 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~2.154 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -39,7 +39,7 @@ gastar gemas. O **🌍 Painel Global** (Fase 9) traz sua civilização
 configurável, 6 civilizações simuladas rotuladas, 9 eras históricas por
 condições (nunca só por tempo), cultura/IDH, ciência, diplomacia, mercado
 mundial com câmbio, ambiente global, megaprojetos, espaço expandido e a
-linha do tempo da sua história — tudo offline. A aba **🌍 Mundo vivo**
+linha do tempo da sua história — tudo offline. A aba **🤖 Autonomia** (Fase 27) mostra os agentes das civilizações simuladas rotuladas — objetivos, prioridades, personalidades que mudam com causa, decisões econômicas/diplomáticas nas regras reais, ambiente reagindo, eventos emergentes com causa e histórico de transparência — com controles para limitar/desligar a autonomia por domínio e um assistente estratégico que explica motivos e compara estratégias sem decidir por você nem gastar gemas; IA por regras internas, sem API externa. A aba **🌍 Mundo vivo**
 (Fase 10) mostra o universo persistente do servidor: calendário próprio
 (1 dia = 1 hora real), civilizações simuladas e cidades vivas evoluindo
 mesmo com você fora, mercado mundial com trade validado, projetos

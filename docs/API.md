@@ -711,3 +711,27 @@ respostas; velocidade temporal local não altera o servidor.
 | POST | `/api/deeptime26/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
 | POST | `/api/deeptime26/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
 | GET | `/api/admin/deeptime26/summary` | (admin) Resumo temporal e contagens |
+
+## Fase 27 — autonomia do universo
+
+Agentes simulados no mundo vivo (tick mensal determinístico, decisões
+com motivo/consequência, sem criar recurso) + projetos cooperativos
+de autonomia. Escrow/idempotência/mutex; cancelar/expirar devolve 90%
+do escrow; concluir distribui prestígio proporcional e devolve o
+excedente; ranking só com opt-in. Schema v23 aditivo (`auto27_*`).
+Feature flag: `universeAutonomy`. ~Zero jogadores reais e civilizações
+simuladas rotuladas nas respostas; IA por regras internas, sem API
+externa/paga; controles locais do jogador não alteram o servidor.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/autonomy27` | (público) Agentes simulados, decisões, emergentes e projetos |
+| GET | `/api/autonomy27/report` | (público) Mesmo relatório de autonomia do servidor |
+| GET | `/api/autonomy27/decisions` | (público) Decisões recentes com motivo/consequência |
+| GET | `/api/autonomy27/overview` | Meu prestígio/opt-in, projetos, histórico e ranking opt-in |
+| POST | `/api/autonomy27/privacy` | Opt-in de ranking |
+| POST | `/api/autonomy27/projects` | Criar projeto de autonomia cooperativo (tipo/moedas), idempotente |
+| POST | `/api/autonomy27/projects/:id/contribute` | Contribuir em escrow, idempotente |
+| POST | `/api/autonomy27/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
+| POST | `/api/autonomy27/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
+| GET | `/api/admin/autonomy27/summary` | (admin) Resumo de autonomia e contagens |

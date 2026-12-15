@@ -1176,3 +1176,38 @@ jogadores reais declarado; saves preservados (campo e schema
 aditivos). A lista numerada de 282 decisões aprovadas segue não
 localizada no projeto. Detalhes em `docs/FASE26.md`. Fase 27 não
 iniciada sem autorização.
+
+### Registro Fase 27 (1.22.0-beta, 15/12/2026)
+
+Inteligência artificial e autonomia total do universo como **camada de
+autonomia** sobre civilizações (F15), ecossistemas (F16), assistente
+(F8/F18), IA civilizacional (F21), emergentes (F19), diplomacia
+(F11/F12/F24) e tempo universal (F26), sem segundo jogo: cada
+civilização simulada relevante tem agente com objetivos estratégicos,
+prioridades, preferência política, estratégia de expansão, perfil
+diplomático, foco tecnológico, estratégia de recursos, adaptação e
+memória histórica resumida, com comportamentos diferentes; 9
+personalidades configuráveis (expansionista, comercial, científico,
+diplomático, conservador, industrial, ambientalista, defensivo,
+inovador) que podem mudar ao longo do tempo por acontecimentos/
+decisões, com causa registrada; economia autônoma dentro das regras
+reais (tesouro/estoques/dívida/comércio/investimento/imposto) sem
+gerar recurso artificialmente nem vantagem injusta; diplomacia
+autônoma por interesses/histórico/confiança/capacidade/riscos, com
+conflitos abstratos e sem destruição/roubo de progresso; ambiente
+reagindo à atividade das civilizações com avaliação de longo prazo;
+eventos emergentes das interações entre sistemas com causas
+identificáveis e consequências coerentes; assistente estratégico que
+explica motivos, compara estratégias e nunca decide importante sem
+autorização, nunca gasta gemas nem faz transação real; IA por
+regras/algoritmos/estatística interna, sem dependência de API
+paga/externa (serviço externo avaliado e não integrado, com
+finalidade/custo/alternativa/privacidade documentados);
+transparência e controle do jogador sobre níveis de autonomia por
+domínio; decisões por eventos/prioridades/intervalos/modelos
+agregados, sem milhares de agentes contínuos; servidor autoritativo
+com projetos cooperativos de autonomia em escrow/idempotência;
+~zero jogadores reais declarado e civilizações simuladas rotuladas;
+saves preservados (campo e schema aditivos); offline no teto. A lista
+numerada de 282 decisões aprovadas segue não localizada no projeto.
+Detalhes em `docs/FASE27.md`. Fase 28 não iniciada sem autorização.

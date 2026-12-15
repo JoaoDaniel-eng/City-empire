@@ -1,5 +1,32 @@
 # City Empire — Histórico de alterações
 
+## 1.22.0-beta — Fase 27, inteligência artificial e autonomia total do universo (15/12/2026)
+- **Camada de autonomia sobre o existente** (civilizações F15,
+  ecossistemas F16, assistente F8/F18, IA civilizacional F21,
+  emergentes F19, diplomacia F11/F12/F24, tempo F26), sem segundo
+  jogo nem catálogo duplicado; decisões por intervalos/modelos
+  agregados com tetos.
+- **Agentes por civilização simulada** com objetivos, prioridades,
+  política, expansão, diplomacia, tecnologia, recursos, adaptação,
+  confiança e memória resumida; comportamentos diferentes.
+- **9 personalidades configuráveis** (expansionista, comercial,
+  científico, diplomático, conservador, industrial, ambientalista,
+  defensivo, inovador) que **mudam com causa registrada**.
+- **Economia/diplomacia autônomas nas regras reais**: tesouro/
+  estoques/dívida/comércio/investimento/imposto com conservação;
+  tratados/rompimento/ajuda por confiança/interesse/risco; conflitos
+  abstratos, sem destruição nem roubo de progresso.
+- **Ambiente reage** à atividade das civilizações; **emergentes com
+  causa/consequência**; **assistente estratégico** que explica e
+  compara estratégias sem decidir pelo jogador, sem gastar gemas.
+- **IA por regras internas, sem API externa/paga** (avaliada e não
+  integrada, documentado); **controles de autonomia por domínio**
+  (desligado/baixa/média/alta) e transparência de decisões.
+- Servidor autoritativo: agentes no mundo vivo e 4 projetos
+  cooperativos de autonomia com escrow/idempotência; schema v23
+  aditivo; 19 testes novos (529 no total). Detalhes em
+  `docs/FASE27.md`.
+
 ## 1.21.0-beta — Fase 26, evolução universal e tempo de longuíssimo prazo (14/12/2026)
 - **Camada temporal sobre o existente** (eras F9/F18, mundo vivo
   F10, história F9/F15/F19, regiões F20/F25, recursos F13/F14/F23,
