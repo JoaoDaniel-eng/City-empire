@@ -614,9 +614,9 @@ async function coinsOf(token) {
 }
 
 test('F24 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.22.0-beta');
-  assert.equal(BETA_VERSION, '1.22.0-beta');
-  assert.equal(SCHEMA_VERSION, 23);
+  assert.equal(CLIENT_VERSION, '1.23.0-beta');
+  assert.equal(BETA_VERSION, '1.23.0-beta');
+  assert.equal(SCHEMA_VERSION, 24);
   assert.equal(Object.keys(GOV24_ORG_TYPES_SERVER).length, 6);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -629,8 +629,8 @@ test('F24 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana24@exemplo.com');
   userB = await register('bia24@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.22.0-beta');
-  assert.equal(health.data.schemaVersion, 23);
+  assert.equal(health.data.version, '1.23.0-beta');
+  assert.equal(health.data.schemaVersion, 24);
   const version = await api('/api/version');
   assert.equal(version.data.features.cosmicGovernance, true);
   const report = await api('/api/governance/report');
@@ -906,12 +906,12 @@ test('F24 backup v20 inclui tabelas gov24_* e restaura', async () => {
     assert.ok(BACKUP_TABLES.includes(table), table);
   }
   const backup = await exportBackup(app.db);
-  assert.equal(backup.schemaVersion, 23);
+  assert.equal(backup.schemaVersion, 24);
   assert.equal(verifyBackup(backup).ok, true);
   const fresh = await openDb({ dbPath: ':memory:' });
   assert.equal((await restoreBackup(fresh, backup)).ok, true);
   const migrations = await fresh.all(
     'SELECT MAX(version) AS v FROM schema_migrations');
-  assert.equal(Number(migrations[0].v), 23);
+  assert.equal(Number(migrations[0].v), 24);
   server.close();
 });
