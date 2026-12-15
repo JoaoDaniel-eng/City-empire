@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 const MIGRATIONS = [
   `
@@ -1991,6 +1991,53 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS idx_auto27_contributions_project ON auto27_contributions(project_id);
   CREATE INDEX IF NOT EXISTS idx_auto27_history_created ON auto27_history(id);
   `,
+  // Fase 28: economia/sociedade/governança universal (projetos
+  // cooperativos universais com escrow). Migração apenas ADITIVA:
+  // tabelas uni28_* novas; a camada universal das civilizações
+  // simuladas vive no world_state.
+  `
+  CREATE TABLE IF NOT EXISTS uni28_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni28_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prestige INTEGER NOT NULL DEFAULT 0,
+    ranking_opt_in INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni28_projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    goal_coins INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    ends_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS uni28_contributions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES uni28_projects(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    coins INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS uni28_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT,
+    actor_id INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_uni28_projects_owner ON uni28_projects(owner_id, status);
+  CREATE INDEX IF NOT EXISTS idx_uni28_contributions_project ON uni28_contributions(project_id);
+  CREATE INDEX IF NOT EXISTS idx_uni28_history_created ON uni28_history(id);
+  `,
 ];
 
 const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships', 'reports',
@@ -2046,7 +2093,9 @@ const ID_TABLES = new Set(['users', 'sync_log', 'events', 'news', 'friendships',
   // Fase 26 (tempo universal): tabelas com id gerado pelo banco
   'deep26_projects', 'deep26_contributions', 'deep26_history',
   // Fase 27 (autonomia total): tabelas com id gerado pelo banco
-  'auto27_projects', 'auto27_contributions', 'auto27_history']);
+  'auto27_projects', 'auto27_contributions', 'auto27_history',
+  // Fase 28 (universal): tabelas com id gerado pelo banco
+  'uni28_projects', 'uni28_contributions', 'uni28_history']);
 
 export function toPostgresSql(sql) {
   let i = 0;

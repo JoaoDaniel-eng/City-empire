@@ -90,6 +90,8 @@ export const BACKUP_TABLES = [
   // Fase 27 (autonomia total; projetos antes das contribuições)
   'auto27_settings', 'auto27_profiles', 'auto27_projects',
   'auto27_contributions', 'auto27_history',
+  'uni28_settings', 'uni28_profiles', 'uni28_projects',
+  'uni28_contributions', 'uni28_history',
 ];
 
 function checksumOf(tables) {
