@@ -487,8 +487,8 @@ async function coinsOf(token) {
 }
 
 test('F21 versão/schema/endpoints públicos e admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.24.0-beta');
-  assert.equal(BETA_VERSION, '1.24.0-beta');
+  assert.equal(CLIENT_VERSION, '1.25.0-beta');
+  assert.equal(BETA_VERSION, '1.25.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   assert.equal(POST_STAGES_SERVER.length, 7);
   app = await createApp({ dbPath: ':memory:', quiet: true,
@@ -501,7 +501,7 @@ test('F21 versão/schema/endpoints públicos e admin', async () => {
   userA = await register('ana21@exemplo.com');
   userB = await register('bia21@exemplo.com');
   const health = await api('/health');
-  assert.equal(health.data.version, '1.24.0-beta');
+  assert.equal(health.data.version, '1.25.0-beta');
   assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.postPlanetary, true);

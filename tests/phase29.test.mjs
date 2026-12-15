@@ -225,8 +225,8 @@ async function api(path, { method = 'GET', token, body, headers } = {}) {
 }
 
 test('F29 versão/schema/feature e diagnóstico só para admin', async () => {
-  assert.equal(CLIENT_VERSION, '1.24.0-beta');
-  assert.equal(BETA_VERSION, '1.24.0-beta');
+  assert.equal(CLIENT_VERSION, '1.25.0-beta');
+  assert.equal(BETA_VERSION, '1.25.0-beta');
   assert.equal(SCHEMA_VERSION, 25);
   app = await createApp({ dbPath: ':memory:', quiet: true,
     adminEmail: ADMIN.email, adminPassword: ADMIN.password });
@@ -241,7 +241,7 @@ test('F29 versão/schema/feature e diagnóstico só para admin', async () => {
   assert.equal(reg.status, 201, JSON.stringify(reg.data));
   userToken = reg.data.token;
   const health = await api('/health');
-  assert.equal(health.data.version, '1.24.0-beta');
+  assert.equal(health.data.version, '1.25.0-beta');
   assert.equal(health.data.schemaVersion, 25);
   const version = await api('/api/version');
   assert.equal(version.data.features.consolidation, true);
@@ -273,7 +273,7 @@ test('F29 arquivo único com gzip, ETag e 304', async () => {
   const etag = res.headers.get('etag');
   assert.ok(etag, 'ETag presente');
   const body = await res.text();
-  assert.ok(body.includes('1.24.0-beta'));
+  assert.ok(body.includes('1.25.0-beta'));
   assert.ok(body.includes('Consolidação'));
   const again = await fetch(baseUrl + '/',
     { headers: { 'If-None-Match': etag } });
