@@ -2,7 +2,7 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 15/12/2026: **1.23.0-beta** (Render free + Neon, PWA instalável,
+Estado em 15/12/2026: **1.24.0-beta** (Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
@@ -61,10 +61,16 @@ integração econômica entre civilizações, governança federada em 7
 níveis, políticas públicas com trade-offs, desenvolvimento humano
 que não segue automaticamente a economia, cultura/intercâmbio e
 crises de governança com causa/recuperação; servidor com projetos
-universais em escrow — `docs/FASE28.md`); ainda sem AAB, conta Play ou jogadores
-reais. Pacotes sequenciais 15–19 e 20–24 **concluídos**; auditorias
-integradas em `docs/AUDITORIA-PACOTE-15-19.md` e
-`docs/AUDITORIA-PACOTE-20-24.md`.
+universais em escrow — `docs/FASE28.md`) e, na Fase 29, consolidação/
+integração/otimização de todos os sistemas (auditoria com
+classificação honesta, reparo não-destrutivo, compactação de
+históricos, simulação adaptativa, diagnóstico interno admin,
+gzip/ETag — `docs/FASE29.md`); ainda sem AAB, conta Play ou jogadores
+reais. Pacotes sequenciais 15–19, 20–24 e 25–29 (Pacote 3)
+**concluídos**; auditorias integradas em
+`docs/AUDITORIA-PACOTE-15-19.md`, `docs/AUDITORIA-PACOTE-20-24.md` e
+`docs/AUDITORIA-PACOTE-25-29.md`. Fase 30 não iniciada sem
+autorização.
 Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)

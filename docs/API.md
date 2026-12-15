@@ -762,3 +762,19 @@ locais e não alteram o servidor.
 | POST | `/api/universal28/projects/:id/suspend` / `resume` | Suspender/retomar (dono) |
 | POST | `/api/universal28/projects/:id/cancel` | Cancelar devolvendo 90% do escrow |
 | GET | `/api/admin/universal28/summary` | (admin) Resumo universal e contagens |
+
+## Fase 29 — consolidação e diagnóstico interno
+
+Sem rotas novas para jogadores: a consolidação do cliente (auditoria
+do próprio save, perfil adaptativo, compactação) é local/offline. O
+diagnóstico interno é **somente admin** (401 sem login, 403 jogador):
+sistemas com classificação/evidências, contas/saves, economia
+agregada, integridade do mundo vivo, desempenho da instância,
+cenários de estresse declarados e execuções registradas. Schema v25
+aditivo (`diag29_runs`, retenção de 100). Feature flag:
+`consolidation`. O arquivo único é servido com gzip + ETag/304.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/admin/diagnostics29` | (admin) Diagnóstico interno consolidado |
+| POST | `/api/admin/diagnostics29/run` | (admin) Executar e registrar diagnóstico |

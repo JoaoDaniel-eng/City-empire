@@ -1,5 +1,28 @@
 # City Empire — Histórico de alterações
 
+## 1.24.0-beta — Fase 29, consolidação/integração/otimização (15/12/2026)
+- **Sem conteúdo novo de jogo e sem Fase 30**: auditoria completa de
+  26 sistemas com classificação honesta (validado/parcial/pendente/
+  não validado/planejado) e evidências, na aba 🧩 Consolidação e no
+  diagnóstico interno restrito ao admin.
+- **Correções reais**: save local ganhou backup rotativo contra
+  corrupção (antes um único slot podia perder o progresso); save
+  adulterado com infinito é saneado na migração; históricos
+  duplicados compactados com resumo e totais conservados (save
+  maduro −6,1%); painel do mundo com lazy init.
+- **Desempenho medido**: arquivo único 2.305.418→2.236.892 bytes
+  (−3,0%), gzip 581.143→552.064 (−5,0%), servidor com gzip/ETag/304,
+  minificação leve no build preservando o offline single-file
+  (code-splitting avaliado e não adotado por quebrar o arquivo único).
+- **Simulação adaptativa** Completo/Equilibrado/Economia por
+  dispositivo ou escolha do jogador, sem mudar regras nem economia;
+  auditoria/reparo periódicos agregados, nunca destrutivos.
+- Servidor: diagnóstico interno somente admin
+  (`/api/admin/diagnostics29`), schema v25 aditivo (`diag29_runs`),
+  backup/restore incluindo a tabela nova; 16 testes novos (565 no
+  total). Detalhes em `docs/FASE29.md`; auditoria do Pacote 3
+  (25–29) em `docs/AUDITORIA-PACOTE-25-29.md`.
+
 ## 1.23.0-beta — Fase 28, economia/sociedade/governança universal (15/12/2026)
 - **Camada universal sobre o existente** (mercados F10/F11, comércio
   regional F25, organizações/legislação F24, governos regionais F21,

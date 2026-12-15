@@ -10,9 +10,11 @@ Andamento honesto: [`docs/STATUS.md`](docs/STATUS.md) ·
 Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-PACOTE-15-19.md) ·
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
+Auditoria do Pacote 3 (25–29): [`docs/AUDITORIA-PACOTE-25-29.md`](docs/AUDITORIA-PACOTE-25-29.md) ·
+Arquitetura: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 28 — 1.23.0-beta, NO AR)
+## Como jogar agora (Fase 29 — 1.24.0-beta, NO AR)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador
@@ -21,7 +23,7 @@ Plano gratuito: a primeira visita do dia pode demorar dezenas de segundos
 para o servidor acordar.
 
 **No celular:** abra o arquivo **`city-empire.html`** — é o jogo completo em um
-arquivo só (~2.222 KB, sem internet, sem instalar). O progresso fica salvo no
+arquivo só (~2.184 KB, sem internet, sem instalar). O progresso fica salvo no
 aparelho (navegador) e a cidade continua produzindo enquanto você está fora
 (teto de 8h nesta fase).
 
@@ -39,7 +41,7 @@ gastar gemas. O **🌍 Painel Global** (Fase 9) traz sua civilização
 configurável, 6 civilizações simuladas rotuladas, 9 eras históricas por
 condições (nunca só por tempo), cultura/IDH, ciência, diplomacia, mercado
 mundial com câmbio, ambiente global, megaprojetos, espaço expandido e a
-linha do tempo da sua história — tudo offline. A aba **🤖 Autonomia** (Fase 27) mostra os agentes das civilizações simuladas rotuladas — objetivos, prioridades, personalidades que mudam com causa, decisões econômicas/diplomáticas nas regras reais, ambiente reagindo, eventos emergentes com causa e histórico de transparência — com controles para limitar/desligar a autonomia por domínio e um assistente estratégico que explica motivos e compara estratégias sem decidir por você nem gastar gemas; IA por regras internas, sem API externa. A aba **🌌 Universal** (Fase 28) consolida economia, sociedade e governança em escala universal: mercados inter-regionais com oferta/demanda/logística e comércio conservado, integração econômica entre civilizações (tratados, mercado integrado, bloco, crédito, tarifas e sanções abstratas com teto de 15%), governança federada em 7 níveis com orçamento seu, 11 políticas públicas com trade-offs, desenvolvimento humano que não segue automaticamente a economia, cultura/intercâmbio sem privilégio de crença e crises de governança com causa e recuperação sem destruição. A aba **🌍 Mundo vivo**
+linha do tempo da sua história — tudo offline. A aba **🤖 Autonomia** (Fase 27) mostra os agentes das civilizações simuladas rotuladas — objetivos, prioridades, personalidades que mudam com causa, decisões econômicas/diplomáticas nas regras reais, ambiente reagindo, eventos emergentes com causa e histórico de transparência — com controles para limitar/desligar a autonomia por domínio e um assistente estratégico que explica motivos e compara estratégias sem decidir por você nem gastar gemas; IA por regras internas, sem API externa. A aba **🌌 Universal** (Fase 28) consolida economia, sociedade e governança em escala universal: mercados inter-regionais com oferta/demanda/logística e comércio conservado, integração econômica entre civilizações (tratados, mercado integrado, bloco, crédito, tarifas e sanções abstratas com teto de 15%), governança federada em 7 níveis com orçamento seu, 11 políticas públicas com trade-offs, desenvolvimento humano que não segue automaticamente a economia, cultura/intercâmbio sem privilégio de crença e crises de governança com causa e recuperação sem destruição. A aba **🧩 Consolidação** (Fase 29) audita o seu save, mostra a classificação honesta de todos os sistemas e o nível de desempenho adaptativo (Completo/Equilibrado/Economia) — sem mudar regras nem economia; o save local ganhou backup rotativo contra corrupção. A aba **🌍 Mundo vivo**
 (Fase 10) mostra o universo persistente do servidor: calendário próprio
 (1 dia = 1 hora real), civilizações simuladas e cidades vivas evoluindo
 mesmo com você fora, mercado mundial com trade validado, projetos
