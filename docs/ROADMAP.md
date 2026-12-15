@@ -2,7 +2,10 @@
 
 Prioridades ordenadas por impacto e dependência. Nada aqui é promessa de
 data: cada item entra quando o anterior estiver estável e medido.
-Estado em 15/12/2026: **1.24.0-beta** (Render free + Neon, PWA instalável,
+Estado em 15/12/2026: **1.25.0-beta PUBLICADA e verificada em produção**
+(pontos fracos adiados: entrada guiada do jogador novo, servidor dormindo
+mitigado sem gastar, métricas locais, EN/ES da entrada e pacotes de
+playtest/lançamento/Android/retenção — `docs/PONTOS-FRACOS.md`). Base: Render free + Neon, PWA instalável,
 landing /sobre, promo/fidelidade/métricas, assistente do prefeito da
 Fase 8, civilizações/eras da Fase 9, universo persistente autoritativo
 da Fase 10, sociedade global da Fase 11, geopolítica da Fase 12 e, na
@@ -75,13 +78,19 @@ Roadmap comercial: `docs/FASE7.md`.
 
 ## Agora (destravar o lançamento)
 
-1. **Aprender com jogadores reais** — playtest do Joao, divulgação
-   inicial honesta (kit em `marketing/`), acompanhar métricas de negócio
-   no admin antes de qualquer expansão paga.
-2. **Playtest do Joao** + teste em aparelhos Android reais (ritmo de
-   moedas, toque, desempenho em celular de entrada).
-3. **Google Play** — conta de desenvolvedor, AAB assinado via Capacitor,
-   testes internos → fechados → abertos → lançamento gradual.
+1. ~~Publicar a 1.25.0-beta~~ — **feito em 15/12/2026** e verificado em
+   produção (/health 1.25.0-beta, schema v25, Postgres).
+2. **Playtest do Joao** — roteiro de 15 min em `docs/PLAYTEST.md` + teste
+   em aparelhos Android reais (ritmo de moedas, toque, desempenho em
+   celular de entrada).
+3. **Aprender com jogadores reais** — divulgação inicial honesta em levas
+   (`docs/LANCAMENTO.md` + kit em `marketing/`), acompanhar métricas de
+   negócio no admin antes de qualquer expansão paga; decidir o plano do
+   servidor com os números de `docs/PONTOS-FRACOS.md` (grátis mitigado vs.
+   Render Starter ~US$ 7/mês — decisão do Joao, nada contratado).
+4. **Google Play** — conta de desenvolvedor, AAB assinado via Capacitor,
+   testes internos → fechados → abertos → lançamento gradual
+   (`docs/ANDROID.md`, `docs/GOOGLE-PLAY.md`).
 
 ## Curto prazo (estabilidade e qualidade de vida)
 

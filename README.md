@@ -11,10 +11,16 @@ Auditoria 1.0: [`docs/AUDITORIA-1.0.md`](docs/AUDITORIA-1.0.md) ·
 Auditoria do pacote 15–19: [`docs/AUDITORIA-PACOTE-15-19.md`](docs/AUDITORIA-PACOTE-15-19.md) ·
 Auditoria do pacote 20–24: [`docs/AUDITORIA-PACOTE-20-24.md`](docs/AUDITORIA-PACOTE-20-24.md) ·
 Auditoria do Pacote 3 (25–29): [`docs/AUDITORIA-PACOTE-25-29.md`](docs/AUDITORIA-PACOTE-25-29.md) ·
+Pontos fracos 1.25: [`docs/PONTOS-FRACOS-1.25.md`](docs/PONTOS-FRACOS-1.25.md) ·
+Rodada completa: [`docs/PONTOS-FRACOS.md`](docs/PONTOS-FRACOS.md) ·
+Playtest: [`docs/PLAYTEST.md`](docs/PLAYTEST.md) ·
+Lançamento: [`docs/LANCAMENTO.md`](docs/LANCAMENTO.md) ·
+Android/PWA: [`docs/ANDROID.md`](docs/ANDROID.md) ·
+Retenção: [`docs/RETENCAO.md`](docs/RETENCAO.md) ·
 Arquitetura: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) ·
 Publicação: [`docs/GOOGLE-PLAY.md`](docs/GOOGLE-PLAY.md)
 
-## Como jogar agora (Fase 29 — 1.24.0-beta, NO AR)
+## Como jogar agora (1.25.0-beta — pontos fracos adiados, NO AR; Fases 1–29 + rodada de pontos fracos)
 
 **Online:** https://city-empire-6o3n.onrender.com — jogue no navegador do
 celular, tablet ou PC e instale como aplicativo (PWA) quando o navegador

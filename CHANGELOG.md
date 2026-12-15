@@ -1,5 +1,36 @@
 # City Empire — Histórico de alterações
 
+## 1.25.0-beta — Pontos fracos adiados (15/12/2026, PUBLICADA e verificada em produção)
+- **Entrada do jogador novo**: revelação progressiva — cidade,
+  construção, missões e tutorial primeiro; painéis avançados
+  (assistente/online/império/global/sociedade/futuro/espaço/cósmico/
+  governança/universal) desbloqueiam por marcos reais de nível,
+  população ou era, com aviso amigável e opção “mostrar tudo” nas
+  configurações. Save antigo/veterano mantém tudo visível (migração
+  aditiva). Tutorial revisado p/ construir→produzir→coletar→melhorar.
+- **Servidor dormindo mitigado sem gastar**: listen-first com banco em
+  background e retries, shell/PWA servidos enquanto acorda, `/health`
+  e `/api/*` respondendo “waking”, cliente com estado “acordando o
+  servidor” e retry com backoff só onde é seguro, service worker com
+  teto de 3,5s p/ abrir pelo cache. Plano pago NÃO contratado; o sono
+  da plataforma gratuita continua existindo.
+- **Métricas locais** de sessão inicial (1º prédio/coleta/nível) só no
+  aparelho, visíveis nas configurações, com desligar/limpar; sem
+  telemetria externa.
+- **EN/ES** da entrada/tutorial/HUD/desbloqueios/acordando-servidor;
+  corpo dos painéis avançados segue PT-BR declarado.
+- Schema v25 sem mudança; 12 testes novos (577 no total). Detalhes em
+  `docs/PONTOS-FRACOS-1.25.md`. Fase 30 não iniciada.
+- **Frente B (pacotes/documentação, mesma versão, publicada junto)**:
+  roteiro de playtest de 15 min no celular (`docs/PLAYTEST.md`), pacote de
+  lançamento com textos honestos e instrução de 1 min p/ o código de
+  boas-vindas no admin — nenhum código criado em produção, nada enviado
+  (`docs/LANCAMENTO.md`), estado real da PWA e caminho Capacitor→AAB sem
+  fingir APK/AAB (`docs/ANDROID.md`), retenção verificada no código com
+  passo a passo SMTP/OAuth/FCM do Joao (`docs/RETENCAO.md`) e documento
+  final da rodada com antes/depois 0–7 e a decisão do servidor dormindo
+  com números (`docs/PONTOS-FRACOS.md`). Plano pago NÃO contratado.
+
 ## 1.24.0-beta — Fase 29, consolidação/integração/otimização (15/12/2026)
 - **Sem conteúdo novo de jogo e sem Fase 30**: auditoria completa de
   26 sistemas com classificação honesta (validado/parcial/pendente/
