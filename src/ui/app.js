@@ -125,6 +125,10 @@ import {
   moveRegionalStock25, createTradeContract25, setTradeContract25,
   actConsolidatedProject25,
 } from '../core/regions25.js';
+import {
+  deep26Panel, setDeepSpeed26, simulateDeepPeriod26,
+  adaptStarRegion26,
+} from '../core/deeptime26.js';
 import { LANGUAGES, setLanguage, getLanguage, t, buildingName, buildingDesc, missionText, categoryName } from '../data/i18n.js';
 
 const SAVE_KEY = 'cityEmpireSaveV1';
@@ -1883,6 +1887,7 @@ const WORLD_TABS = [
   ['fenomenos23', '🔭 Fenômenos & ciência'],
   ['governanca24', '🏛️ Governança cósmica'],
   ['regioes25', '🕸️ Regiões & redes'],
+  ['tempo26', '🌠 Tempo universal'],
   ['eras', '🌅 Eras & Ciência'], ['cultura', '🎭 Cultura & IDH'],
   ['diplomacia', '🤝 Diplomacia'], ['mercado', '🌐 Mercado'],
   ['ambiente', '🌿 Ambiente'], ['projetos', '🏗️ Projetos & Espaço'],
@@ -4931,6 +4936,99 @@ function renderReg25(body, now) {
   });
 }
 
+function deep26MapSvg(p) {
+  const stars = Array.from({ length: 80 }, (_, i) => {
+    const x = ((i * 37) % 100); const y = ((i * 53) % 100);
+    return `<circle cx="${x}" cy="${y}" r="${0.2 + (i % 3) * 0.14}" fill="#fff3bf" opacity="0.85"/>`;
+  }).join('');
+  const bodies = p.compare.regions.map((r, i) => {
+    const angle = (i / Math.max(1, p.compare.regions.length)) * Math.PI * 2 - Math.PI / 2;
+    const radius = r.id === 'origem' ? 0 : 30;
+    const x = 50 + Math.cos(angle) * radius * 1.3;
+    const y = 50 + Math.sin(angle) * radius;
+    const color = r.star.adaptationNeed > 55 ? '#ff8787'
+      : r.habitability >= 65 ? '#69db7c' : '#ffd43b';
+    return `<g><circle cx="${x}" cy="${y}" r="${3 + r.star.luminosity}" fill="#1b2a4a" stroke="${color}" stroke-width="1.1"/>`
+      + `<text x="${x}" y="${y + 1.8}" font-size="4" text-anchor="middle">⭐</text>`
+      + `<text x="${x}" y="${y + 10}" font-size="2.3" text-anchor="middle" fill="#ffe8cc">${escHtml(r.name.slice(2, 22))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:auto;background:radial-gradient(circle at 50% 50%,#241547,#070b1f 72%);border-radius:14px" role="img" aria-label="Mapa temporal das regiões e estrelas">${stars}${bodies}</svg>`
+    + '<p class="online-note">Verde = habitável; amarelo = atenção; vermelho = adaptação estelar recomendada. Modelos abstratos fictícios.</p>';
+}
+function renderDeep26(body, now) {
+  const p = deep26Panel(state, now);
+  const rep = p.report;
+  const speedOpts = Object.entries(p.speeds).map(([id, d]) =>
+    `<option value="${id}" ${rep.speed === id ? 'selected' : ''}>${d.name} — ${d.desc}</option>`).join('');
+  let html = `<p class="stat-rows">🌠 <b>Tempo universal</b> · ano universal <b>${fmt(rep.year)}</b>`
+    + ` · ${rep.era.name} (${rep.era.index + 1}/7) · prestígio temporal <b>${fmt(rep.prestige)}</b><br>`
+    + `Efeitos da era: pesquisa ×${rep.era.effects.research} · comércio ×${rep.era.effects.trade}`
+    + ` · energia ×${rep.era.effects.energy} · regeneração ×${rep.era.effects.regen}`
+    + ` · manutenção ×${rep.era.effects.maintenance}</p>`
+    + `<p class="online-note">${escHtml(p.honesty)}</p>${deep26MapSvg(p)}`
+    + '<div class="section-title">⏳ Velocidade temporal (local, sem vantagem multiplayer)</div>'
+    + `<select class="online-input" id="deep26-speed">${speedOpts}</select>`
+    + '<div class="panel-actions">'
+    + '<button class="act-btn" data-deep26-sim="10">Resumir 10 anos</button>'
+    + '<button class="act-btn" data-deep26-sim="50">Resumir 50 anos</button>'
+    + '<button class="act-btn primary" data-deep26-sim="100">Resumir 100 anos</button></div>'
+    + '<p class="online-note">Períodos longos usam processamento resumido com teto (máx. 240 anos por chamada) e afetam só a camada temporal.</p>';
+  html += '<div class="section-title">🌅 Eras universais (pelo estado do universo)</div>';
+  html += p.eras.map((era, i) => worldCard(
+    `${i <= rep.era.index ? '✅' : '⏳'} ${era.name}`,
+    `${escHtml(era.desc)}<br><span class="online-note">Pesquisa ×${era.effects.research} · comércio ×${era.effects.trade} · energia ×${era.effects.energy} · regeneração ×${era.effects.regen}</span>`)).join('');
+  if (rep.nextEra) {
+    html += `<p class="stat-rows">Próxima: <b>${rep.nextEra.name}</b></p>`
+      + rep.conditions.map((c) => needBar(
+        `${c.ok ? '✅' : '⏳'} ${c.label} (${fmt(c.current)}/${fmt(c.target)})`,
+        Math.min(100, c.current / Math.max(1, c.target) * 100))).join('');
+  }
+  html += '<div class="section-title">⭐ Estrelas, regiões e galáxias</div>';
+  html += p.galaxies.map((g) => `<p class="stat-rows">${g.name} — <span class="online-note">${escHtml(g.desc)}</span></p>`).join('');
+  html += p.compare.regions.map((r) => worldCard(
+    `${escHtml(r.name)} · ${escHtml(r.star.type)}`,
+    `Luminosidade <b>${r.star.luminosity}</b> (base ${r.star.baseLuminosity}) · fase <b>${r.star.phase}</b>`
+    + ` · habitabilidade <b>${Math.round(r.habitability)}/100</b> · energia disponível <b>${Math.round(r.star.energyAvailable)}/100</b>`
+    + ` · necessidade de adaptação <b>${Math.round(r.star.adaptationNeed)}/100</b> (adaptação ${Math.round(r.star.adaptation)}/100)<br>`
+    + `Riqueza ${Math.round(r.resourceRichness)} · dificuldade ${Math.round(r.difficulty)} · concentração ${Math.round(r.concentration)}`
+    + ` · avanço ${Math.round(r.advancement)} · declínio ${Math.round(r.decline)} · isolamento ${Math.round(r.isolation)}`
+    + ` · extremos ${Math.round(r.extremes)} · ambiente ${Math.round(r.environment)}`,
+    `<button class="act-btn" data-deep26-adapt="${r.id}">Adaptar infraestrutura à estrela</button>`)).join('');
+  html += '<div class="section-title">💎 Recursos em escalas extensas (conservação)</div>';
+  html += rep.resources.map((r) => worldCard(r.name,
+    `Reserva <b>${r.reservePct}%</b> · extraído ${fmt(r.extracted)} · regenerado ${fmt(r.regenerated)}`
+    + ` · descoberto ${fmt(r.discovered)} · substituição tecnológica ${Math.round(r.substituted)}%<br>`
+    + `Índice de valor <b>${Math.round(r.valueIndex)}</b> · dependência <b>${Math.round(r.dependence)}/100</b>`
+    + ` · conservação (deve ser 0): <b>${fmt(r.conservation)}</b>`)).join('');
+  html += '<div class="section-title">👑 Civilizações no tempo (simuladas rotuladas)</div>';
+  html += p.compare.civs.map((c) => worldCard(
+    `${escHtml(c.name)}${c.simulated ? ' (simulada)' : ''}${c.emergent ? ' 🌱 emergente' : ''}`,
+    `Vitalidade <b>${Math.round(c.vitality)}/100</b> · fase <b>${c.phase}</b> · organização: ${escHtml(c.organization)}`
+    + ` · adaptações ${fmt(c.adaptations)}`
+    + (c.decisions.length ? `<br><span class="online-note">Última decisão: ${escHtml(c.decisions[c.decisions.length - 1].title)} (${escHtml(c.decisions[c.decisions.length - 1].cause)})</span>` : ''))).join('');
+  html += '<div class="section-title">📜 Linha do tempo universal (só eventos reais)</div>';
+  html += p.timeline.length ? p.timeline.map((e) => worldCard(
+    `${escHtml(e.title)}`,
+    `<span class="online-note">Ano universal ${fmt(e.year)} · ${escHtml(e.category)} · fonte ${escHtml(e.source)}</span><br>${escHtml(e.detail)}`)).join('')
+    : '<p class="stat-rows">Nenhum acontecimento universal registrado ainda.</p>';
+  body.innerHTML = html;
+  const speed = $('deep26-speed');
+  if (speed) speed.onchange = () => worldAct(
+    setDeepSpeed26(state, speed.value, Date.now()),
+    'Velocidade temporal local atualizada.');
+  body.querySelectorAll('[data-deep26-sim]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      simulateDeepPeriod26(state, Number(btn.dataset.deep26Sim), Date.now()),
+      'Período universal resumido simulado. 🌠');
+  });
+  body.querySelectorAll('[data-deep26-adapt]').forEach((btn) => {
+    btn.onclick = () => worldAct(
+      adaptStarRegion26(state, btn.dataset.deep26Adapt, Date.now()),
+      'Região adaptada à estrela. ⭐');
+  });
+}
+
+
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
@@ -4956,6 +5054,7 @@ function renderWorld() {
   if (worldTab === 'fenomenos23') { renderPhen23(body, now); return; }
   if (worldTab === 'governanca24') { renderGov24(body, now); return; }
   if (worldTab === 'regioes25') { renderReg25(body, now); return; }
+  if (worldTab === 'tempo26') { renderDeep26(body, now); return; }
   if (worldTab === 'resumo') {
     const next = panel.eraCheck.next;
     body.innerHTML = `

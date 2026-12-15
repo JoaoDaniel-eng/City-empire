@@ -123,6 +123,7 @@ function onlineTabsHtml() {
     ['megaconstrucoes', '🏗️ Megaconstruções'],
     ['fenomenos', '🔭 Fenômenos'],
     ['governanca', '🏛️ Governança'], ['regioes', '🕸️ Regiões & redes'],
+    ['tempo', '🌠 Tempo universal'],
     ['eventos', '🎉 Eventos'], ['rankings', '🏆 Rankings'],
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
@@ -184,6 +185,7 @@ async function onlineRender() {
     megaconstrucoes: onlineRenderMega22,
     fenomenos: onlineRenderPhen23,
     governanca: onlineRenderGov24, regioes: onlineRenderReg25,
+    tempo: onlineRenderDeep26,
     eventos: onlineRenderEvents, rankings: onlineRenderRankings,
     amigos: onlineRenderFriends, aliancas: onlineRenderAlliances, mercado: onlineRenderMarket,
     mensagens: onlineRenderMessages, ligas: onlineRenderLeagues,
@@ -4338,4 +4340,128 @@ async function onlineRenderReg25() {
       { method: 'POST', body: {} }),
     'Oferta cancelada e recurso devolvido.');
   });
+}
+
+
+// Fase 26: tempo universal no servidor (era autoritativa, projetos
+// cooperativos de arquivo/observatório/adaptação com escrow).
+async function onlineRenderDeep26() {
+  const esc = onlineEsc;
+  let r;
+  try {
+    r = await onlineClient.api('/api/deeptime26/overview');
+  } catch {
+    r = { ok: false, offline: true, status: 0, error: 'Servidor indisponível.' };
+  }
+  if (!r.ok || !r.data || !r.data.me) {
+    const msg = r.status === 404
+      ? '🌠 Este servidor ainda não tem o tempo universal (Fase 26). Nada foi inventado aqui.'
+      : r.status === 401 || r.status === 403
+        ? '🔑 Entre (pode ser como convidado) na aba 👤 Conta para participar dos projetos temporais.'
+        : '🌠 Servidor indisponível agora. O tempo universal offline continua no Painel Global 🌍 (aba 🌠 Tempo universal).';
+    onlineTabBody(`<div class="online-card"><h3>🌠 Tempo universal</h3>
+      <p>${esc(msg)}</p>
+      <div class="online-row"><button class="act-btn primary" id="deep26-retry">Tentar de novo</button>
+      <button class="act-btn" id="deep26-account">👤 Ir para a conta</button></div></div>`);
+    $('deep26-retry').onclick = () => onlineRender();
+    $('deep26-account').onclick = () => { onlineTab = 'conta'; onlineRender(); };
+    return;
+  }
+  const d = r.data;
+  const dt = d.deepTime26 || {};
+  const act = async (promise, successMsg) => {
+    const result = await promise;
+    if (result.ok) { toast(successMsg, 5000); onlineRender(); }
+    else toast(result.error || 'Não foi possível.', 5000);
+  };
+  let html = `<div class="online-card"><h3>🌠 Tempo universal (servidor)</h3>
+    <p>Ano universal <b>${fmt(dt.year || 1)}</b> · <b>${esc(dt.era || '')}</b>
+    · tempo autoritativo do servidor; sua velocidade local não altera este mundo.</p>
+    ${d.honestyNote ? `<p class="online-note">${esc(d.honestyNote)}</p>` : ''}
+    <p>🏆 Seu prestígio temporal: <b>${d.me.prestige}</b>
+    · ranking: <b>${d.me.rankingOptIn ? 'você aparece' : 'fora (privacidade padrão)'}</b></p>
+    <div class="online-row">
+      <button class="act-btn" id="deep26-ranking-toggle">${d.me.rankingOptIn ? 'Sair do ranking' : 'Entrar no ranking (opt-in)'}</button>
+    </div>
+    <p class="online-note">${esc(d.cancelRule || '')}</p></div>`;
+  html += `<div class="online-card"><h3>👑 Civilizações simuladas no tempo</h3>`
+    + (dt.civilizations || []).map((civ) => `<p><b>${esc(civ.name)}</b> (simulada)
+      — vitalidade ${civ.vitality}/100 · fase ${esc(civ.phase)} · adaptações ${civ.adaptations}
+      ${civ.lastDecision ? `<br><span class="online-note">Decisão: ${esc(civ.lastDecision)}</span>` : ''}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>⭐ Estrelas e recursos (resumo autoritativo)</h3>`
+    + (dt.stars || []).map((st) => `<p>${esc(st.regionId)} — luminosidade ${st.luminosity}
+      · habitabilidade ${st.habitability}/100 · adaptação necessária ${st.adaptationNeed}/100
+      · ambiente ${st.environment}/100</p>`).join('')
+    + (dt.resources || []).map((res) => `<p>${esc(res.id)} — reserva ${res.reservePct}%
+      · índice de valor ${res.valueIndex} · conservação ${res.conservation}</p>`).join('')
+    + `</div>`;
+  html += `<div class="online-card"><h3>📜 Criar projeto temporal cooperativo (escrow 🪙 250.000)</h3>
+    <div class="online-row">${Object.entries(dt.kinds || {})
+      .map(([kind, def]) => `<button class="act-btn" data-deep26-create="${kind}">${esc(def.name)}</button>`).join('')}</div>
+    <p class="online-note">Conclusão concede prestígio proporcional; expiração/cancelamento devolve 90% do escrow. ~Zero jogadores reais hoje: projetos começam vazios, sem fingir participantes.</p></div>`;
+  if ((d.projects || []).length) {
+    html += `<div class="online-card"><h3>🌐 Projetos temporais (escrow)</h3>`
+      + d.projects.map((project) => `<p><b>${esc(project.title)}</b>
+        (${esc(project.kindName)}) — escrow 🪙 ${fmt(project.escrowCoins)}
+        de 🪙 ${fmt(project.goalCoins)} (${project.progressPct}%)
+        · contribuintes ${project.contributors} · ${esc(project.status)}</p>
+        ${project.status === 'open' ? `<div class="online-row">
+          <button class="act-btn primary" data-deep26-contribute="${project.id}">💰 Contribuir 🪙 250.000</button>
+          ${project.mine ? `<button class="act-btn" data-deep26-suspend="${project.id}">Suspender</button>
+          <button class="act-btn" data-deep26-cancel="${project.id}">Cancelar (reembolso 90%)</button>` : ''}
+        </div>` : ''}
+        ${project.status === 'suspended' && project.mine ? `<div class="online-row">
+          <button class="act-btn primary" data-deep26-resume="${project.id}">Retomar</button>
+          <button class="act-btn" data-deep26-cancel="${project.id}">Cancelar (reembolso 90%)</button>
+        </div>` : ''}`).join('') + `</div>`;
+  }
+  html += `<div class="online-card"><h3>📜 Linha do tempo universal do servidor</h3>`
+    + ((dt.history || []).slice(0, 15).map((h) =>
+      `<p>• Ano universal ${h.year} — <b>${esc(h.title)}</b><br>
+       <span class="online-note">${esc(h.body)}</span></p>`).join('')
+      || '<p class="online-note">Sem registros ainda.</p>')
+    + `</div>`;
+  html += `<div class="online-card"><h3>🏆 Ranking temporal (opt-in)</h3>`
+    + ((d.ranking || []).map((row, i) =>
+      `<p>${i + 1}º ${esc(row.name)} — ${row.prestige} de prestígio${row.mine ? ' (você)' : ''}</p>`).join('')
+      || '<p class="online-note">Ninguém no ranking ainda (~zero jogadores reais).</p>')
+    + `</div>`;
+  onlineTabBody(html);
+  $('deep26-ranking-toggle').onclick = () => act(
+    onlineClient.api('/api/deeptime26/privacy', {
+      method: 'POST', body: { rankingOptIn: !d.me.rankingOptIn } }),
+    'Privacidade salva.');
+  document.querySelectorAll('[data-deep26-create]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      const def = (dt.kinds || {})[btn.dataset.deep26Create] || {};
+      act(onlineClient.api('/api/deeptime26/projects', {
+        method: 'POST',
+        body: { kind: btn.dataset.deep26Create,
+          coins: 250000, goalCoins: def.goalCoins || 5000000,
+          idempotencyKey: makeIdempotencyKey('deep26-project') },
+      }), 'Projeto temporal criado em escrow. 🌠');
+    };
+  });
+  document.querySelectorAll('[data-deep26-contribute]').forEach((btn) => {
+    btn.onclick = async () => {
+      await onlineSyncNow();
+      act(onlineClient.api(
+        `/api/deeptime26/projects/${btn.dataset.deep26Contribute}/contribute`,
+        { method: 'POST', body: { coins: 250000,
+          idempotencyKey: makeIdempotencyKey('deep26-contrib') } }),
+      'Contribuição em escrow registrada. 💰');
+    };
+  });
+  for (const action of ['suspend', 'resume', 'cancel']) {
+    document.querySelectorAll(`[data-deep26-${action}]`).forEach((btn) => {
+      btn.onclick = () => act(onlineClient.api(
+        `/api/deeptime26/projects/${btn.dataset[`deep26${action[0].toUpperCase()}${action.slice(1)}`]}/${action}`,
+        { method: 'POST', body: {} }),
+      action === 'cancel'
+        ? 'Projeto cancelado e escrow devolvido (90%).'
+        : action === 'suspend' ? 'Projeto suspenso.' : 'Projeto retomado.');
+    });
+  }
 }
