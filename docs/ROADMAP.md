@@ -85,9 +85,9 @@ Roadmap comercial: `docs/FASE7.md`.
    celular de entrada).
 3. **Aprender com jogadores reais** — divulgação inicial honesta em levas
    (`docs/LANCAMENTO.md` + kit em `marketing/`), acompanhar métricas de
-   negócio no admin antes de qualquer expansão paga; decidir o plano do
-   servidor com os números de `docs/PONTOS-FRACOS.md` (grátis mitigado vs.
-   Render Starter ~US$ 7/mês — decisão do Joao, nada contratado).
+   negócio no admin antes de qualquer expansão paga. Sono do servidor
+   gratuito aceito pelo Joao por enquanto (15/12/2026, normal no grátis;
+   mitigação simples já no ar, sem urgência de plano pago).
 4. **Google Play** — conta de desenvolvedor, AAB assinado via Capacitor,
    testes internos → fechados → abertos → lançamento gradual
    (`docs/ANDROID.md`, `docs/GOOGLE-PLAY.md`).

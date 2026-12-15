@@ -22,7 +22,7 @@ pendente e o que só o Joao pode fazer.
 | **0. Base/publicação** | 1.24.0-beta no ar; pontos fracos só registrados | 1.25.0-beta publicada e verificada em produção (577 testes; 12 novos de onboarding), docs coerentes | Playtest do Joao e primeiros jogadores (frentes 1 e 5) |
 | **1. Playtest do Joao** | Nunca houve playtest humano; ritmo/marcos sem validação | Roteiro de 15 min no celular com tarefas cronometradas, perguntas objetivas, registro com métricas 🌱 e critério aprovado/ajustar (`docs/PLAYTEST.md`) | **Joao jogar** depois da publicação e mandar o registro |
 | **2. Entrada do jogador novo** | Todos os painéis avançados visíveis desde o início; tutorial sem o passo de melhorar | Revelação progressiva por marcos reais (nível/população/era), aviso de desbloqueio, dica do próximo painel, "mostrar tudo" nas configurações, veterano mantém tudo, tutorial construir→produzir→coletar→melhorar | Validar marcos/ritmo no playtest; ajustar com dado real |
-| **3. Servidor dormindo** | Porta só abria após banco/migrações/seed; primeira visita parecia quebrada | Mitigação sem gastar (detalhes e números abaixo): listen-first, "acordando o servidor", retry com backoff, PWA pelo cache em ~3,5s | Sono da plataforma gratuita continua; 1ª visita sem cache espera. Plano pago é decisão do Joao |
+| **3. Servidor dormindo** | Porta só abria após banco/migrações/seed; primeira visita parecia quebrada | Mitigação sem gastar (detalhes e números abaixo): listen-first, "acordando o servidor", retry com backoff, PWA pelo cache em ~3,5s | Sono da plataforma gratuita continua e foi **aceito pelo Joao por enquanto** (normal no grátis); 1ª visita sem cache espera |
 | **4. Android real / APK / AAB / Google Play** | PWA existia; caminho Play só em checklist genérico | Estado da PWA verificado arquivo a arquivo (manifest/ícones/SW/offline/viewport) e caminho Capacitor→AAB passo a passo (`docs/ANDROID.md` + `docs/GOOGLE-PLAY.md`) | Sem Java/Android SDK neste ambiente: **nenhum APK/AAB existe**. Conta Play, taxa e aparelho real são do Joao |
 | **5. Primeiros jogadores reais** | Kit de marketing existia, sem ordem de execução nem código de boas-vindas | Pacote pronto: textos honestos WhatsApp/status/Instagram, ordem de convite em levas, checklist pré-divulgação e instrução de 1 min p/ criar o código no admin (`docs/LANCAMENTO.md`) | **Joao enviar** quando decidir, após playtest; sociedade online começa praticamente vazia (declarado) |
 | **6. Push / e-mail / Google login** | Registrado como "não configurado" em vários docs, sem passo a passo | Estado real verificado no código + passo a passo exato do que o Joao configuraria (`docs/RETENCAO.md`) | Nada configurado: SMTP/OAuth/FCM exigem implementação + credenciais do Joao via cofre seguro |
@@ -70,27 +70,15 @@ em "acordando, sua cidade está segura, offline funciona" e protege quem já
 visitou — mas não elimina a espera de quem chega pela primeira vez, que é
 justamente quem recebe o link de divulgação.
 
-### Opções para o Joao decidir (nenhuma contratada)
+### Decisão do Joao (15/12/2026): sono ACEITO por enquanto
 
-**A. Continuar grátis (recomendado até haver jogadores reais) — R$ 0**
-- Prós: custo zero; mitigação já cobre reabertura e percepção; jogo offline
-  completo não depende do servidor.
-- Contras: 1ª visita fria espera dezenas de segundos; divulgar sem acordar
-  antes entrega a pior primeira impressão.
-- **Alternativa gratuita operacional:** acordar o servidor antes de divulgar
-  (abrir o jogo + painel Online e só então enviar o link — checklist em
-  `docs/LANCAMENTO.md`) e convidar em levas pequenas com o Joao por perto.
-
-**B. Render Starter — ~US$ 7/mês (confirmar valor vigente no painel)**
-- Prós: serviço não dorme por inatividade; primeira visita responde direto;
-  melhor primeira impressão para divulgação maior e para a futura ficha da
-  Google Play.
-- Contras: custo recorrente em dólar (~US$ 84/ano, câmbio por conta do
-  Joao) antes de existir receita ou base de jogadores; não resolve sozinho
-  conta Play, push ou e-mail.
-- Gatilho sugerido para reconsiderar: playtest aprovado + primeiros
-  jogadores chegando com frequência, ou divulgação pública maior planejada.
-  Contratar é clique do Joao no painel do Render — o assistente não contrata.
+Joao registrou que o servidor dormir **é normal no plano gratuito e não
+precisa mudar ainda**. Sem urgência, sem recomendação de contratar plano
+pago agora: a mitigação simples já pronta (listen-first, "acordando o
+servidor", retry, PWA pelo cache) fica como está, custo R$ 0, e o assunto
+só volta se ele um dia quiser revisitar (ex.: um plano pago distante, como
+o Render Starter, apenas se fizer sentido no futuro — nada contratado,
+nenhuma ação pendente).
 
 ## O que continua dependendo do Joao (lista única)
 
@@ -101,8 +89,8 @@ justamente quem recebe o link de divulgação.
 3. **Enviar a divulgação** quando decidir (`docs/LANCAMENTO.md`), acordando
    o servidor antes; criar o código de boas-vindas no `/admin` se quiser
    (instrução de 1 minuto no mesmo doc — nenhum código ativo foi criado).
-4. **Decidir o plano do servidor:** seguir grátis com a mitigação ou assinar
-   o Render Starter (~US$ 7/mês). Nada foi contratado.
+4. ~~Decidir o plano do servidor~~ — **sono aceito pelo Joao por enquanto**
+   (normal no plano gratuito, 15/12/2026); nenhuma decisão ou gasto pendente.
 5. **Conta Google Play + taxa + aparelho Android real** para o caminho
    Capacitor→AAB (`docs/ANDROID.md`); sem isso, Android oficial = PWA.
 6. **Configurações externas de retenção**, se e quando quiser: senha de app
