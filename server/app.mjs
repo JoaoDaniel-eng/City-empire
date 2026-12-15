@@ -41,7 +41,7 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 
-export const BETA_VERSION = '1.25.0-beta';
+export const BETA_VERSION = '1.26.0-beta';
 // Fase 7 (cross-platform): versão mínima do cliente aceita para sincronizar.
 // Clientes mais antigos recebem 426 com instrução de atualização em vez de
 // gravar um save que o servidor não entende. O cliente atual avisa o jogador
