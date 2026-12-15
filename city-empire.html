@@ -253,7 +253,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
   <canvas id="game"></canvas>
 
   <div id="hud">
-    <button class="pill city-pill" id="hud-city" aria-label="Prefeitura">🏛️ <span id="hud-city-name">Nova Aurora</span> <small>Nv. <span id="hud-level">1</span></small></button>
+    <button class="pill city-pill" id="hud-city" aria-label="Prefeitura">🏛️ <span id="hud-city-name">Nova Aurora</span> <small><span data-i18n="level">Nv.</span> <span id="hud-level">1</span></small></button>
     <div class="spacer"></div>
     <button class="icon-btn" id="btn-intel" aria-label="Assistente do Prefeito">🧠</button>
     <button class="icon-btn" id="btn-world" aria-label="Painel Global">🌍</button>
@@ -494,7 +494,7 @@ html, body { height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, Ro
       <button class="ghost-btn" id="btn-title-online" data-i18n="onlineBeta">🌐 Online (beta)</button>
       <button class="ghost-btn" id="btn-install" style="display:none">📲 Instalar app</button>
     </div>
-    <div class="version" data-i18n="version">1.16.0-beta · Civilização pós-planetária · PWA instalável · nuvem opcional</div>
+    <div class="version" data-i18n="version">1.25.0-beta · Entrada guiada p/ jogador novo · PWA instalável · nuvem opcional</div>
   </div>
 </div>
 <script>const BALANCE = {
@@ -884,7 +884,7 @@ const STRINGS = {
     tagline: 'Construa uma cidadezinha, faça ela crescer e transforme em um império! 🏙️',
     play: '▶️ Jogar', continueCity: '▶️ Continuar minha cidade',
     newCity: '✨ Nova cidade', settings: '⚙️ Configurações', onlineBeta: '🌐 Online (beta)',
-    version: '1.16.0-beta · Civilização pós-planetária · PWA instalável · nuvem opcional',
+    version: '1.25.0-beta · Entrada guiada p/ jogador novo · PWA instalável · nuvem opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Melhorar', missions: '🎯 Missões',
     reports: '📊 Relatórios', expand: '🗺️ Expandir',
     intel: '🧠 Assistente do Prefeito', intelTitle: '🧠 Assistente do Prefeito',
@@ -932,8 +932,8 @@ const STRINGS = {
     guideName: 'Marta, sua assessora',
     introTitle: 'Bem-vindo, prefeito!',
     intro1: 'Eu sou a Marta, sua assessora. Esta terra vazia vai virar uma cidade de verdade — e um dia, um império!',
-    intro2: 'O ciclo é simples: construa casas e comércios, colete moedas, melhore edifícios e cuide da população.',
-    intro3: 'Comece pela Prefeitura e pela primeira residência: as duas são gratuitas. Depois, um mercado gera moedas e empregos.',
+    intro2: 'O ciclo é simples: construa → produza → colete moedas → melhore edifícios. Casas trazem moradores; comércios geram moedas e empregos.',
+    intro3: 'Comece pela Prefeitura e pela primeira residência: as duas são gratuitas. Os painéis avançados (mundo, espaço, sociedade…) aparecem aos poucos conforme sua cidade cresce — ou ligue “mostrar tudo” nas configurações.',
     introNext: 'Continuar ▶️', introStart: 'Vamos construir! 🏗️', introSkip: 'Pular introdução',
     tutorialWelcome: '👋 Marta, sua assessora',
     tutCityHall: 'Toque em <b>Construir</b> e coloque a <b>Prefeitura</b> 🏛️ — é gratuita!',
@@ -941,6 +941,27 @@ const STRINGS = {
     tutMarket: 'Construa um <b>Mercado</b> 🛒 para gerar moedas e empregos.',
     tutCollect: 'Espere o balão <b>$</b> aparecer sobre um edifício e toque nele para <b>coletar moedas</b>!',
     tutDone: 'Sua cidade está andando! 🎉 Melhore edifícios, cumpra <b>Missões</b> e <b>Expanda</b> o território.',
+    tutUpgrade: 'Agora toque num edifício e use <b>⬆️ Melhorar</b>: ele produz mais a cada nível. Esse é o ciclo da cidade!',
+    showAllPanels: '👀 Mostrar todos os painéis',
+    unlockToast: '🎉 Novo painel desbloqueado: {panel}! Toque para explorar quando quiser.',
+    lockedPanelTitle: '🔒 Ainda não — sua cidade está crescendo',
+    lockedPanelBody: 'Este painel aparece quando sua cidade atingir {req}. Por enquanto, foque em construir, coletar e cumprir missões. Se preferir, ligue “mostrar tudo” nas configurações ⚙️.',
+    unlockReqLevel: 'o nível {level} da cidade (ou {population} habitantes)',
+    nextPanelHint: '🌱 Próximo painel: {panel} ao atingir {req}.',
+    group_assistente: '🧠 Assistente do Prefeito', group_online: '🌐 Online',
+    group_imperio: '👑 Império (cidades)', group_mundo: '🌍 Painel Global',
+    group_sociedade: '👥 Sociedade & ecossistemas', group_futuro: '🚀 Futuro & projetos',
+    group_espaco: '🛰️ Espaço', group_cosmico: '🌌 Cósmico',
+    group_governanca: '🏛️ Governança cósmica', group_universal: '🌠 Universal & autonomia',
+    wakingTitle: '☕ Acordando o servidor…',
+    wakingBody: 'O servidor gratuito dorme quando ninguém joga e leva alguns segundos para acordar. Sua cidade local está segura e o jogo offline continua normalmente — tentando de novo automaticamente.',
+    wakingRetry: 'Tentando de novo em instantes…',
+    metricsTitle: '🌱 Sua jornada (só neste aparelho)',
+    metricsNote: 'Tempos da sua primeira sessão, guardados só aqui — nada é enviado para servidor nenhum.',
+    metricsFirstBuilding: '🏗️ Primeiro prédio', metricsFirstCollect: '🪙 Primeira coleta',
+    metricsFirstLevel: '⭐ Primeiro nível da cidade', metricsPending: 'ainda não',
+    metricsToggle: '📏 Medir minha sessão inicial', metricsClear: '🧹 Limpar esses tempos',
+    metricsCleared: 'Tempos da jornada apagados deste aparelho.',
     category_Residencial: 'Residencial', category_Comercial: 'Comercial',
     category_Industrial: 'Industrial', category_Serviços: 'Serviços',
     category_Lazer: 'Lazer', category_Infraestrutura: 'Infraestrutura',
@@ -950,7 +971,7 @@ const STRINGS = {
     tagline: 'Build a little town, grow it, and turn it into an empire! 🏙️',
     play: '▶️ Play', continueCity: '▶️ Continue my city',
     newCity: '✨ New city', settings: '⚙️ Settings', onlineBeta: '🌐 Online (beta)',
-    version: '1.16.0-beta · Post-planetary civilization · installable PWA · cloud optional',
+    version: '1.25.0-beta · Guided start for new players · installable PWA · cloud optional',
     build: '🏗️ Build', upgrade: '⬆️ Upgrade', missions: '🎯 Missions',
     reports: '📊 Reports', expand: '🗺️ Expand',
     intel: '🧠 Mayor Assistant', intelTitle: '🧠 Mayor Assistant',
@@ -998,8 +1019,8 @@ const STRINGS = {
     guideName: 'Marta, your advisor',
     introTitle: 'Welcome, Mayor!',
     intro1: 'I’m Marta, your advisor. This empty land will become a real city — and one day, an empire!',
-    intro2: 'The loop is simple: build homes and shops, collect coins, upgrade buildings and care for your people.',
-    intro3: 'Start with City Hall and your first home: both are free. Then a market earns coins and creates jobs.',
+    intro2: 'The loop is simple: build → produce → collect coins → upgrade buildings. Homes bring residents; shops earn coins and create jobs.',
+    intro3: 'Start with City Hall and your first home: both are free. Advanced panels (world, space, society…) appear gradually as your city grows — or turn on “show everything” in settings.',
     introNext: 'Continue ▶️', introStart: 'Let’s build! 🏗️', introSkip: 'Skip intro',
     tutorialWelcome: '👋 Marta, your advisor',
     tutCityHall: 'Tap <b>Build</b> and place <b>City Hall</b> 🏛️ — it’s free!',
@@ -1007,6 +1028,27 @@ const STRINGS = {
     tutMarket: 'Build a <b>Market</b> 🛒 to earn coins and create jobs.',
     tutCollect: 'Wait for the <b>$</b> balloon over a building and tap it to <b>collect coins</b>!',
     tutDone: 'Your city is rolling! 🎉 Upgrade buildings, complete <b>Missions</b> and <b>Expand</b> your territory.',
+    tutUpgrade: 'Now tap a building and use <b>⬆️ Upgrade</b>: it produces more at every level. That is the city loop!',
+    showAllPanels: '👀 Show all panels',
+    unlockToast: '🎉 New panel unlocked: {panel}! Tap to explore whenever you like.',
+    lockedPanelTitle: '🔒 Not yet — your city is growing',
+    lockedPanelBody: 'This panel appears when your city reaches {req}. For now, focus on building, collecting and completing missions. If you prefer, turn on “show everything” in settings ⚙️.',
+    unlockReqLevel: 'city level {level} (or {population} residents)',
+    nextPanelHint: '🌱 Next panel: {panel} at {req}.',
+    group_assistente: '🧠 Mayor’s Assistant', group_online: '🌐 Online',
+    group_imperio: '👑 Empire (cities)', group_mundo: '🌍 Global Panel',
+    group_sociedade: '👥 Society & ecosystems', group_futuro: '🚀 Future & projects',
+    group_espaco: '🛰️ Space', group_cosmico: '🌌 Cosmic',
+    group_governanca: '🏛️ Cosmic governance', group_universal: '🌠 Universal & autonomy',
+    wakingTitle: '☕ Waking up the server…',
+    wakingBody: 'The free server sleeps when nobody is playing and takes a few seconds to wake up. Your local city is safe and offline play continues as normal — retrying automatically.',
+    wakingRetry: 'Retrying in a moment…',
+    metricsTitle: '🌱 Your journey (this device only)',
+    metricsNote: 'Your first-session times, stored only here — nothing is sent to any server.',
+    metricsFirstBuilding: '🏗️ First building', metricsFirstCollect: '🪙 First collection',
+    metricsFirstLevel: '⭐ First city level-up', metricsPending: 'not yet',
+    metricsToggle: '📏 Measure my first session', metricsClear: '🧹 Clear these times',
+    metricsCleared: 'Journey times cleared from this device.',
     category_Residencial: 'Residential', category_Comercial: 'Commercial',
     category_Industrial: 'Industrial', category_Serviços: 'Services',
     category_Lazer: 'Leisure', category_Infraestrutura: 'Infrastructure',
@@ -1016,7 +1058,7 @@ const STRINGS = {
     tagline: '¡Construye una ciudad pequeña, hazla crecer y conviértela en un imperio! 🏙️',
     play: '▶️ Jugar', continueCity: '▶️ Continuar mi ciudad',
     newCity: '✨ Ciudad nueva', settings: '⚙️ Ajustes', onlineBeta: '🌐 En línea (beta)',
-    version: '1.16.0-beta · Civilización posplanetaria · PWA instalable · nube opcional',
+    version: '1.25.0-beta · Inicio guiado para jugadores nuevos · PWA instalable · nube opcional',
     build: '🏗️ Construir', upgrade: '⬆️ Mejorar', missions: '🎯 Misiones',
     reports: '📊 Informes', expand: '🗺️ Expandir',
     intel: '🧠 Asistente del Alcalde', intelTitle: '🧠 Asistente del Alcalde',
@@ -1064,8 +1106,8 @@ const STRINGS = {
     guideName: 'Marta, tu asesora',
     introTitle: '¡Bienvenido, alcalde!',
     intro1: 'Soy Marta, tu asesora. Esta tierra vacía se convertirá en una ciudad de verdad, ¡y algún día en un imperio!',
-    intro2: 'El ciclo es simple: construye casas y comercios, cobra monedas, mejora edificios y cuida a la población.',
-    intro3: 'Empieza por el Ayuntamiento y la primera vivienda: ambas son gratuitas. Después, un mercado genera monedas y empleos.',
+    intro2: 'El ciclo es simple: construye → produce → cobra monedas → mejora edificios. Las viviendas traen habitantes; los comercios generan monedas y empleos.',
+    intro3: 'Empieza por el Ayuntamiento y la primera vivienda: ambas son gratuitas. Los paneles avanzados (mundo, espacio, sociedad…) aparecen poco a poco según crece tu ciudad, o activa «mostrar todo» en ajustes.',
     introNext: 'Continuar ▶️', introStart: '¡A construir! 🏗️', introSkip: 'Saltar introducción',
     tutorialWelcome: '👋 Marta, tu asesora',
     tutCityHall: 'Toca <b>Construir</b> y coloca el <b>Ayuntamiento</b> 🏛️: ¡es gratuito!',
@@ -1073,6 +1115,27 @@ const STRINGS = {
     tutMarket: 'Construye un <b>Mercado</b> 🛒 para generar monedas y empleos.',
     tutCollect: 'Espera a que aparezca el globo <b>$</b> sobre un edificio y tócalo para <b>cobrar monedas</b>.',
     tutDone: '¡Tu ciudad ya funciona! 🎉 Mejora edificios, completa <b>Misiones</b> y <b>Expande</b> el territorio.',
+    tutUpgrade: 'Ahora toca un edificio y usa <b>⬆️ Mejorar</b>: produce más en cada nivel. ¡Ese es el ciclo de la ciudad!',
+    showAllPanels: '👀 Mostrar todos los paneles',
+    unlockToast: '🎉 ¡Nuevo panel desbloqueado: {panel}! Tócalo para explorar cuando quieras.',
+    lockedPanelTitle: '🔒 Todavía no: tu ciudad está creciendo',
+    lockedPanelBody: 'Este panel aparece cuando tu ciudad alcance {req}. Por ahora, céntrate en construir, cobrar y completar misiones. Si lo prefieres, activa «mostrar todo» en ajustes ⚙️.',
+    unlockReqLevel: 'el nivel {level} de la ciudad (o {population} habitantes)',
+    nextPanelHint: '🌱 Próximo panel: {panel} al alcanzar {req}.',
+    group_assistente: '🧠 Asistente del alcalde', group_online: '🌐 Online',
+    group_imperio: '👑 Imperio (ciudades)', group_mundo: '🌍 Panel Global',
+    group_sociedade: '👥 Sociedad y ecosistemas', group_futuro: '🚀 Futuro y proyectos',
+    group_espaco: '🛰️ Espacio', group_cosmico: '🌌 Cósmico',
+    group_governanca: '🏛️ Gobernanza cósmica', group_universal: '🌠 Universal y autonomía',
+    wakingTitle: '☕ Despertando el servidor…',
+    wakingBody: 'El servidor gratuito duerme cuando nadie juega y tarda unos segundos en despertar. Tu ciudad local está segura y el juego sin conexión continúa con normalidad: reintentando automáticamente.',
+    wakingRetry: 'Reintentando en unos instantes…',
+    metricsTitle: '🌱 Tu recorrido (solo en este dispositivo)',
+    metricsNote: 'Tiempos de tu primera sesión, guardados solo aquí: nada se envía a ningún servidor.',
+    metricsFirstBuilding: '🏗️ Primer edificio', metricsFirstCollect: '🪙 Primera cobranza',
+    metricsFirstLevel: '⭐ Primera subida de nivel', metricsPending: 'todavía no',
+    metricsToggle: '📏 Medir mi primera sesión', metricsClear: '🧹 Borrar estos tiempos',
+    metricsCleared: 'Tiempos del recorrido borrados de este dispositivo.',
     category_Residencial: 'Residencial', category_Comercial: 'Comercial',
     category_Industrial: 'Industrial', category_Serviços: 'Servicios',
     category_Lazer: 'Ocio', category_Infraestrutura: 'Infraestructura',
@@ -1346,6 +1409,7 @@ function createState(now) {
     tutorialDone: false, soundOn: true,
     settings: { ...DEFAULT_SETTINGS },
     tutorial: { step: 0, done: false, skipped: false, introSeen: false },
+    onboarding: null, // preenchido abaixo (jogador novo: progressivo)
     createdAt: now, lastSeen: now, lastTick: now, maxSeen: now,
     regionsUnlocked: ['centro'],
     stock: { raw: 0, goods: 0 },
@@ -1368,6 +1432,7 @@ function createState(now) {
   state.spaceResources = 0;
   state.empire = null;
   ensureEmpire(state, now);
+  ensureOnboarding(state, now, { fresh: true });
   state.period.dailyBaseline = statsSnapshot(state);
   state.period.weeklyBaseline = statsSnapshot(state);
   state.event.baseline = statsSnapshot(state);
@@ -1495,6 +1560,7 @@ function placeBuilding(state, type, x, y, now, rotation, opts = {}) {
       'Grande construção registrada no arquivo histórico da civilização.', now);
   }
   state.stats.built++;
+  recordOnboardingMetric(state, 'firstBuildingAt', now);
   state.stats.builtByType[type] = (state.stats.builtByType[type] || 0) + 1;
   addLedger(state, 'build', `Construção: ${def.name}${cost === 0 ? ' (grátis)' : ''}`, -cost, 0, now);
   return { ok: true, building: b, cost };
@@ -1971,6 +2037,7 @@ function collectBuilding(state, id, now) {
   b.stored -= amount;
   state.coins += amount;
   state.stats.collected += amount;
+  recordOnboardingMetric(state, 'firstCollectAt', now);
   addLedger(state, 'collect', `Coleta: ${buildingDef(b.type).name}`, amount, 0, now);
   return { ok: true, amount };
 }
@@ -2960,6 +3027,7 @@ function migrateState(parsed, now) {
   }
   ensureEmpire(parsed, now); // inclui ensureIntel (campos aditivos no save v3)
   ensureConsolidation29(parsed, now); // Fase 29: consolidação aditiva
+  ensureOnboarding(parsed, now); // 1.25: veterano mantém tudo visível
   const activeSnap = parsed.empire.cities.find((c) => c.id === parsed.empire.activeCityId);
   if (activeSnap && parsed.empire.cities.length === 1) {
     Object.assign(activeSnap, snapshotCity(parsed, {
@@ -27695,8 +27763,226 @@ function con29Panel(state, now, hints = {}) {
     compacted: c.compacted, levels: CON29_LEVELS,
     layers: CON29_LAYER_PLAN };
 }
+const ONBOARDING_VERSION = 1;
+const PANEL_GROUPS = [
+  { id: 'assistente', emoji: '🧠', req: { cityLevel: 2, population: 20 } },
+  { id: 'online', emoji: '🌐', req: { cityLevel: 2, population: 20 } },
+  { id: 'imperio', emoji: '👑', req: { cityLevel: 3, population: 50 } },
+  { id: 'mundo', emoji: '🌍', req: { cityLevel: 3, population: 50, eraIndex: 1 } },
+  { id: 'sociedade', emoji: '👥', req: { cityLevel: 4, population: 100, eraIndex: 1 } },
+  { id: 'futuro', emoji: '🚀', req: { cityLevel: 5, population: 200, eraIndex: 2 } },
+  { id: 'espaco', emoji: '🛰️', req: { cityLevel: 6, population: 400, eraIndex: 4 } },
+  { id: 'cosmico', emoji: '🌌', req: { cityLevel: 7, population: 700, eraIndex: 6 } },
+  { id: 'governanca', emoji: '🏛️', req: { cityLevel: 8, population: 1100, eraIndex: 7 } },
+  { id: 'universal', emoji: '🌠', req: { cityLevel: 9, population: 1700, eraIndex: 8 } },
+];
+const PANEL_GROUP_IDS = PANEL_GROUPS.map((g) => g.id);
+function panelGroup(id) {
+  return PANEL_GROUPS.find((g) => g.id === id) || null;
+}
+const WORLD_TAB_GROUP = {
+  vivo: 'mundo', resumo: 'mundo', civilizacoes: 'mundo', eras: 'mundo',
+  cultura: 'mundo', diplomacia: 'mundo', mercado: 'mundo', ambiente: 'mundo',
+  historia: 'mundo',
+  autonomas: 'sociedade', ecossistemas: 'sociedade', sociedade17: 'sociedade',
+  futuro18: 'futuro', projetos: 'futuro',
+  espaco: 'espaco',
+  cosmico: 'cosmico', expansao20: 'cosmico', posplanetaria21: 'cosmico',
+  megaconstrucoes22: 'cosmico', fenomenos23: 'cosmico',
+  governanca24: 'governanca', regioes25: 'governanca',
+  universo19: 'universal', tempo26: 'universal', autonomia27: 'universal',
+  universal28: 'universal', consolidacao29: 'universal',
+};
+const ONLINE_TAB_GROUP = {
+  conta: null, recompensas: null, eventos: null, rankings: null,
+  amigos: null, aliancas: null, mercado: null, mensagens: null,
+  ligas: null, noticias: null, suporte: null, avisos: null,
+  sociedade: 'sociedade', civilizacoes: 'sociedade',
+  ecossistemas: 'sociedade', desenvolvimento: 'sociedade',
+  geopolitica: 'futuro', futuro: 'futuro',
+  espaco: 'espaco',
+  cosmos: 'cosmico', expansao: 'cosmico', posplanetaria: 'cosmico',
+  megaconstrucoes: 'cosmico', fenomenos: 'cosmico',
+  governanca: 'governanca', regioes: 'governanca',
+  universo: 'universal', tempo: 'universal', autonomia: 'universal',
+  universal: 'universal',
+};
+function emptyMetrics(startedAt) {
+  return {
+    startedAt: Number.isFinite(startedAt) ? startedAt : null,
+    firstBuildingAt: null, firstCollectAt: null, firstLevelAt: null,
+  };
+}
+function cleanIdList(list) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.filter((id) => PANEL_GROUP_IDS.includes(id)))];
+}
+function cleanTime(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+function hasVeteranProgress(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (Array.isArray(state.buildings) && state.buildings.length > 0) return true;
+  if (state.tutorialDone) return true;
+  if (state.tutorial && (state.tutorial.done || state.tutorial.skipped)) return true;
+  const stats = state.stats || {};
+  if ((stats.built || 0) > 0 || (stats.collected || 0) > 0
+    || (stats.upgraded || 0) > 0 || (stats.expansions || 0) > 0) return true;
+  if ((state.population || 0) > 0) return true;
+  if (state.empire && Array.isArray(state.empire.cities)
+    && state.empire.cities.length > 1) return true;
+  return false;
+}
+function ensureOnboarding(state, now, options = {}) {
+  const existing = state.onboarding;
+  if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+    existing.version = ONBOARDING_VERSION;
+    existing.veteran = !!existing.veteran;
+    existing.showAll = !!existing.showAll;
+    existing.unlocked = cleanIdList(existing.unlocked);
+    existing.announced = cleanIdList(existing.announced);
+    existing.metricsEnabled = existing.metricsEnabled !== false;
+    const m = existing.metrics && typeof existing.metrics === 'object'
+      ? existing.metrics : {};
+    existing.metrics = {
+      startedAt: cleanTime(m.startedAt),
+      firstBuildingAt: cleanTime(m.firstBuildingAt),
+      firstCollectAt: cleanTime(m.firstCollectAt),
+      firstLevelAt: cleanTime(m.firstLevelAt),
+    };
+    return existing;
+  }
+  const veteran = !options.fresh && hasVeteranProgress(state);
+  state.onboarding = {
+    version: ONBOARDING_VERSION,
+    veteran,
+    showAll: veteran,
+    unlocked: veteran ? [...PANEL_GROUP_IDS] : [],
+    announced: veteran ? [...PANEL_GROUP_IDS] : [],
+    metricsEnabled: true,
+    metrics: emptyMetrics(veteran ? null : now),
+  };
+  return state.onboarding;
+}
+function progressSnapshot(state, stats) {
+  const population = Math.max(0, Math.floor(
+    (stats && Number(stats.population)) || Number(state && state.population) || 0));
+  const cityLevel = Math.max(1, Math.floor(
+    (stats && Number(stats.cityLevel)) || 1));
+  const eraIndex = Math.max(0, Math.floor(
+    Number(state && state.world && state.world.eraIndex) || 0));
+  return { cityLevel, population, eraIndex };
+}
+function groupEarnedByProgress(groupId, progress) {
+  const group = panelGroup(groupId);
+  if (!group) return true; // grupo desconhecido/básico: nunca esconde
+  const req = group.req || {};
+  if (req.cityLevel && progress.cityLevel >= req.cityLevel) return true;
+  if (req.population && progress.population >= req.population) return true;
+  if (req.eraIndex !== undefined && progress.eraIndex >= req.eraIndex) return true;
+  return false;
+}
+function isGroupVisible(state, groupId, stats) {
+  if (!groupId) return true;
+  const ob = ensureOnboarding(state, Date.now());
+  if (ob.showAll) return true;
+  if (ob.unlocked.includes(groupId)) return true;
+  return groupEarnedByProgress(groupId, progressSnapshot(state, stats));
+}
+function isWorldTabVisible(state, tabId, stats) {
+  return isGroupVisible(state, WORLD_TAB_GROUP[tabId] || null, stats);
+}
+function isOnlineTabVisible(state, tabId, stats) {
+  return isGroupVisible(state, ONLINE_TAB_GROUP[tabId] || null, stats);
+}
+function visibleWorldTabs(state, tabs, stats) {
+  return tabs.filter(([id]) => isWorldTabVisible(state, id, stats));
+}
+function visibleOnlineTabs(state, tabs, stats) {
+  return tabs.filter(([id]) => isOnlineTabVisible(state, id, stats));
+}
+function refreshUnlocks(state, stats, now) {
+  const ob = ensureOnboarding(state, now);
+  const progress = progressSnapshot(state, stats);
+  if (progress.cityLevel >= 2) recordOnboardingMetric(state, 'firstLevelAt', now);
+  const newly = [];
+  for (const group of PANEL_GROUPS) {
+    if (ob.unlocked.includes(group.id)) continue;
+    if (!groupEarnedByProgress(group.id, progress)) continue;
+    ob.unlocked.push(group.id);
+    if (!ob.announced.includes(group.id)) newly.push(group.id);
+  }
+  return newly;
+}
+function markAnnounced(state, groupId) {
+  const ob = ensureOnboarding(state, Date.now());
+  if (PANEL_GROUP_IDS.includes(groupId) && !ob.announced.includes(groupId)) {
+    ob.announced.push(groupId);
+  }
+  return ob;
+}
+function nextLockedGroup(state, stats) {
+  const ob = ensureOnboarding(state, Date.now());
+  if (ob.showAll) return null;
+  const progress = progressSnapshot(state, stats);
+  for (const group of PANEL_GROUPS) {
+    if (ob.unlocked.includes(group.id)) continue;
+    if (groupEarnedByProgress(group.id, progress)) continue;
+    return group;
+  }
+  return null;
+}
+function setShowAllPanels(state, showAll) {
+  const ob = ensureOnboarding(state, Date.now());
+  ob.showAll = !!showAll;
+  if (ob.showAll) {
+    for (const id of PANEL_GROUP_IDS) {
+      if (!ob.announced.includes(id)) ob.announced.push(id);
+    }
+  }
+  return ob;
+}
+const METRIC_KEYS = ['firstBuildingAt', 'firstCollectAt', 'firstLevelAt'];
+function recordOnboardingMetric(state, key, now) {
+  if (!METRIC_KEYS.includes(key)) return false;
+  const ob = ensureOnboarding(state, now);
+  if (!ob.metricsEnabled) return false;
+  if (ob.metrics.startedAt === null) return false; // veterano/sem base: não inventa
+  if (ob.metrics[key] !== null) return false;
+  if (!Number.isFinite(now) || now < ob.metrics.startedAt) return false;
+  ob.metrics[key] = now;
+  return true;
+}
+function setOnboardingMetricsEnabled(state, enabled, now) {
+  const ob = ensureOnboarding(state, now);
+  ob.metricsEnabled = !!enabled;
+  if (ob.metricsEnabled && ob.metrics.startedAt === null
+    && METRIC_KEYS.every((k) => ob.metrics[k] === null)) {
+    ob.metrics.startedAt = Number.isFinite(now) ? now : Date.now();
+  }
+  return ob;
+}
+function clearOnboardingMetrics(state, now) {
+  const ob = ensureOnboarding(state, now);
+  ob.metrics = emptyMetrics(ob.metricsEnabled
+    ? (Number.isFinite(now) ? now : Date.now()) : null);
+  return ob;
+}
+function onboardingMetricsSummary(state) {
+  const ob = ensureOnboarding(state, Date.now());
+  const m = ob.metrics;
+  const seconds = (at) => (m.startedAt !== null && at !== null
+    ? Math.max(0, Math.round((at - m.startedAt) / 1000)) : null);
+  return {
+    enabled: ob.metricsEnabled,
+    startedAt: m.startedAt,
+    firstBuildingSec: seconds(m.firstBuildingAt),
+    firstCollectSec: seconds(m.firstCollectAt),
+    firstLevelSec: seconds(m.firstLevelAt),
+  };
+}
 const ONLINE_STORAGE_KEY = 'cityEmpireOnlineV1';
-const CLIENT_VERSION = '1.24.0-beta';
+const CLIENT_VERSION = '1.25.0-beta';
 const WORLD_MIRROR_KEY = 'cityEmpireWorldMirrorV1';
 function makeIdempotencyKey(prefix) {
   return `${prefix || 'world'}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -27848,7 +28134,16 @@ function summarizeSave(save) {
     population: Math.floor(save.population || 0),
   };
 }
-function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
+const RETRY_DELAYS_MS = [700, 1800, 4000];
+const HEALTH_RETRY_DELAYS_MS = [1000, 2500, 5000, 8000];
+function isRetryableRequest(method, body, options = {}) {
+  if (options.retry === false || options.keepalive) return false;
+  if (options.retry === true) return true;
+  if (!method || method === 'GET') return true;
+  return !!(body && typeof body === 'object' && body.idempotencyKey);
+}
+function createOnlineClient({ fetchFn, storage, getApiUrl, sleepFn, onRetry } = {}) {
+  const sleep = sleepFn || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const doFetch = fetchFn || ((...args) => fetch(...args));
   const store = storage || {
     getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -27870,9 +28165,8 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     const configured = session.apiUrl || (getApiUrl ? getApiUrl() : '');
     return String(configured || '').replace(/\/+$/, '');
   }
-  async function request(path, options = {}) {
+  async function requestOnce(path, options) {
     const base = apiUrl();
-    if (!base) return { ok: false, status: 0, offline: true, error: 'Servidor não configurado.' };
     let res;
     try {
       res = await doFetch(base + path, {
@@ -27887,14 +28181,36 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
         keepalive: !!options.keepalive,
       });
     } catch {
-      return { ok: false, status: 0, offline: true, error: 'Servidor indisponível. O jogo offline continua normalmente.' };
+      return { ok: false, status: 0, offline: true,
+        error: 'Servidor indisponível. O jogo offline continua normalmente.' };
     }
     let data = {};
     try { data = await res.json(); } catch { /* corpo vazio */ }
     if (res.status === 401 && session.token && !path.startsWith('/api/auth/')) {
       session.token = null; session.user = null; persist();
     }
-    return { ok: res.ok, status: res.status, data, error: res.ok ? null : (data.error || `Erro ${res.status}`) };
+    return { ok: res.ok, status: res.status, data,
+      waking: !res.ok && data && data.code === 'waking',
+      error: res.ok ? null : (data.error || `Erro ${res.status}`) };
+  }
+  async function request(path, options = {}) {
+    const base = apiUrl();
+    if (!base) return { ok: false, status: 0, offline: true, error: 'Servidor não configurado.' };
+    const delays = options.retryDelays || RETRY_DELAYS_MS;
+    const retryable = isRetryableRequest(options.method || 'GET', options.body, options);
+    let result = await requestOnce(path, options);
+    for (let attempt = 0; retryable && attempt < delays.length; attempt++) {
+      const transient = result.offline || [502, 503, 504].includes(result.status);
+      if (result.ok || !transient) break;
+      const notify = options.onRetry || onRetry;
+      if (notify) {
+        try { notify({ path, attempt: attempt + 1, delayMs: delays[attempt], status: result.status }); }
+        catch { /* aviso é opcional */ }
+      }
+      await sleep(delays[attempt]);
+      result = await requestOnce(path, options);
+    }
+    return result;
   }
   function adoptAuth(data) {
     if (data && data.token) session.token = data.token;
@@ -27908,20 +28224,38 @@ function createOnlineClient({ fetchFn, storage, getApiUrl } = {}) {
     setApiUrl(url) { session.apiUrl = String(url || '').trim().replace(/\/+$/, ''); persist(); },
     setRevision(revision) { session.revision = Number(revision) || 0; persist(); },
     clearSession() { session = { token: null, user: null, revision: 0, apiUrl: session.apiUrl || '' }; persist(); },
-    async health() {
+    async health(options = {}) {
       const base = apiUrl();
       if (!base) return { ok: false, state: 'unconfigured' };
-      try {
-        const res = await doFetch(`${base}/health`);
-        if (!res.ok) return { ok: false, state: 'unavailable' };
-        const data = await res.json().catch(() => ({}));
-        return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
-          minClientVersion: data.minClientVersion,
-          latestClientVersion: data.latestClientVersion || data.version,
-          compatibility: checkCompatibility(CLIENT_VERSION, data) };
-      } catch {
-        return { ok: false, state: 'unavailable' };
+      const delays = options.retryDelays || HEALTH_RETRY_DELAYS_MS;
+      let lastWaking = false;
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await doFetch(`${base}/health`);
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            return { ok: true, state: 'online', version: data.version, serverNow: data.serverNow,
+              minClientVersion: data.minClientVersion,
+              latestClientVersion: data.latestClientVersion || data.version,
+              compatibility: checkCompatibility(CLIENT_VERSION, data) };
+          }
+          lastWaking = data && (data.code === 'waking' || data.state === 'waking');
+          if (![502, 503, 504].includes(res.status)) {
+            return { ok: false, state: 'unavailable' };
+          }
+        } catch {
+          lastWaking = false;
+        }
+        if (attempt < delays.length) {
+          const notify = options.onRetry || onRetry;
+          if (notify) {
+            try { notify({ path: '/health', attempt: attempt + 1, delayMs: delays[attempt], waking: true }); }
+            catch { /* aviso é opcional */ }
+          }
+          await sleep(delays[attempt]);
+        }
       }
+      return { ok: false, state: lastWaking ? 'waking' : 'unavailable', waking: lastWaking };
     },
     async register(payload) { const r = await request('/api/auth/register', { method: 'POST', body: payload }); if (r.ok) adoptAuth(r.data); return r; },
     async login(payload) { const r = await request('/api/auth/login', { method: 'POST', body: payload }); if (r.ok) adoptAuth(r.data); return r; },
@@ -28658,6 +28992,7 @@ function demoState(now) {
   if (obra) { obra.placedAt = now - 2000; obra.readyAt = now + 25000; }
   s.coins = 12450; s.gems = 96; s.eventTokens = 35; s.tutorialDone = true;
   s.tutorial = { step: 99, done: true, skipped: false, introSeen: true };
+  setShowAllPanels(s, true); // demo de captura: todos os painéis visíveis
   s.lastTick = now; s.lastSeen = now; s.maxSeen = now;
   s.stock = { raw: 180, goods: 240 };
   s.population = computeStats(s, now).populationTarget;
@@ -28769,6 +29104,7 @@ function updateHUD() {
   badge.textContent = claimable;
   badge.style.display = claimable ? 'inline-block' : 'none';
   updateTutorial(st);
+  checkUnlockAnnouncements(st);
 }
 function tutorialText() {
   if (state.tutorialDone || (state.tutorial && state.tutorial.done)) return null;
@@ -28776,6 +29112,7 @@ function tutorialText() {
   if (countType(state, 'residencia') === 0) return t('tutHouse');
   if (countType(state, 'mercado') === 0) return t('tutMarket');
   if (state.stats.collected === 0) return t('tutCollect');
+  if ((state.stats.upgraded || 0) === 0) return t('tutUpgrade');
   advanceTutorial(state, 5);
   return t('tutDone');
 }
@@ -28786,6 +29123,43 @@ function updateTutorial() {
   if (!text) { el.className = ''; return; }
   $('tutorial-text').innerHTML = text;
   el.className = 'show';
+}
+function groupLabel(groupId) { return t(`group_${groupId}`); }
+function unlockReqText(groupId) {
+  const group = panelGroup(groupId);
+  if (!group) return '';
+  return t('unlockReqLevel', { level: group.req.cityLevel, population: fmt(group.req.population) });
+}
+function lockedPanelHtml(groupId) {
+  return `<div class="manager-card"><div class="head"><div>
+    <div class="name">${t('lockedPanelTitle')}</div>
+    <div class="desc">${t('lockedPanelBody', { req: unlockReqText(groupId) })}</div>
+    </div></div></div>`;
+}
+function applyPanelVisibility(st) {
+  if (!state) return;
+  const stats = st || computeStats(state, Date.now());
+  const show = (id, groupId) => {
+    const el = $(id);
+    if (el) el.style.display = isGroupVisible(state, groupId, stats) ? '' : 'none';
+  };
+  show('btn-intel', 'assistente'); show('city-intel', 'assistente');
+  show('btn-world', 'mundo'); show('city-world', 'mundo');
+  show('btn-online', 'online'); show('city-online', 'online');
+  show('city-empire', 'imperio');
+}
+let unlockAnnounceQueue = [];
+function checkUnlockAnnouncements(st) {
+  const newly = refreshUnlocks(state, st, Date.now());
+  for (const id of newly) if (!unlockAnnounceQueue.includes(id)) unlockAnnounceQueue.push(id);
+  applyPanelVisibility(st);
+  if (!unlockAnnounceQueue.length) return;
+  if (!$('title').classList.contains('hidden')) return;
+  const id = unlockAnnounceQueue.shift();
+  markAnnounced(state, id);
+  sfx.build();
+  toast(t('unlockToast', { panel: groupLabel(id) }), 5200);
+  save();
 }
 let toastTimer = null;
 function toast(msg, durationMs) {
@@ -29291,6 +29665,10 @@ function openSettings() {
   };
   row(t('language'), select(cfg.language, LANGUAGES.map((l) => [l.id, `${l.flag} ${l.name}`]),
     (v) => apply({ language: v })));
+  const ob = ensureOnboarding(state, Date.now());
+  row(t('showAllPanels'), toggle(ob.showAll, (v) => {
+    setShowAllPanels(state, v); save(); applyPanelVisibility(); openSettings();
+  }));
   row(t('music'), toggle(cfg.music, (v) => apply({ music: v })));
   row(t('sfx'), toggle(cfg.sfx, (v) => apply({ sfx: v })));
   row(t('vibration'), toggle(cfg.vibration, (v) => { apply({ vibration: v }); if (v) vibrate(30); }));
@@ -29303,6 +29681,26 @@ function openSettings() {
     [[0.9, '90%'], [1, '100%'], [1.15, '115%'], [1.3, '130%']],
     (v) => apply({ uiScale: Number(v) })));
   row(t('contrast'), toggle(cfg.contrast, (v) => apply({ contrast: v })));
+  const metrics = onboardingMetricsSummary(state);
+  row(t('metricsToggle'), toggle(metrics.enabled, (v) => {
+    setOnboardingMetricsEnabled(state, v, Date.now()); save(); openSettings();
+  }));
+  const fmtSec = (sec) => (sec === null ? t('metricsPending')
+    : sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.floor(sec / 60)}min ${sec % 60}s`
+      : `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}min`);
+  const journey = document.createElement('div');
+  journey.className = 'setting-row';
+  journey.innerHTML = `<span>${t('metricsTitle')}<br><small>${t('metricsNote')}<br>`
+    + `${t('metricsFirstBuilding')}: <b>${fmtSec(metrics.firstBuildingSec)}</b> · `
+    + `${t('metricsFirstCollect')}: <b>${fmtSec(metrics.firstCollectSec)}</b> · `
+    + `${t('metricsFirstLevel')}: <b>${fmtSec(metrics.firstLevelSec)}</b></small></span>`;
+  const clearBtn = document.createElement('button');
+  clearBtn.className = 'toggle'; clearBtn.textContent = t('metricsClear');
+  clearBtn.onclick = () => {
+    clearOnboardingMetrics(state, Date.now()); save(); toast(t('metricsCleared')); openSettings();
+  };
+  journey.appendChild(clearBtn);
+  box.appendChild(journey);
   openModal('modal-settings');
 }
 $('btn-settings').onclick = () => { sfx.pop(); openSettings(); };
@@ -29358,8 +29756,7 @@ function showIntro() {
 }
 function closeIntro(skipped) {
   closeModal('modal-intro');
-  if (skipped) skipTutorial(state);
-  else advanceTutorial(state, 1);
+  advanceTutorial(state, 1);
   save(); updateHUD();
 }
 $('intro-next').onclick = () => {
@@ -29430,16 +29827,21 @@ function openReport(title, sub, bodyHtml) {
   openSheet('sheet-report');
 }
 function renderReportsHome() {
+  const st0 = computeStats(state, Date.now());
   const items = [
     ['💰 Financeiro', 'finance'], ['👥 População', 'population'],
     ['🏭 Produção e estoques', 'production'], ['🛡️ Serviços públicos', 'services'],
     ['🧑‍💼 Gestores', 'managers'], ['🗺️ Regiões', 'regions'],
     ['🏙️ Desenvolvimento', 'development'], ['🧾 Histórico', 'ledger'],
-    ['🧠 Assistente do Prefeito', 'intel'], ['🌍 Painel Global', 'world'],
+    ...(isGroupVisible(state, 'assistente', st0) ? [['🧠 Assistente do Prefeito', 'intel']] : []),
+    ...(isGroupVisible(state, 'mundo', st0) ? [['🌍 Painel Global', 'world']] : []),
   ];
+  const nextGroup = nextLockedGroup(state, st0);
   openReport('📊 Central de relatórios', 'A situação da sua cidade, sem sobrecarregar a tela.',
     `<div class="report-grid">${items.map(([label, id]) =>
-      `<button class="act-btn" data-report="${id}">${label}</button>`).join('')}</div>`);
+      `<button class="act-btn" data-report="${id}">${label}</button>`).join('')}</div>`
+    + (nextGroup ? `<p class="online-note">${t('nextPanelHint', {
+        panel: groupLabel(nextGroup.id), req: unlockReqText(nextGroup.id) })}</p>` : ''));
   document.querySelectorAll('[data-report]').forEach((btn) => {
     btn.onclick = () => { sfx.pop(); renderReport(btn.dataset.report); };
   });
@@ -29674,6 +30076,10 @@ function themeOptionsHtml(current) {
 }
 function renderEmpire() {
   const now = Date.now();
+  if (!isGroupVisible(state, 'imperio', computeStats(state, now))) {
+    $('empire-body').innerHTML = lockedPanelHtml('imperio');
+    return;
+  }
   const summary = empireSummary(state, now);
   const st = computeStats(state, now);
   const found = foundCityCost(state);
@@ -29872,6 +30278,12 @@ const INTEL_TABS = [
 ];
 function openIntel(tab) {
   if (tab) intelTab = tab;
+  if (!isGroupVisible(state, 'assistente', computeStats(state, Date.now()))) {
+    $('intel-tabs').innerHTML = '';
+    $('intel-body').innerHTML = lockedPanelHtml('assistente');
+    openSheet('sheet-intel');
+    return;
+  }
   renderIntel();
   openSheet('sheet-intel');
 }
@@ -33608,12 +34020,18 @@ function renderCon29(body, now) {
 function renderWorld() {
   const now = Date.now();
   accrue(state, now);
-  $('world-tabs').innerHTML = WORLD_TABS.map(([id, label]) =>
+  const stW = computeStats(state, now);
+  const tabsW = visibleWorldTabs(state, WORLD_TABS, stW);
+  $('world-tabs').innerHTML = tabsW.map(([id, label]) =>
     `<button class="tab ${worldTab === id ? 'active' : ''}" data-world-tab="${id}">${label}</button>`).join('');
   document.querySelectorAll('[data-world-tab]').forEach((btn) => {
     btn.onclick = () => { sfx.pop(); worldTab = btn.dataset.worldTab; renderWorld(); };
   });
   const body = $('world-body');
+  if (!isWorldTabVisible(state, worldTab, stW)) {
+    body.innerHTML = lockedPanelHtml(WORLD_TAB_GROUP[worldTab] || 'mundo');
+    return;
+  }
   if (worldTab === 'vivo') { renderLiveWorld(body); return; }
   if (worldTab === 'espaco') { renderSpace(body, now); return; }
   if (worldTab === 'cosmico') { renderCosmos(body, now); return; }
@@ -34910,7 +35328,13 @@ updateHUD();
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('beforeunload', save);
 requestAnimationFrame(loop);
-const onlineClient = createOnlineClient({ getApiUrl: () => defaultApiUrl(window.location) });
+const onlineClient = createOnlineClient({
+  getApiUrl: () => defaultApiUrl(window.location),
+  onRetry: () => {
+    if (!onlineHealth.ok) onlineHealth = { ok: false, state: 'waking' };
+    if ($('sheet-online').classList.contains('open')) onlineRenderStatus();
+  },
+});
 let onlineHealth = { ok: false, state: 'unknown' };
 let onlineTab = 'conta';
 let onlineConflict = null;
@@ -34929,6 +35353,9 @@ function onlineStatusText() {
   const user = onlineClient.session.user;
   if (onlineHealth.state === 'unconfigured') {
     return '⚪ Servidor não configurado neste aparelho. O jogo offline funciona normalmente; informe a URL do servidor abaixo para usar a nuvem.';
+  }
+  if (onlineHealth.state === 'waking') {
+    return `${t('wakingTitle')} ${t('wakingBody')} ${t('wakingRetry')}`;
   }
   if (!onlineHealth.ok) {
     return '🔴 Servidor indisponível agora. Sua cidade local está segura e o jogo offline continua normalmente.';
@@ -35027,10 +35454,16 @@ function onlineTabsHtml() {
     ['amigos', '👥 Amigos'], ['aliancas', '🛡️ Alianças'], ['mercado', '🏪 Mercado'],
     ['mensagens', '✉️ Mensagens'], ['ligas', '🏅 Ligas'],
     ['noticias', '📰 Notícias'], ['suporte', '🛟 Suporte'], ['avisos', '🔔 Avisos']];
-  return `<div class="online-tabs">${tabs.map(([id, label]) =>
+  const visible = visibleOnlineTabs(state, tabs, computeStats(state, Date.now()));
+  return `<div class="online-tabs">${visible.map(([id, label]) =>
     `<button data-online-tab="${id}" class="${onlineTab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
 }
 function onlineUnavailableHtml() {
+  if (onlineHealth.state === 'waking') {
+    return `<div class="online-card"><h3>${t('wakingTitle')}</h3>
+    <p>${t('wakingBody')}</p>
+    <p class="online-note">${t('wakingRetry')}</p></div>`;
+  }
   return `<div class="online-card"><h3>Servidor indisponível</h3>
     <p>Esta área precisa do backend do City Empire rodando. Nada aqui é simulado:
     sem servidor, contas, nuvem, eventos online, amigos e rankings ficam indisponíveis —
@@ -35051,6 +35484,9 @@ function onlineBindUrlForm() {
   };
 }
 async function onlineRender() {
+  if (!isOnlineTabVisible(state, onlineTab, computeStats(state, Date.now()))) {
+    onlineTab = 'conta'; // aba avançada ainda bloqueada p/ jogador novo
+  }
   onlineRenderStatus();
   const body = $('online-body');
   if (!onlineHealth.ok) {
@@ -35494,6 +35930,9 @@ async function onlineRenderNotifications() {
 }
 async function onlineOpenPanel() {
   openSheet('sheet-online');
+  onlineHealth = { ok: false, state: 'waking' };
+  onlineRenderStatus();
+  $('online-body').innerHTML = onlineUnavailableHtml();
   await onlineRefreshHealth();
   await onlineRender();
 }
