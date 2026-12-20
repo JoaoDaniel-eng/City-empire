@@ -1,55 +1,26 @@
 {
-  "description": "City Empire — Idle Tycoon + City Builder (1.26.0-beta: gráficos melhorados aprovados pelo Joao — fachadas/janelas/telhados detalhados, sombras suaves, terreno e céu mais vivos, animações leves com LOD por zoom/qualidade; só camada visual, nenhuma regra de economia muda; offline essencial)",
-  "name": "city-empire",
-  "private": true,
-  "scripts": {
-    "build": "node tools/build.mjs",
-    "start": "node tools/serve.mjs",
-    "server": "node server/server.mjs",
-    "test": "node --test tests/sim.test.mjs tests/server.test.mjs tests/postgres.test.mjs tests/phase4.test.mjs tests/phase5.test.mjs tests/phase6.test.mjs tests/phase7.test.mjs tests/phase8.test.mjs tests/phase9.test.mjs tests/phase10.test.mjs tests/phase10-client.test.mjs tests/phase11.test.mjs tests/phase12.test.mjs tests/phase13.test.mjs tests/phase14.test.mjs tests/phase15.test.mjs tests/phase16.test.mjs tests/phase17.test.mjs tests/phase18.test.mjs tests/phase19.test.mjs tests/phase20.test.mjs tests/phase21.test.mjs tests/phase22.test.mjs tests/phase23.test.mjs tests/phase24.test.mjs tests/phase25.test.mjs tests/phase26.test.mjs tests/phase27.test.mjs tests/phase28.test.mjs tests/phase29.test.mjs tests/onboarding.test.mjs tests/graphics.test.mjs",
-    "test:sim": "node --test tests/sim.test.mjs",
-    "test:server": "node --test tests/server.test.mjs",
-    "test:postgres": "node --test tests/postgres.test.mjs",
-    "balance": "node tools/balance-sim.mjs",
-    "assets": "node tools/make-assets.mjs",
-    "test:phase5": "node --test tests/phase5.test.mjs",
-    "test:phase6": "node --test tests/phase6.test.mjs",
-    "backup": "node tools/backup.mjs",
-    "restore": "node tools/backup.mjs --restore",
-    "test:phase7": "node --test tests/phase7.test.mjs",
-    "test:phase8": "node --test tests/phase8.test.mjs",
-    "test:phase9": "node --test tests/phase9.test.mjs",
-    "test:phase10": "node --test tests/phase10.test.mjs tests/phase10-client.test.mjs",
-    "test:phase11": "node --test tests/phase11.test.mjs",
-    "test:phase12": "node --test tests/phase12.test.mjs tests/phase13.test.mjs",
-    "test:phase14": "node --test tests/phase14.test.mjs",
-    "test:phase15": "node --test tests/phase15.test.mjs",
-    "test:phase16": "node --test tests/phase16.test.mjs",
-    "test:phase17": "node --test tests/phase17.test.mjs",
-    "test:phase18": "node --test tests/phase18.test.mjs",
-    "test:phase19": "node --test tests/phase19.test.mjs",
-    "test:phase20": "node --test tests/phase20.test.mjs",
-    "test:phase21": "node --test tests/phase21.test.mjs",
-    "test:phase22": "node --test tests/phase22.test.mjs",
-    "test:phase23": "node --test tests/phase23.test.mjs",
-    "test:phase24": "node --test tests/phase24.test.mjs",
-    "test:phase25": "node --test tests/phase25.test.mjs",
-    "test:phase26": "node --test tests/phase26.test.mjs",
-    "test:phase27": "node --test tests/phase27.test.mjs",
-    "test:phase28": "node --test tests/phase28.test.mjs",
-    "test:phase29": "node --test tests/phase29.test.mjs",
-    "test:onboarding": "node --test tests/onboarding.test.mjs",
-    "test:graphics": "node --test tests/graphics.test.mjs"
-  },
-  "type": "module",
-  "version": "1.26.0-beta",
   "dependencies": {
-    "pg": "^8.23.1"
+    "three": "^0.187.0"
   },
+  "description": "Capotou! Boteco Mobile 3D — Capote, Truco, 21 do Boteco e Sinuca em 3D, com servidor online (jogo + WebSocket no mesmo endereço)",
   "devDependencies": {
-    "pg-mem": "^3.0.14"
+    "playwright-core": "^1.66.0",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "engines": {
-    "node": ">=24"
-  }
+    "node": ">=20"
+  },
+  "name": "capotou-boteco-mobile",
+  "private": true,
+  "scripts": {
+    "build": "SINGLE=1 vite build && cp dist-single/index.html capotou-3d.html",
+    "dev": "vite",
+    "server": "node servidor/server.js",
+    "test": "node --test testes/logic3d.test.js && node testes/simulacao3d.js",
+    "start": "node servidor/server.js",
+    "assets": "node -e \"console.log('assets: nada a gerar (texturas procedurais)')\""
+  },
+  "type": "module",
+  "version": "1.1.0"
 }

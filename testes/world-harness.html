@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capotou! — harness da cena 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #140e08; overflow: hidden; }
+  #c { width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud {
+    position: fixed; top: 8px; left: 8px; color: #fff6e0; z-index: 2;
+    font: 600 13px system-ui, sans-serif; background: rgba(20,12,6,.65);
+    padding: 6px 10px; border-radius: 10px; pointer-events: none;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../node_modules/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">carregando…</div>
+<script type="module">
+import { BotecoWorld } from '../src/three/world.js';
+import { CAST, EMOTES } from '../src/three/cast.js';
+
+const params = new URLSearchParams(location.search);
+const cena = params.get('cena') || 'mesa';
+const canvas = document.getElementById('c');
+const hud = document.getElementById('hud');
+window.__tapped = [];
+window.__errors = [];
+window.addEventListener('error', (e) => window.__errors.push(String(e.message)));
+
+const world = new BotecoWorld(canvas, {
+  onFps: (fps) => { hud.textContent = `${cena} · ${fps} fps · ${world.getDrawCalls()} draw calls`; },
+});
+window.__world = world;
+window.__CAST = CAST; window.__EMOTES = EMOTES;
+
+const five = ['ze-do-balcao', 'dona-cida', 'tonhao', 'seu-nestor', 'bia-do-acai'];
+const hand = [
+  { id: 'h1', rank: 'A', suit: 'copas' },
+  { id: 'h2', rank: '7', suit: 'ouros' },
+  { id: 'h3', rank: 'K', suit: 'espadas' },
+  { id: 'h4', rank: '4', suit: 'paus' },
+  { id: 'h5', rank: 'Q', suit: 'copas' },
+  { id: 'h6', rank: '3', suit: 'espadas', special: 'capote' },
+  { id: 'h7', rank: '10', suit: 'ouros' },
+];
+
+function mesaSetup() {
+  world.seatPlayers(five);
+  world.setCameraMode('mesa');
+  world.dealHand(hand, { onTap: (id) => window.__tapped.push(id) });
+  world.highlightHand(['h1', 'h3', 'h6']);
+  world.setVira({ id: 'vira', rank: '7', suit: 'copas' });
+  world.playCardToTable(1, { id: 't1', rank: 'J', suit: 'paus' });
+  world.playCardToTable(3, { id: 't2', rank: '5', suit: 'ouros' });
+  world.showOpponentCards(2, [
+    { id: 'o1', rank: '2', suit: 'paus' }, { id: 'o2', rank: '2', suit: 'paus' },
+    { id: 'o3', rank: '2', suit: 'paus' }, { id: 'o4', rank: '2', suit: 'paus' },
+  ]);
+  world.setDoses(-1, 2);
+  world.setDoses(0, 1);
+  world.setDoses(2, 4);
+  world.setDoses(4, 3);
+  setTimeout(() => world.speech(1, 'Capotou, meu bem! Paga a dose!'), 500);
+  setTimeout(() => world.animateCharacter(4, 'beber'), 900);
+}
+
+if (cena === 'mesa') {
+  mesaSetup();
+} else if (cena === 'lobby') {
+  world.seatPlayers(five);
+  world.setCameraMode('lobby');
+  world.setVira({ id: 'vira', rank: '7', suit: 'copas' });
+} else if (cena === 'praia') {
+  world.setScenario('praia');
+  mesaSetup();
+} else if (cena === 'vinteum') {
+  world.seatOpponent('cabo-jorge');
+  world.setCameraMode('vinteum');
+  world.dealHand(hand.slice(0, 4), { onTap: (id) => window.__tapped.push(id) });
+  world.playCardToTable(-1, { id: 'v1', rank: '9', suit: 'espadas' });
+  world.playCardToTable(0, { id: 'v2', rank: 'K', suit: 'copas' });
+  world.showOpponentCards(0, [{ id: 'o1', rank: '2', suit: 'paus' }, { id: 'o2', rank: '2', suit: 'paus' }]);
+  world.setDoses(-1, 1);
+  world.setDoses(0, 3);
+  setTimeout(() => world.speech(0, 'Dezenove. Sua vez, recruta.'), 500);
+} else if (cena === 'sinuca') {
+  world.setCameraMode('sinuca');
+  const balls = [{ id: 0, x: 0, y: 58, vx: 0, vy: 0, pocketed: false }];
+  let id = 1;
+  const rows = 5;
+  for (let r = 0; r < rows; r++) {
+    for (let i = 0; i <= r; i++) {
+      balls.push({
+        id: id++, x: (i - r / 2) * 6.4, y: -42 - r * 5.6,
+        vx: 0, vy: 0, pocketed: false,
+      });
+    }
+  }
+  world.poolSetup(balls);
+  world.poolAim(0, 58, Math.atan2(-42 - 58, 2));
+} else if (cena === 'cosmeticos') {
+  world.setCardBack(params.get('verso') || 'neon');
+  world.setFelt(params.get('feltro') || 'vinho');
+  mesaSetup();
+}
+
+setTimeout(() => { window.__ready = true; }, 1600);
+</script>
+</body>
+</html>

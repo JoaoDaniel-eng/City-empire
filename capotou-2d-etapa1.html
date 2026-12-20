@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a1608">
+<title>Capotou! Boteco Mobile</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --wood:#3a2110;--wood2:#54331a;--felt:#177245;--felt2:#0f5a35;
+  --cream:#fff3d6;--amber:#ffb52e;--amber2:#ff8a00;--red:#e63946;
+  --ink:#2b1a0c;--panel:#fff8ea;
+}
+html,body{margin:0;padding:0;height:100%}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  background:
+    radial-gradient(120% 70% at 50% -10%, #7a4a1e 0%, #452712 45%, #241207 100%);
+  color:var(--cream);overflow:hidden;user-select:none;-webkit-user-select:none;
+}
+#app{max-width:540px;margin:0 auto;height:100dvh;position:relative}
+.screen{display:none;height:100dvh;flex-direction:column}
+.screen.active{display:flex}
+button{font-family:inherit;cursor:pointer;border:none}
+button:disabled{cursor:default;opacity:.45}
+
+/* ---------- MENU ---------- */
+#screen-menu{padding:14px 18px calc(14px + env(safe-area-inset-bottom));overflow-y:auto}
+.lights{display:flex;justify-content:space-between;padding:2px 4px 0}
+.lights i{width:9px;height:9px;border-radius:50%;background:#ffd76a;box-shadow:0 0 10px 3px rgba(255,190,60,.75)}
+.lights i:nth-child(even){background:#ff9d5c;box-shadow:0 0 10px 3px rgba(255,140,60,.7)}
+.sign{
+  margin-top:10px;text-align:center;padding:20px 12px 16px;border-radius:18px;
+  background:linear-gradient(180deg,#5b3a1c,#3c2410);
+  border:3px solid #8a5a28;box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 2px rgba(255,214,140,.25);
+}
+.sign .sub{letter-spacing:3px;font-size:12px;color:#ffd98a;font-weight:700}
+.sign h1{
+  margin:2px 0 0;font-size:58px;line-height:1;font-weight:900;letter-spacing:1px;color:#ffe9b0;
+  text-shadow:0 0 6px rgba(255,170,0,.9),0 0 22px rgba(255,140,0,.75),0 4px 0 #7a3c00;
+}
+.sign .tag{margin-top:8px;font-size:14px;color:#f3ddba}
+.menu-btns{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+.big-btn{
+  display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;border-radius:16px;
+  color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.35),0 12px 24px rgba(0,0,0,.35);
+  transition:transform .06s;
+}
+.big-btn:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.big-btn .ico{font-size:38px;line-height:1}
+.big-btn .t{font-size:26px;font-weight:900;letter-spacing:.5px}
+.big-btn .d{font-size:13.5px;opacity:.92;margin-top:2px}
+.btn-capote{background:linear-gradient(135deg,#1d9e5f,#0f6b3c)}
+.btn-sinuca{background:linear-gradient(135deg,#2764c8,#173f82)}
+.row-btns{display:flex;gap:12px}
+.row-btns .big-btn{flex:1;padding:13px 14px}
+.row-btns .t{font-size:17px}
+.btn-wood{background:linear-gradient(135deg,#8a5a28,#5f3c17)}
+.soon{margin-top:20px}
+.soon h3{margin:0 0 8px;font-size:13px;letter-spacing:2px;color:#e8cfa0}
+.soon-grid{display:flex;gap:10px}
+.soon-item{
+  flex:1;text-align:center;padding:12px 4px;border-radius:12px;background:rgba(255,243,214,.08);
+  border:1.5px dashed rgba(255,217,138,.4);color:#e8cfa0;font-weight:700;font-size:14px;
+}
+.soon-item small{display:block;font-weight:600;font-size:11px;opacity:.8;margin-top:3px}
+.stats-line{margin-top:18px;text-align:center;font-size:13.5px;color:#f0dcb4}
+.version-line{margin-top:8px;text-align:center;font-size:11.5px;color:rgba(240,220,180,.6)}
+
+/* ---------- TOP BARS ---------- */
+.topbar{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.12));
+}
+.topbar .title{font-weight:900;font-size:18px;letter-spacing:.4px;white-space:nowrap}
+.topbar .spacer{flex:1}
+.chip{
+  background:rgba(255,243,214,.14);border:1px solid rgba(255,217,138,.45);color:var(--cream);
+  border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;white-space:nowrap;
+}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;background:rgba(255,243,214,.14);
+  border:1px solid rgba(255,217,138,.45);color:var(--cream);font-size:18px;font-weight:800;
+}
+.banner{
+  margin:8px 12px 0;padding:9px 12px;border-radius:12px;text-align:center;font-weight:800;font-size:15.5px;
+  background:rgba(0,0,0,.38);border:1px solid rgba(255,217,138,.35);min-height:42px;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* ---------- CAPOTE TABLE ---------- */
+#cap-table{
+  position:relative;flex:1;margin:10px 10px 0;border-radius:26px;overflow:hidden;
+  background:
+    radial-gradient(90% 75% at 50% 42%, #1e8a52 0%, var(--felt) 55%, var(--felt2) 100%);
+  border:10px solid var(--wood2);
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 26px rgba(0,0,0,.4);
+}
+#cap-table::after{
+  content:"CAPOTOU!";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:44px;font-weight:900;letter-spacing:4px;color:rgba(255,255,255,.07);pointer-events:none;
+}
+.seat{position:absolute;width:142px;text-align:center;z-index:3;transition:filter .2s}
+.seat .avatar{
+  width:50px;height:50px;margin:0 auto;border-radius:50%;font-size:29px;line-height:50px;
+  border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 10px rgba(0,0,0,.4);background:#888;
+}
+.seat.turn .avatar{border-color:var(--amber);box-shadow:0 0 0 4px rgba(255,181,46,.55),0 4px 10px rgba(0,0,0,.4)}
+.seat.dead{filter:grayscale(1);opacity:.55}
+.seat .nm{font-weight:900;font-size:13.5px;text-shadow:0 2px 4px rgba(0,0,0,.7);margin-top:3px}
+.seat .meta{
+  display:inline-block;margin-top:2px;background:rgba(0,0,0,.5);border-radius:999px;
+  padding:2px 9px;font-size:11.5px;font-weight:800;white-space:nowrap;
+}
+.seat .doses{font-size:13px;letter-spacing:2px;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+#seat-1{top:10px;left:50%;transform:translateX(-50%)}
+#seat-2{top:38%;left:0}
+#seat-3{top:38%;right:0}
+.bubble{
+  position:absolute;z-index:6;max-width:170px;background:#fff;color:var(--ink);font-size:13px;font-weight:700;
+  padding:7px 10px;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.35);display:none;
+}
+#vira-box{
+  position:absolute;top:10px;right:10px;z-index:4;text-align:center;
+}
+#vira-box .lbl{font-size:10.5px;font-weight:900;letter-spacing:1px;color:#ffe9b0;text-shadow:0 1px 3px #000}
+#trick-zone{position:absolute;inset:0;z-index:2}
+.trick-card{position:absolute;transform:translate(-50%,-50%)}
+.trick-card .who{
+  text-align:center;font-size:10.5px;font-weight:900;color:#ffe9b0;text-shadow:0 1px 3px #000;margin-top:2px;
+}
+.trick-card.winner .card{box-shadow:0 0 0 3px var(--amber),0 0 22px rgba(255,181,46,.9)}
+
+/* cards */
+.card{
+  width:52px;height:74px;background:linear-gradient(160deg,#ffffff,#f1ead9);border-radius:8px;
+  border:1.5px solid #c9bfa8;position:relative;color:#222;box-shadow:0 4px 10px rgba(0,0,0,.35);
+  flex:none;
+}
+.card.red{color:#c81e2b}
+.card .corner{position:absolute;top:3px;left:5px;font-weight:900;font-size:15px;line-height:1;text-align:center}
+.card .corner small{display:block;font-size:12px}
+.card .pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px}
+.card .man-tag{
+  position:absolute;bottom:3px;left:50%;transform:translateX(-50%);background:var(--amber2);color:#fff;
+  font-size:8.5px;font-weight:900;letter-spacing:.5px;padding:1.5px 6px;border-radius:999px;white-space:nowrap;
+}
+.card.manilha{border-color:var(--amber2);box-shadow:0 0 0 2px rgba(255,138,0,.65),0 4px 10px rgba(0,0,0,.35)}
+.card.back{
+  background:repeating-linear-gradient(45deg,#b02a30 0 8px,#8f1f25 8px 16px);
+  border-color:#e8dcc2;
+}
+.card.back::after{content:"🍻";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.card.mini{width:42px;height:60px}
+.card.mini .pip{font-size:23px}
+.card.mini .corner{font-size:13px}
+
+/* player zone */
+#cap-bottom{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+#cap-player-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#cap-player-row .avatar{width:42px;height:42px;border-radius:50%;font-size:24px;line-height:42px;text-align:center;border:3px solid rgba(255,255,255,.75);background:#e8873a}
+#cap-player-row.turn .avatar{border-color:var(--amber);box-shadow:0 0 0 4px rgba(255,181,46,.55)}
+#cap-hand{display:flex;justify-content:center;min-height:96px;align-items:flex-end;padding-top:8px}
+.hand-card{margin-left:-16px;transition:transform .12s;background:none;padding:0}
+.hand-card:first-child{margin-left:0}
+.hand-card .card{width:62px;height:90px}
+.hand-card .card .pip{font-size:36px}
+.hand-card .card .corner{font-size:18px}
+.hand-card.playable{cursor:pointer}
+.hand-card.playable:active{transform:translateY(-14px)}
+.hand-card.dim{opacity:.88}
+#bet-panel{
+  display:none;background:var(--panel);color:var(--ink);border-radius:16px;padding:12px 14px;margin-bottom:8px;
+  box-shadow:0 10px 26px rgba(0,0,0,.45);
+}
+#bet-panel.show{display:block}
+#bet-panel .q{font-weight:900;font-size:16.5px;text-align:center}
+#bet-panel .hint{font-size:12.5px;text-align:center;color:#7a5a33;margin-top:3px;font-weight:600}
+#bet-btns{display:flex;justify-content:center;gap:9px;margin-top:10px;flex-wrap:wrap}
+.bet-btn{
+  width:52px;height:52px;border-radius:50%;font-size:20px;font-weight:900;color:#fff;
+  background:linear-gradient(160deg,#1d9e5f,#0f6b3c);box-shadow:0 4px 0 rgba(0,0,0,.3);
+}
+.bet-btn:active{transform:translateY(2px)}
+
+/* ---------- SINUCA ---------- */
+#sin-score{display:flex;gap:10px;padding:10px 12px 0}
+.score-card{
+  flex:1;background:rgba(0,0,0,.38);border:1.5px solid rgba(255,217,138,.35);border-radius:14px;
+  padding:8px 12px;display:flex;align-items:center;gap:10px;
+}
+.score-card.turn{border-color:var(--amber);box-shadow:0 0 0 2px rgba(255,181,46,.45)}
+.score-card .avatar{flex:none;width:40px;height:40px;border-radius:50%;font-size:23px;line-height:40px;text-align:center;background:#888;border:2.5px solid rgba(255,255,255,.75)}
+.score-card .nm{font-weight:900;font-size:14.5px;white-space:nowrap}
+.score-card .grp{font-size:11.5px;white-space:nowrap;color:#f0dcb4;font-weight:700}
+.score-card .left{display:none}
+.score-card .left b{display:block;font-size:19px;color:#fff}
+#sin-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:8px 6px 2px;min-height:0}
+#sin-canvas{border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.55);touch-action:none;background:#5b3a1c}
+#sin-controls{padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
+#sin-controls .row{display:flex;align-items:center;gap:10px}
+.aim-btn{
+  width:54px;height:54px;border-radius:14px;font-size:22px;font-weight:900;color:var(--cream);
+  background:rgba(255,243,214,.14);border:1.5px solid rgba(255,217,138,.5);
+}
+.aim-btn:active{background:rgba(255,181,46,.4)}
+#power-box{flex:1;text-align:center}
+#power-box label{font-size:11.5px;font-weight:900;letter-spacing:1.5px;color:#f0dcb4}
+#power{width:100%;height:34px;accent-color:var(--amber2)}
+#btn-shoot{
+  width:100%;margin-top:8px;padding:16px;border-radius:16px;font-size:21px;font-weight:900;letter-spacing:1px;
+  color:#fff;background:linear-gradient(135deg,#e63946,#a4133c);box-shadow:0 6px 0 rgba(0,0,0,.35);
+}
+#btn-shoot:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#btn-place{
+  display:none;width:100%;margin-top:8px;padding:16px;border-radius:16px;font-size:19px;font-weight:900;
+  color:#fff;background:linear-gradient(135deg,#1d9e5f,#0f6b3c);box-shadow:0 6px 0 rgba(0,0,0,.35);
+}
+
+/* ---------- MODALS ---------- */
+.modal{
+  display:none;position:fixed;inset:0;z-index:50;background:rgba(15,7,2,.72);
+  align-items:center;justify-content:center;padding:18px;
+}
+.modal.show{display:flex}
+.modal-box{
+  background:var(--panel);color:var(--ink);border-radius:20px;max-width:480px;width:100%;
+  max-height:88dvh;overflow-y:auto;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);
+}
+.modal-box h2{margin:0 0 6px;font-size:24px}
+.modal-box p{font-size:15px;line-height:1.5;margin:8px 0}
+.modal-box .close-x{float:right;width:36px;height:36px;border-radius:10px;background:#eadfc6;font-size:17px;font-weight:900;color:var(--ink)}
+.result-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px}
+.result-table th,.result-table td{padding:7px 6px;text-align:center;border-bottom:1px solid #e3d3ae}
+.result-table th{font-size:12px;letter-spacing:.5px;color:#7a5a33}
+.result-table td:first-child,.result-table th:first-child{text-align:left;font-weight:800}
+tr.dead-row{opacity:.55}
+.modal-btn{
+  display:block;width:100%;padding:15px;border-radius:14px;font-size:17px;font-weight:900;color:#fff;margin-top:10px;
+  background:linear-gradient(135deg,#1d9e5f,#0f6b3c);box-shadow:0 5px 0 rgba(0,0,0,.25);
+}
+.modal-btn.alt{background:linear-gradient(135deg,#8a5a28,#5f3c17)}
+.tabs{display:flex;gap:8px;margin:10px 0}
+.tab-btn{flex:1;padding:11px;border-radius:12px;font-weight:900;font-size:15px;background:#eadfc6;color:var(--ink)}
+.tab-btn.on{background:var(--amber);color:#4a2a00}
+.help-body{font-size:14.5px;line-height:1.55}
+.help-body li{margin-bottom:6px}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #e3d3ae;font-weight:800;font-size:16px}
+.switch{width:58px;height:32px;border-radius:999px;position:relative;background:#c9b892;transition:background .15s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.switch.on{background:#1d9e5f}
+.switch.on::after{left:29px}
+.big-emoji{font-size:52px;text-align:center;line-height:1.1}
+.center{text-align:center}
+@media (max-height:700px){
+  .sign h1{font-size:46px}
+  .big-btn{padding:13px 16px}.big-btn .t{font-size:22px}.big-btn .ico{font-size:31px}
+  #cap-hand{min-height:84px}.hand-card .card{width:56px;height:80px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ============ MENU ============ -->
+<section id="screen-menu" class="screen active">
+  <div class="lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="sign">
+    <div class="sub">🍻 BOTECO MOBILE 🍻</div>
+    <h1>CAPOTOU!</h1>
+    <div class="tag">Cartas, sinuca e provocação — direto no seu celular</div>
+  </div>
+  <div class="menu-btns">
+    <button class="big-btn btn-capote" id="btn-go-capote">
+      <span class="ico">🃏</span>
+      <span><span class="t">CAPOTE</span><div class="d">Você contra 3 bots · aposte as vazas e não capote</div></span>
+    </button>
+    <button class="big-btn btn-sinuca" id="btn-go-sinuca">
+      <span class="ico">🎱</span>
+      <span><span class="t">SINUCA</span><div class="d">Bola 8 contra o Seu Nestor · mire e taca</div></span>
+    </button>
+    <div class="row-btns">
+      <button class="big-btn btn-wood" id="btn-help"><span class="ico">📖</span><span class="t">Como jogar</span></button>
+      <button class="big-btn btn-wood" id="btn-settings"><span class="ico">⚙️</span><span class="t">Ajustes</span></button>
+    </div>
+  </div>
+  <div class="soon">
+    <h3>EM BREVE NO BOTECO</h3>
+    <div class="soon-grid">
+      <div class="soon-item">🂡 Truco<small>em breve</small></div>
+      <div class="soon-item">🂱 21<small>em breve</small></div>
+      <div class="soon-item">🌐 Online<small>em breve</small></div>
+    </div>
+  </div>
+  <div class="stats-line" id="menu-stats"></div>
+  <div class="version-line">Capotou! Boteco Mobile · Etapa 1 · funciona offline</div>
+</section>
+
+<!-- ============ CAPOTE ============ -->
+<section id="screen-capote" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="cap-exit" aria-label="Voltar ao menu">←</button>
+    <span class="title">🃏 Capote</span>
+    <span class="spacer"></span>
+    <span class="chip" id="cap-hand-info">Mão 1</span>
+    <button class="icon-btn" id="cap-help-btn" aria-label="Ajuda">?</button>
+  </div>
+  <div class="banner" id="cap-banner">Preparando a mesa…</div>
+  <div id="cap-table">
+    <div id="trick-zone"></div>
+    <div id="vira-box"><div class="lbl">VIRA</div><div id="vira-card"></div><div class="lbl" id="manilha-lbl"></div></div>
+    <div class="seat" id="seat-1"></div>
+    <div class="seat" id="seat-2"></div>
+    <div class="seat" id="seat-3"></div>
+    <div class="bubble" id="cap-bubble"></div>
+  </div>
+  <div id="cap-bottom">
+    <div id="bet-panel">
+      <div class="q" id="bet-q">Quantas vazas você faz?</div>
+      <div class="hint" id="bet-hint"></div>
+      <div id="bet-btns"></div>
+    </div>
+    <div id="cap-player-row">
+      <div class="avatar">😎</div>
+      <div>
+        <div style="font-weight:900">Você</div>
+        <div id="cap-player-meta" style="font-size:12.5px;color:#f0dcb4;font-weight:700">Aposta — · Feitas 0</div>
+      </div>
+      <span class="spacer" style="flex:1"></span>
+      <div id="cap-player-doses" style="font-size:16px;letter-spacing:2px"></div>
+    </div>
+    <div id="cap-hand"></div>
+  </div>
+</section>
+
+<!-- ============ SINUCA ============ -->
+<section id="screen-sinuca" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="sin-exit" aria-label="Voltar ao menu">←</button>
+    <span class="title">🎱 Sinuca · Bola 8</span>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="sin-help-btn" aria-label="Ajuda">?</button>
+  </div>
+  <div id="sin-score">
+    <div class="score-card" id="score-0">
+      <div class="avatar" style="background:#e8873a">😎</div>
+      <div><div class="nm">Você</div><div class="grp" id="grp-0">mesa aberta</div></div>
+      <div class="left">faltam<b id="left-0">7</b></div>
+    </div>
+    <div class="score-card" id="score-1">
+      <div class="avatar" style="background:#5b7fa6">👴</div>
+      <div><div class="nm">Seu Nestor</div><div class="grp" id="grp-1">mesa aberta</div></div>
+      <div class="left">faltam<b id="left-1">7</b></div>
+    </div>
+  </div>
+  <div class="banner" id="sin-banner">Sua vez! Arraste na mesa pra mirar.</div>
+  <div id="sin-wrap"><canvas id="sin-canvas" width="360" height="640"></canvas></div>
+  <div id="sin-controls">
+    <div class="row">
+      <button class="aim-btn" id="aim-left" aria-label="Mirar pra esquerda">◀</button>
+      <div id="power-box">
+        <label for="power">FORÇA DA TACADA</label>
+        <input type="range" id="power" min="5" max="100" value="55">
+      </div>
+      <button class="aim-btn" id="aim-right" aria-label="Mirar pra direita">▶</button>
+    </div>
+    <button id="btn-shoot">🎱 TACAR!</button>
+    <button id="btn-place">✔ Confirmar posição da branca</button>
+  </div>
+</section>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div class="modal" id="modal-help">
+  <div class="modal-box">
+    <button class="close-x" data-close="modal-help">✕</button>
+    <h2>📖 Como jogar</h2>
+    <div class="tabs">
+      <button class="tab-btn on" id="tab-capote">🃏 Capote</button>
+      <button class="tab-btn" id="tab-sinuca">🎱 Sinuca</button>
+    </div>
+    <div class="help-body" id="help-capote">
+      <p><b>Objetivo:</b> ser o último de pé na mesa. Quem acumula <b>4 doses</b> capota e sai da partida! 🥃</p>
+      <ul>
+        <li>Cada mão tem de 1 a 5 cartas (o tamanho vai subindo e descendo).</li>
+        <li>Antes de jogar, cada um <b>aposta quantas vazas</b> (rodadas) vai ganhar. Você precisa acertar <b>exatamente</b> o número apostado.</li>
+        <li>O último a apostar <b>não pode fechar a soma</b> igual ao número de cartas — assim alguém sempre erra!</li>
+        <li>Errou? Toma <b>1 dose por cada vaza</b> de diferença (pra mais ou pra menos).</li>
+        <li>A carta <b>VIRA</b> define a <b>manilha</b>: é a carta seguinte na ordem 4-5-6-7-Q-J-K-A-2-3. Manilha ganha de tudo! Entre manilhas: ♦ ouros &lt; ♠ espadas &lt; ♥ copas &lt; ♣ paus (o famoso <b>zap</b>).</li>
+        <li>Fora das manilhas, vale a ordem 4 (mais fraca) até 3 (mais forte). <b>Empatou o valor? Ganha quem jogou primeiro.</b></li>
+        <li>Quem ganha a vaza joga primeiro na próxima.</li>
+        <li>Se todo mundo capotar na mesma mão, vence quem ficou com <b>menos doses</b>.</li>
+      </ul>
+      <p>💡 Dica: já bateu sua aposta? Descarte as cartas fracas e fuja de ganhar vaza extra!</p>
+    </div>
+    <div class="help-body" id="help-sinuca" style="display:none">
+      <p><b>Objetivo:</b> encaçapar todas as bolas do seu grupo e, por último, a <b>bola 8</b>.</p>
+      <ul>
+        <li><b>Arraste na mesa</b> pra mirar, use ◀ ▶ pro ajuste fino, escolha a <b>força</b> e aperte <b>TACAR!</b></li>
+        <li>A mesa começa <b>aberta</b>: a primeira bola encaçapada define os grupos — <b>lisas</b> (1–7) ou <b>listradas</b> (9–15).</li>
+        <li>Encaçapou bola do seu grupo? <b>Continua a sua vez.</b> Não encaçapou, a vez passa.</li>
+        <li><b>Falta</b> (encaçapar a branca, não acertar nenhuma bola, ou acertar primeiro bola do grupo errado): o adversário ganha <b>bola na mão</b> e posiciona a branca onde quiser, arrastando.</li>
+        <li>Bola do adversário encaçapada fica na caçapa, mas a vez passa.</li>
+        <li>A <b>bola 8</b> só pode cair depois que seu grupo acabar. Encaçapar a 8 antes da hora — ou junto com a branca — <b>perde a partida</b>!</li>
+      </ul>
+      <p>💡 Dica: força demais espalha tudo. Tacada macia e mirinha fina ganham jogo.</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-settings">
+  <div class="modal-box">
+    <button class="close-x" data-close="modal-settings">✕</button>
+    <h2>⚙️ Ajustes</h2>
+    <div class="set-row"><span>🔊 Sons do jogo</span><button class="switch on" id="set-sound" aria-label="Ligar ou desligar sons"></button></div>
+    <div class="set-row"><span>📳 Vibração</span><button class="switch on" id="set-vibrate" aria-label="Ligar ou desligar vibração"></button></div>
+    <p style="font-size:13px;color:#7a5a33">Os ajustes e suas estatísticas ficam salvos neste aparelho.</p>
+  </div>
+</div>
+
+<div class="modal" id="modal-result">
+  <div class="modal-box">
+    <div class="big-emoji" id="result-emoji">🏆</div>
+    <h2 class="center" id="result-title">Fim da mão</h2>
+    <p class="center" id="result-sub"></p>
+    <div id="result-body"></div>
+    <button class="modal-btn" id="result-primary">Continuar</button>
+    <button class="modal-btn alt" id="result-secondary">Voltar ao menu</button>
+  </div>
+</div>
+
+<script id="capotou-logic">
+"use strict";
+/* ===== Capotou! — lógica pura (sem DOM), testável em Node ===== */
+const CapotouLogic = (() => {
+  const RANKS = ["4","5","6","7","Q","J","K","A","2","3"];
+  const SUITS = [
+    { id:"ouros",   sym:"♦", red:true,  power:0 },
+    { id:"espadas", sym:"♠", red:false, power:1 },
+    { id:"copas",   sym:"♥", red:true,  power:2 },
+    { id:"paus",    sym:"♣", red:false, power:3 }
+  ];
+  const HAND_SIZES = [1,2,3,4,5,4,3,2];
+  const DOSE_LIMIT = 4;
+
+  function buildDeck(){
+    const deck = [];
+    for (const suit of SUITS) for (const rank of RANKS)
+      deck.push({ rank, suit:suit.id, sym:suit.sym, red:suit.red, suitPower:suit.power });
+    return deck;
+  }
+  function shuffle(arr, rng){
+    const r = rng || Math.random, a = arr.slice();
+    for (let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+    return a;
+  }
+  function manilhaRank(viraRank){
+    return RANKS[(RANKS.indexOf(viraRank)+1) % RANKS.length];
+  }
+  function isManilha(card, viraRank){ return card.rank === manilhaRank(viraRank); }
+  function cardPower(card, viraRank){
+    if (isManilha(card, viraRank)) return 100 + card.suitPower;
+    return RANKS.indexOf(card.rank);
+  }
+  /* plays: [{pid, card}] na ordem jogada. Empate de força: quem jogou primeiro. */
+  function trickWinner(plays, viraRank){
+    let best = plays[0], bestPower = cardPower(plays[0].card, viraRank);
+    for (let i=1;i<plays.length;i++){
+      const p = cardPower(plays[i].card, viraRank);
+      if (p > bestPower){ best = plays[i]; bestPower = p; }
+    }
+    return best.pid;
+  }
+  /* Aposta proibida pro último apostador (fecha a soma = nº de cartas). -1 = nenhuma. */
+  function forbiddenBid(sumSoFar, handSize){
+    const f = handSize - sumSoFar;
+    return (f >= 0 && f <= handSize) ? f : -1;
+  }
+  function handSizeFor(handIndex){ return HAND_SIZES[handIndex % HAND_SIZES.length]; }
+
+  /* players: [{bid, tricks, doses}] -> aplica doses da mão e devolve resultados */
+  function applyHandDoses(players){
+    return players.map(p => {
+      const err = Math.abs(p.bid - p.tricks);
+      const doses = p.doses + err;
+      return { err, doses, capotou: doses >= DOSE_LIMIT };
+    });
+  }
+
+  const RANK_STRENGTH = { "4":.04,"5":.06,"6":.09,"7":.13,"Q":.24,"J":.18,"K":.32,"A":.44,"2":.58,"3":.72 };
+  function cardWinChance(card, viraRank){
+    if (isManilha(card, viraRank)) return .82 + card.suitPower * .06;
+    return RANK_STRENGTH[card.rank];
+  }
+  /* personality: {bias, aggression} */
+  function botBid(hand, viraRank, personality, forbidden, rng){
+    const r = rng || Math.random;
+    const expected = hand.reduce((s,c)=>s+cardWinChance(c,viraRank),0);
+    let bid = Math.round(expected + (personality.bias||0) + (r()*0.4-0.2));
+    bid = Math.max(0, Math.min(hand.length, bid));
+    if (bid === forbidden){
+      const up = bid+1 <= hand.length, down = bid-1 >= 0;
+      if (up && down) bid += (expected >= bid ? 1 : -1);
+      else if (up) bid += 1; else if (down) bid -= 1;
+    }
+    return bid;
+  }
+  /* Escolhe a carta do bot tentando acertar a aposta exata.
+     state: {hand, viraRank, bid, tricksWon, tricksLeft (inclui a atual),
+             currentTrick:[{pid,card}], playersInTrick, personality} */
+  function botChooseCard(state, rng){
+    const r = rng || Math.random;
+    const { hand, viraRank, bid, tricksWon, tricksLeft, currentTrick, playersInTrick } = state;
+    const sorted = hand.slice().sort((a,b)=>cardPower(a,viraRank)-cardPower(b,viraRank));
+    const need = bid - tricksWon;
+    const leading = currentTrick.length === 0;
+    const currentBest = leading ? -1 :
+      Math.max.apply(null, currentTrick.map(p=>cardPower(p.card, viraRank)));
+    const winners = sorted.filter(c=>cardPower(c,viraRank) > currentBest);
+    const losers  = sorted.filter(c=>cardPower(c,viraRank) <= currentBest);
+    const isLast = currentTrick.length === playersInTrick - 1;
+
+    if (need <= 0){
+      /* já bateu a aposta: foge de ganhar — descarta a mais fraca que perde */
+      if (!leading && losers.length) return losers[0];
+      return sorted[0];
+    }
+    if (need >= tricksLeft){
+      /* precisa ganhar todas: joga forte (a mais fraca que ainda ganha, se for o último) */
+      if (!leading && isLast && winners.length) return winners[0];
+      return sorted[sorted.length-1];
+    }
+    /* precisa de algumas, mas não todas */
+    if (leading){
+      /* lidera com carta média-forte pra tentar a vaza sem gastar a maior */
+      const idx = Math.min(sorted.length-1, Math.max(0, Math.floor(sorted.length*0.65)));
+      return sorted[idx];
+    }
+    if (winners.length){
+      const cheapest = winners[0];
+      const cheapEnough = !isManilha(cheapest, viraRank) || cheapest.suitPower <= 1;
+      const aggression = (state.personality && state.personality.aggression) || 0.5;
+      if (isLast && cheapEnough) return cheapest;
+      if (cheapEnough && r() < aggression) return cheapest;
+    }
+    if (losers.length) return losers[0];
+    return sorted[0];
+  }
+
+  /* ================= SINUCA ================= */
+  const TABLE = { W:360, H:640, rail:26, ballR:11, pocketR:18 };
+  const BALL_COLORS = {1:"#f7c948",2:"#2456c8",3:"#d92b2b",4:"#6d2fa0",5:"#f07f13",6:"#1d8a4e",7:"#8a2b2b",8:"#191919"};
+  function ballColor(id){ return BALL_COLORS[id>8 ? id-8 : id] || "#fff"; }
+  function groupOf(id){ if (id>=1&&id<=7) return "lisas"; if (id>=9&&id<=15) return "listradas"; return null; }
+
+  function rackBalls(){
+    const balls = [{ id:0, x:TABLE.W/2, y:TABLE.H*0.72, vx:0, vy:0, pocketed:false }];
+    const order = [1,9,2,10,8,3,11,4,12,5,13,6,14,15,7];
+    const r = TABLE.ballR, apexX = TABLE.W/2, apexY = TABLE.H*0.30;
+    let k = 0;
+    for (let row=0; row<5; row++){
+      for (let i=0;i<=row;i++){
+        const id = order[k++];
+        balls.push({ id, x:apexX + (i-row/2)*(r*2+0.6), y:apexY - row*(r*1.74), vx:0, vy:0, pocketed:false });
+      }
+    }
+    return balls;
+  }
+  function pockets(){
+    const { W,H,rail } = TABLE;
+    return [
+      {x:rail,y:rail},{x:W-rail,y:rail},
+      {x:rail-4,y:H/2},{x:W-rail+4,y:H/2},
+      {x:rail,y:H-rail},{x:W-rail,y:H-rail}
+    ];
+  }
+  /* Um passo de física. Muta as bolas e devolve eventos.
+     events: {type:"hit",a,b,impact} {type:"rail",id,impact} {type:"pocket",id} */
+  function stepPhysics(balls, dt){
+    const events = [];
+    const { W,H,rail,ballR,pocketR } = TABLE;
+    const minX=rail+ballR, maxX=W-rail-ballR, minY=rail+ballR, maxY=H-rail-ballR;
+    const pk = pockets();
+    for (const b of balls){
+      if (b.pocketed) continue;
+      b.x += b.vx*dt; b.y += b.vy*dt;
+      const sp = Math.hypot(b.vx,b.vy);
+      if (sp>0){
+        const dec = 130*dt + sp*0.55*dt;           /* atrito do pano */
+        const ns = Math.max(0, sp-dec);
+        if (ns < 6){ b.vx=0; b.vy=0; } else { b.vx*=ns/sp; b.vy*=ns/sp; }
+      }
+      for (const p of pk){
+        if (Math.hypot(b.x-p.x,b.y-p.y) < pocketR){
+          b.pocketed=true; b.vx=0; b.vy=0; events.push({type:"pocket",id:b.id}); break;
+        }
+      }
+      if (b.pocketed) continue;
+      if (b.x<minX){ b.x=minX; if(b.vx<0){events.push({type:"rail",id:b.id,impact:-b.vx}); b.vx=-b.vx*0.78;} }
+      if (b.x>maxX){ b.x=maxX; if(b.vx>0){events.push({type:"rail",id:b.id,impact:b.vx}); b.vx=-b.vx*0.78;} }
+      if (b.y<minY){ b.y=minY; if(b.vy<0){events.push({type:"rail",id:b.id,impact:-b.vy}); b.vy=-b.vy*0.78;} }
+      if (b.y>maxY){ b.y=maxY; if(b.vy>0){events.push({type:"rail",id:b.id,impact:b.vy}); b.vy=-b.vy*0.78;} }
+    }
+    for (let i=0;i<balls.length;i++){
+      const a=balls[i]; if (a.pocketed) continue;
+      for (let j=i+1;j<balls.length;j++){
+        const b=balls[j]; if (b.pocketed) continue;
+        const dx=b.x-a.x, dy=b.y-a.y, d2=dx*dx+dy*dy, min=ballR*2;
+        if (d2>0 && d2<min*min){
+          const d=Math.sqrt(d2), nx=dx/d, ny=dy/d, overlap=(min-d)/2;
+          a.x-=nx*overlap; a.y-=ny*overlap; b.x+=nx*overlap; b.y+=ny*overlap;
+          const rvx=b.vx-a.vx, rvy=b.vy-a.vy, vn=rvx*nx+rvy*ny;
+          if (vn<0){
+            const rest=0.96, imp=-(1+rest)*vn/2;
+            a.vx-=imp*nx; a.vy-=imp*ny; b.vx+=imp*nx; b.vy+=imp*ny;
+            events.push({type:"hit",a:a.id,b:b.id,impact:-vn});
+          }
+        }
+      }
+    }
+    return events;
+  }
+  function ballsMoving(balls){ return balls.some(b=>!b.pocketed && (b.vx!==0||b.vy!==0)); }
+
+  /* Avalia a tacada. state: {groups:[g0,g1]|null, turn, clearedBefore}
+     shot: {firstContact:id|null, pocketed:[ids sem a branca], scratch:bool}
+     Retorna {foul, reason, assign, continueTurn, winner:0|1|null, pocketedOwn} */
+  function evaluateShot(state, shot){
+    const turn = state.turn, other = 1-turn;
+    const groups = state.groups;
+    const open = !groups || !groups[0];
+    const myGroup = open ? null : groups[turn];
+    const pocketed = shot.pocketed.slice();
+    const eightDown = pocketed.includes(8);
+
+    let foul = false, reason = "";
+    if (shot.scratch){ foul=true; reason="encaixapou a branca"; }
+    else if (shot.firstContact === null || shot.firstContact === undefined){
+      foul=true; reason="não acertou nenhuma bola";
+    } else if (open && shot.firstContact === 8){
+      foul=true; reason="acertou a bola 8 primeiro com a mesa aberta";
+    } else if (!open){
+      const fcGroup = groupOf(shot.firstContact);
+      const legalFirst = state.clearedBefore ? shot.firstContact===8 : fcGroup===myGroup;
+      if (!legalFirst){ foul=true; reason="acertou primeiro uma bola do grupo errado"; }
+    }
+
+    if (eightDown){
+      const legalEight = !open && state.clearedBefore && !shot.scratch;
+      return { foul, reason, assign:null, continueTurn:false,
+               winner: legalEight ? turn : other, pocketedOwn:0, eightDown:true };
+    }
+
+    let assign = null;
+    if (open && !foul){
+      const first = pocketed.find(id=>groupOf(id));
+      if (first){
+        const g = groupOf(first);
+        assign = turn===0 ? [g, g==="lisas"?"listradas":"lisas"]
+                          : [g==="lisas"?"listradas":"lisas", g];
+      }
+    }
+    const effectiveGroup = assign ? assign[turn] : myGroup;
+    const pocketedOwn = effectiveGroup
+      ? pocketed.filter(id=>groupOf(id)===effectiveGroup).length : 0;
+    return { foul, reason, assign,
+             continueTurn: !foul && pocketedOwn>0,
+             winner:null, pocketedOwn, eightDown:false };
+  }
+
+  /* ================= SAVE ================= */
+  function defaultSave(){
+    return { version:1,
+      settings:{ sound:true, vibrate:true },
+      stats:{ capote:{matches:0,wins:0}, sinuca:{matches:0,wins:0} } };
+  }
+  function sanitizeSave(raw){
+    const d = defaultSave();
+    if (!raw || typeof raw!=="object") return d;
+    const num = v => (typeof v==="number" && isFinite(v) && v>=0) ? Math.floor(v) : 0;
+    if (raw.settings && typeof raw.settings==="object"){
+      d.settings.sound = raw.settings.sound !== false;
+      d.settings.vibrate = raw.settings.vibrate !== false;
+    }
+    if (raw.stats && typeof raw.stats==="object"){
+      for (const k of ["capote","sinuca"]){
+        const s = raw.stats[k];
+        if (s && typeof s==="object"){
+          d.stats[k].matches = num(s.matches);
+          d.stats[k].wins = Math.min(num(s.wins), d.stats[k].matches);
+        }
+      }
+    }
+    return d;
+  }
+
+  return { RANKS, SUITS, HAND_SIZES, DOSE_LIMIT, TABLE,
+    buildDeck, shuffle, manilhaRank, isManilha, cardPower, trickWinner,
+    forbiddenBid, handSizeFor, applyHandDoses, cardWinChance, botBid, botChooseCard,
+    ballColor, groupOf, rackBalls, pockets, stepPhysics, ballsMoving,
+    evaluateShot, defaultSave, sanitizeSave };
+})();
+if (typeof window !== "undefined") window.CapotouLogic = CapotouLogic;
+if (typeof module !== "undefined" && module.exports) module.exports = CapotouLogic;
+</script>
+
+<script>
+"use strict";
+const L = window.CapotouLogic;
+const $ = id => document.getElementById(id);
+
+/* ---------- save ---------- */
+const SAVE_KEY = "capotou_save_v1";
+let save = L.defaultSave();
+try { save = L.sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY) || "null")); } catch(e){ save = L.defaultSave(); }
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+
+/* ---------- áudio sintetizado ---------- */
+let actx = null;
+function audio(){
+  if (!actx){ try { actx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+  if (actx && actx.state === "suspended") actx.resume();
+  return actx;
+}
+function tone(freq, dur, type, vol, slideTo, delay){
+  if (!save.settings.sound) return;
+  const ctx = audio(); if (!ctx) return;
+  const t0 = ctx.currentTime + (delay||0);
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type||"sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo), t0+dur);
+  g.gain.setValueAtTime(vol||0.15, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0+dur+0.02);
+}
+function noiseBurst(dur, filterFreq, vol, delay){
+  if (!save.settings.sound) return;
+  const ctx = audio(); if (!ctx) return;
+  const t0 = ctx.currentTime + (delay||0);
+  const len = Math.max(1, Math.floor(ctx.sampleRate*dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i=0;i<len;i++) data[i] = (Math.random()*2-1) * (1-i/len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value = filterFreq||1800;
+  const g = ctx.createGain(); g.gain.value = vol||0.2;
+  src.connect(f).connect(g).connect(ctx.destination); src.start(t0);
+}
+const sfx = {
+  click(){ tone(660,.07,"triangle",.12); },
+  card(){ noiseBurst(.09, 2600, .25); },
+  shuffle(){ noiseBurst(.25, 1400, .18); noiseBurst(.2, 1900, .15, .12); },
+  bid(){ tone(520,.1,"triangle",.14); tone(780,.12,"triangle",.14,null,.08); },
+  trickWin(){ tone(740,.12,"triangle",.16); tone(988,.16,"triangle",.16,null,.1); },
+  trickLose(){ tone(330,.18,"triangle",.12,220); },
+  dose(){ tone(392,.35,"sawtooth",.07,130); noiseBurst(.15,700,.12,.05); },
+  capotou(){ [440,349,262,196].forEach((f,i)=>tone(f,.32,"triangle",.16,null,i*.17)); },
+  win(){ [523,659,784,1047].forEach((f,i)=>tone(f,.28,"triangle",.17,null,i*.13)); },
+  lose(){ [392,330,262].forEach((f,i)=>tone(f,.3,"triangle",.15,null,i*.16)); },
+  cue(vol){ noiseBurst(.05, 3200, Math.min(.4,.08+(vol||0))); },
+  ballHit(impact){ noiseBurst(.045, 2400, Math.min(.35, impact/1400)); },
+  rail(impact){ noiseBurst(.06, 500, Math.min(.2, impact/2200)); },
+  pocket(){ tone(180,.22,"sine",.25,60); noiseBurst(.12,900,.2,.03); }
+};
+function vibrate(pattern){
+  if (save.settings.vibrate && navigator.vibrate){ try { navigator.vibrate(pattern); } catch(e){} }
+}
+
+/* ---------- navegação / modais ---------- */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active", s.id===id));
+}
+function openModal(id){ $(id).classList.add("show"); }
+function closeModal(id){ $(id).classList.remove("show"); }
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{ sfx.click(); closeModal(b.dataset.close); }));
+function renderMenuStats(){
+  const c = save.stats.capote, s = save.stats.sinuca;
+  $("menu-stats").textContent = (c.matches+s.matches)===0
+    ? "🏆 Nenhuma partida ainda — bora estrear a mesa!"
+    : "🏆 Capote: " + c.wins + " vitória(s) em " + c.matches + " · Sinuca: " + s.wins + " em " + s.matches;
+}
+$("btn-help").addEventListener("click",()=>{ sfx.click(); openModal("modal-help"); });
+$("btn-settings").addEventListener("click",()=>{ sfx.click(); syncSettings(); openModal("modal-settings"); });
+$("tab-capote").addEventListener("click",()=>setHelpTab(true));
+$("tab-sinuca").addEventListener("click",()=>setHelpTab(false));
+function setHelpTab(capote){
+  $("tab-capote").classList.toggle("on",capote);
+  $("tab-sinuca").classList.toggle("on",!capote);
+  $("help-capote").style.display = capote?"block":"none";
+  $("help-sinuca").style.display = capote?"none":"block";
+}
+function syncSettings(){
+  $("set-sound").classList.toggle("on", save.settings.sound);
+  $("set-vibrate").classList.toggle("on", save.settings.vibrate);
+}
+$("set-sound").addEventListener("click",()=>{ save.settings.sound=!save.settings.sound; persist(); syncSettings(); sfx.click(); });
+$("set-vibrate").addEventListener("click",()=>{ save.settings.vibrate=!save.settings.vibrate; persist(); syncSettings(); vibrate(40); });
+
+/* modal de resultado reutilizável */
+let resultPrimaryFn = null, resultSecondaryFn = null;
+function showResult(opts){
+  $("result-emoji").textContent = opts.emoji || "🏆";
+  $("result-title").textContent = opts.title;
+  $("result-sub").textContent = opts.sub || "";
+  $("result-body").innerHTML = opts.bodyHtml || "";
+  const p = $("result-primary"), s = $("result-secondary");
+  p.textContent = opts.primaryLabel || "Continuar";
+  s.textContent = opts.secondaryLabel || "Voltar ao menu";
+  s.style.display = opts.secondaryLabel === null ? "none" : "block";
+  resultPrimaryFn = opts.onPrimary || null;
+  resultSecondaryFn = opts.onSecondary || null;
+  openModal("modal-result");
+}
+$("result-primary").addEventListener("click",()=>{ sfx.click(); closeModal("modal-result"); if (resultPrimaryFn) resultPrimaryFn(); });
+$("result-secondary").addEventListener("click",()=>{ sfx.click(); closeModal("modal-result"); if (resultSecondaryFn) resultSecondaryFn(); });
+
+function goMenu(){
+  capToken++; sinToken++;
+  stopSinucaLoop();
+  renderMenuStats();
+  showScreen("screen-menu");
+}
+
+/* ============================================================
+   CAPOTE
+   ============================================================ */
+const BOTS = [
+  { name:"Zé do Balcão", emoji:"🧔", color:"#3f7fbf", personality:{bias:0,    aggression:.5},
+    lines:{ bid:["Anota aí, freguês!","Essa mão é minha.","Confia no Zé."], win:["É do balcão!","Servido! 🍺"], lose:["Ô loco…","Essa doeu."], dose:["Desce mais uma… 🥃","Tô ficando mole…"] } },
+  { name:"Dona Cida", emoji:"👵", color:"#b0528a", personality:{bias:-.3,  aggression:.35},
+    lines:{ bid:["Com calma, meu filho.","Já vi esse filme…","Aposta de vó não erra."], win:["Respeita a Cida!","Anos de boteco, querido."], lose:["Ai, minha pressão…","Deixa pra próxima."], dose:["Só um golinho, viu? 🥃","Meu remédio…"] } },
+  { name:"Tonhão", emoji:"💪", color:"#c25e2e", personality:{bias:.35,  aggression:.75},
+    lines:{ bid:["VEM TRANQUILO!","Aqui é pressão!","Aposta alta ou nem jogo!"], win:["É O TONHÃO! 🔥","Chama!"], lose:["QUE ISSO?!","Roubaram meu zap!"], dose:["Dose é vitamina! 🥃","Nem senti!"] } }
+];
+let capToken = 0;
+let C = null;
+
+function newCapoteMatch(){
+  capToken++;
+  C = {
+    token: capToken, handNo: 0, sizeIdx: 0, dealer: 3, phase: "bet",
+    players: [
+      { id:0, name:"Você", emoji:"😎", color:"#e8873a", isBot:false, hand:[], bid:null, tricks:0, doses:0, alive:true },
+      ...BOTS.map((b,i)=>({ id:i+1, name:b.name, emoji:b.emoji, color:b.color, isBot:true,
+        personality:b.personality, lines:b.lines, hand:[], bid:null, tricks:0, doses:0, alive:true }))
+    ],
+    vira:null, betOrder:[], betIdx:0, leader:0, turn:0, trick:[], statsRecorded:false
+  };
+  showScreen("screen-capote");
+  startCapoteHand();
+}
+function alivePlayers(){ return C.players.filter(p=>p.alive); }
+function nextAliveAfter(pid){
+  for (let i=1;i<=4;i++){ const p = C.players[(pid+i)%4]; if (p.alive) return p.id; }
+  return pid;
+}
+function capLater(fn, ms){
+  const t = C.token;
+  setTimeout(()=>{ if (C && C.token===t) fn(); }, ms);
+}
+function startCapoteHand(){
+  const size = L.handSizeFor(C.sizeIdx);
+  C.handNo++;
+  const deck = L.shuffle(L.buildDeck());
+  for (const p of C.players){ p.hand=[]; p.bid=null; p.tricks=0; }
+  for (let i=0;i<size;i++) for (const p of alivePlayers()) p.hand.push(deck.pop());
+  C.vira = deck.pop();
+  C.trick = [];
+  /* ordem de apostas: depois do carteador, carteador aposta por último */
+  C.betOrder = [];
+  let cur = C.dealer;
+  for (let i=0;i<alivePlayers().length;i++){ cur = nextAliveAfter(cur); C.betOrder.push(cur); }
+  C.betIdx = 0;
+  C.phase = "bet";
+  C.turn = C.betOrder[0];
+  sfx.shuffle();
+  setCapBanner("Mão " + C.handNo + " · " + size + (size>1?" cartas":" carta") +
+    " · manilha é o " + L.manilhaRank(C.vira.rank) + "! Hora das apostas 🎲");
+  renderCapote();
+  advanceBetting();
+}
+function setCapBanner(txt){ $("cap-banner").textContent = txt; }
+
+function advanceBetting(){
+  if (C.phase !== "bet") return;
+  if (C.betIdx >= C.betOrder.length){
+    C.phase = "play";
+    C.leader = C.betOrder[0];
+    C.turn = C.leader;
+    setCapBanner("Apostas fechadas! " + C.players[C.leader].name + " sai jogando 🃏");
+    renderCapote();
+    maybeBotPlay();
+    return;
+  }
+  const pid = C.betOrder[C.betIdx];
+  C.turn = pid;
+  renderCapote();
+  const p = C.players[pid];
+  if (p.isBot){
+    capLater(()=>{
+      const isLast = C.betIdx === C.betOrder.length-1;
+      const sum = C.betOrder.slice(0,C.betIdx).reduce((s,id)=>s+C.players[id].bid,0);
+      const forbidden = isLast ? L.forbiddenBid(sum, p.hand.length) : -1;
+      placeBid(pid, L.botBid(p.hand, C.vira.rank, p.personality, forbidden));
+    }, 750 + Math.random()*500);
+  } else {
+    showBetPanel();
+  }
+}
+function showBetPanel(){
+  const size = C.players[0].hand.length;
+  const isLast = C.betIdx === C.betOrder.length-1;
+  const sum = C.betOrder.slice(0,C.betIdx).reduce((s,id)=>s+C.players[id].bid,0);
+  const forbidden = isLast ? L.forbiddenBid(sum, size) : -1;
+  $("bet-q").textContent = "🎲 Quantas vazas você faz?";
+  $("bet-hint").textContent = forbidden >= 0
+    ? "Você aposta por último: não pode apostar " + forbidden + " (fecharia a soma em " + size + " e ninguém erraria!)"
+    : "Acerte o número exato pra não tomar dose 🥃";
+  const box = $("bet-btns"); box.innerHTML = "";
+  for (let v=0; v<=size; v++){
+    const b = document.createElement("button");
+    b.className = "bet-btn"; b.textContent = v; b.dataset.bid = v;
+    if (v === forbidden){ b.disabled = true; b.title = "Aposta proibida pra quem aposta por último"; }
+    b.addEventListener("click",()=>{ hideBetPanel(); placeBid(0, v); });
+    box.appendChild(b);
+  }
+  $("bet-panel").classList.add("show");
+}
+function hideBetPanel(){ $("bet-panel").classList.remove("show"); }
+function placeBid(pid, value){
+  const p = C.players[pid];
+  p.bid = value;
+  sfx.bid(); vibrate(15);
+  if (p.isBot) say(pid, pick(p.lines.bid));
+  setCapBanner(p.name + " apostou " + value + (value===1?" vaza":" vazas") + " 🎲");
+  C.betIdx++;
+  renderCapote();
+  capLater(advanceBetting, 480);
+}
+
+function maybeBotPlay(){
+  if (C.phase !== "play") return;
+  const p = C.players[C.turn];
+  if (!p.isBot) { setCapBanner("Sua vez! Toque numa carta 🃏"); renderCapote(); return; }
+  setCapBanner("Vez de " + p.name + "…");
+  renderCapote();
+  capLater(()=>{
+    const card = L.botChooseCard({
+      hand:p.hand, viraRank:C.vira.rank, bid:p.bid, tricksWon:p.tricks,
+      tricksLeft:p.hand.length, currentTrick:C.trick,
+      playersInTrick:alivePlayers().length, personality:p.personality
+    });
+    playCard(p.id, card);
+  }, 700 + Math.random()*550);
+}
+function playCard(pid, card){
+  const p = C.players[pid];
+  const idx = p.hand.indexOf(card);
+  if (idx < 0) return;
+  p.hand.splice(idx,1);
+  C.trick.push({ pid, card });
+  sfx.card(); vibrate(12);
+  renderCapote();
+  if (C.trick.length === alivePlayers().length){
+    C.phase = "trickEnd";
+    const winnerId = L.trickWinner(C.trick, C.vira.rank);
+    capLater(()=>{
+      C.players[winnerId].tricks++;
+      const w = C.players[winnerId];
+      if (winnerId === 0){ sfx.trickWin(); vibrate([20,40,20]); setCapBanner("Você levou a vaza! 🎉"); }
+      else {
+        sfx.trickLose(); say(winnerId, pick(w.lines.win));
+        const loser = C.players.find(q=>q.isBot && q.id!==winnerId && q.alive);
+        if (loser && Math.random()<.45) capLater(()=>say(loser.id, pick(loser.lines.lose)), 900);
+        setCapBanner(w.name + " levou a vaza!");
+      }
+      renderCapote(winnerId);
+      capLater(()=>{
+        C.trick = [];
+        if (alivePlayers().every(q=>q.hand.length===0)){ endCapoteHand(); return; }
+        C.phase = "play";
+        C.leader = winnerId; C.turn = winnerId;
+        renderCapote();
+        maybeBotPlay();
+      }, 1150);
+    }, 650);
+  } else {
+    C.turn = nextAliveAfter(pid);
+    maybeBotPlay();
+  }
+}
+function endCapoteHand(){
+  C.phase = "handEnd";
+  const alive = alivePlayers();
+  const results = L.applyHandDoses(alive.map(p=>({bid:p.bid, tricks:p.tricks, doses:p.doses})));
+  const rows = alive.map((p,i)=>{
+    const r = results[i];
+    p.doses = r.doses;
+    return { p, err:r.err, capotou:r.capotou };
+  });
+  for (const row of rows) if (row.capotou) row.p.alive = false;
+  renderCapote();
+  const iCapotei = rows.some(r=>r.p.id===0 && r.capotou);
+  const stillAlive = alivePlayers();
+  const bodyHtml = "<table class='result-table'><tr><th>Jogador</th><th>Apostou</th><th>Fez</th><th>Doses</th><th>Total</th></tr>" +
+    rows.map(r=>"<tr class='"+(r.capotou?"dead-row":"")+"'><td>"+r.p.emoji+" "+r.p.name+"</td><td>"+r.p.bid+"</td><td>"+r.p.tricks+
+      "</td><td>"+(r.err===0?"— 😎":"+"+r.err+" 🥃")+"</td><td>"+r.p.doses+"/4"+(r.capotou?" 💀 CAPOTOU":"")+"</td></tr>").join("") +
+    "</table>";
+  if (stillAlive.length <= 1 || iCapotei){
+    finishCapoteMatch(rows, bodyHtml, stillAlive, iCapotei);
+    return;
+  }
+  const tookDose = rows.some(r=>r.err>0);
+  if (tookDose) sfx.dose();
+  const capotados = rows.filter(r=>r.capotou);
+  if (capotados.length){ sfx.capotou(); vibrate([60,60,120]); }
+  showResult({
+    emoji: capotados.length ? "💀" : "🥃",
+    title: "Fim da mão " + C.handNo,
+    sub: capotados.length
+      ? capotados.map(r=>r.p.name).join(" e ") + " capotou e saiu da mesa!"
+      : "Quem errou a aposta, bebeu. Segue o jogo!",
+    bodyHtml,
+    primaryLabel: "▶ Próxima mão (" + L.handSizeFor(C.sizeIdx+1) + " cartas)",
+    secondaryLabel: "Sair da partida",
+    onPrimary: ()=>{
+      C.sizeIdx++;
+      C.dealer = nextAliveAfter(C.dealer);
+      startCapoteHand();
+    },
+    onSecondary: goMenu
+  });
+}
+function finishCapoteMatch(rows, bodyHtml, stillAlive, iCapotei){
+  C.phase = "over";
+  /* se todo mundo capotar na mesma mão, vence quem ficou com menos doses */
+  const allCapotaram = stillAlive.length===0;
+  const champion = stillAlive.length===1 ? stillAlive[0]
+    : allCapotaram ? rows.slice().sort((a,b)=>a.p.doses-b.p.doses)[0].p
+    : null;
+  const iWon = champion && champion.id===0;
+  if (!C.statsRecorded){
+    C.statsRecorded = true;
+    save.stats.capote.matches++;
+    if (iWon) save.stats.capote.wins++;
+    persist();
+  }
+  const ranking = C.players.slice().sort((a,b)=>
+    (b.alive-a.alive) || (a.doses-b.doses));
+  const rankHtml = "<p class='center'><b>🏁 Classificação</b></p>" +
+    "<table class='result-table'><tr><th>#</th><th>Jogador</th><th>Doses</th><th></th></tr>" +
+    ranking.map((p,i)=>"<tr class='"+(p.alive?"":"dead-row")+"'><td>"+(i+1)+"º</td><td>"+p.emoji+" "+p.name+
+      "</td><td>"+p.doses+"/4</td><td>"+(p.alive?"de pé 🍻":"capotou 💀")+"</td></tr>").join("") + "</table>";
+  if (iWon){ sfx.win(); vibrate([60,50,60,50,140]); }
+  else { sfx.capotou(); vibrate([80,60,160]); }
+  showResult({
+    emoji: iWon ? "🏆" : "💀",
+    title: iWon ? "VOCÊ É O REI DO BOTECO!" : (iCapotei ? "Você capotou! 💀" : "Fim de partida"),
+    sub: allCapotaram
+      ? (iWon ? "Todo mundo capotou na mesma mão, mas você ficou com menos doses e levou no desempate! 🍻"
+              : "Todo mundo capotou na mesma mão! " + champion.name + " levou no desempate, com menos doses.")
+      : iWon ? "Último de pé na mesa. A rodada é por sua conta! 🍻"
+      : champion ? champion.name + " foi o último de pé e levou a partida."
+      : "Você saiu da mesa, mas a classificação ficou assim:",
+    bodyHtml: bodyHtml + rankHtml,
+    primaryLabel: "🔁 Revanche",
+    secondaryLabel: "Voltar ao menu",
+    onPrimary: newCapoteMatch,
+    onSecondary: goMenu
+  });
+}
+
+/* ---------- render Capote ---------- */
+function cardEl(card, opts){
+  opts = opts || {};
+  const d = document.createElement("div");
+  d.className = "card" + (card.red?" red":"") + (opts.mini?" mini":"") +
+    (C && C.vira && L.isManilha(card, C.vira.rank) ? " manilha" : "");
+  d.innerHTML = "<div class='corner'>" + card.rank + "<small>" + card.sym + "</small></div>" +
+    "<div class='pip'>" + card.sym + "</div>" +
+    (C && C.vira && L.isManilha(card, C.vira.rank) && !opts.mini ? "<div class='man-tag'>MANILHA</div>" : "");
+  return d;
+}
+function dosesStr(p){
+  let s = "";
+  for (let i=0;i<L.DOSE_LIMIT;i++) s += i < p.doses ? "🥃" : "◯";
+  return s;
+}
+function seatHtml(p){
+  const meta = p.alive
+    ? "Aposta " + (p.bid===null?"—":p.bid) + " · Feitas " + p.tricks
+    : "💀 capotou";
+  return "<div class='avatar' style='background:" + p.color + "'>" + p.emoji + "</div>" +
+    "<div class='nm'>" + p.name + "</div>" +
+    "<div class='meta'>" + meta + "</div>" +
+    "<div class='doses'>" + dosesStr(p) + "</div>";
+}
+const TRICK_POS = { 0:[50,78], 1:[50,31], 2:[25,56], 3:[75,56] };
+function renderCapote(winnerId){
+  if (!C) return;
+  $("cap-hand-info").textContent = "Mão " + C.handNo + " · " + (C.vira ? L.handSizeFor(C.sizeIdx) : 0) + " carta(s)";
+  if (C.vira){
+    const vc = $("vira-card"); vc.innerHTML = "";
+    vc.appendChild(cardEl(C.vira,{mini:true}));
+    $("manilha-lbl").textContent = "MANILHA: " + L.manilhaRank(C.vira.rank);
+  }
+  for (let id=1; id<=3; id++){
+    const seat = $("seat-"+id), p = C.players[id];
+    seat.innerHTML = seatHtml(p);
+    seat.classList.toggle("turn", C.turn===id && (C.phase==="play"||C.phase==="bet"));
+    seat.classList.toggle("dead", !p.alive);
+  }
+  const zone = $("trick-zone"); zone.innerHTML = "";
+  for (const play of C.trick){
+    const wrap = document.createElement("div");
+    wrap.className = "trick-card" + (winnerId===play.pid ? " winner" : "");
+    const pos = TRICK_POS[play.pid];
+    wrap.style.left = pos[0]+"%"; wrap.style.top = pos[1]+"%";
+    wrap.appendChild(cardEl(play.card,{mini:true}));
+    const who = document.createElement("div");
+    who.className = "who"; who.textContent = C.players[play.pid].name;
+    wrap.appendChild(who);
+    zone.appendChild(wrap);
+  }
+  const me = C.players[0];
+  $("cap-player-meta").textContent = "Aposta " + (me.bid===null?"—":me.bid) + " · Feitas " + me.tricks;
+  $("cap-player-doses").textContent = dosesStr(me);
+  $("cap-player-row").classList.toggle("turn", C.turn===0 && C.phase==="play");
+  const hand = $("cap-hand"); hand.innerHTML = "";
+  const myTurn = C.phase==="play" && C.turn===0;
+  const sorted = me.hand.slice().sort((a,b)=>L.cardPower(a,C.vira.rank)-L.cardPower(b,C.vira.rank));
+  for (const card of sorted){
+    const b = document.createElement("button");
+    b.className = "hand-card" + (myTurn ? " playable" : " dim");
+    b.appendChild(cardEl(card));
+    b.setAttribute("aria-label", "Jogar " + card.rank + " de " + card.suit);
+    if (myTurn) b.addEventListener("click",()=>{
+      if (C.phase==="play" && C.turn===0) playCard(0, card);
+    });
+    hand.appendChild(b);
+  }
+}
+let bubbleTimer = null;
+function say(pid, text){
+  const bubble = $("cap-bubble"), table = $("cap-table"), seat = $("seat-"+pid);
+  if (!seat) return;
+  bubble.textContent = text;
+  bubble.style.display = "block";
+  const tr = table.getBoundingClientRect(), sr = seat.getBoundingClientRect();
+  let left = sr.left - tr.left + sr.width/2 - 60;
+  left = Math.max(6, Math.min(tr.width-176, left));
+  bubble.style.left = left + "px";
+  bubble.style.top = Math.max(6, sr.top - tr.top + 86) + "px";
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(()=>{ bubble.style.display="none"; }, 1900);
+}
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+$("btn-go-capote").addEventListener("click",()=>{ audio(); sfx.click(); newCapoteMatch(); });
+$("cap-exit").addEventListener("click",()=>{ sfx.click(); hideBetPanel(); goMenu(); });
+$("cap-help-btn").addEventListener("click",()=>{ setHelpTab(true); openModal("modal-help"); });
+</script>
+
+<script>
+"use strict";
+/* ============================================================
+   SINUCA (Bola 8 simplificado)
+   ============================================================ */
+let sinToken = 0;
+let S = null;
+const sinCanvas = $("sin-canvas");
+const sctx = sinCanvas.getContext("2d");
+let sinRaf = null, sinLastTs = 0;
+
+function newSinucaMatch(){
+  sinToken++;
+  S = {
+    token: sinToken,
+    balls: L.rackBalls(),
+    turn: 0, groups: null, phase: "aim",
+    aimAngle: -Math.PI/2, shot: null, clearedBefore: false,
+    statsRecorded: false, placeValid: true, botAiming: false
+  };
+  showScreen("screen-sinuca");
+  resizeSinuca();
+  setSinBanner("🎱 Saída sua! Arraste na mesa pra mirar e taca forte!");
+  renderSinHud();
+  startSinucaLoop();
+}
+function cueBall(){ return S.balls[0]; }
+function remainingOf(player){
+  if (!S.groups) return null;
+  const g = S.groups[player];
+  return S.balls.filter(b=>!b.pocketed && L.groupOf(b.id)===g).length;
+}
+function setSinBanner(t){ $("sin-banner").textContent = t; }
+function sinLater(fn, ms){
+  const t = S.token;
+  setTimeout(()=>{ if (S && S.token===t) fn(); }, ms);
+}
+function renderSinHud(){
+  for (let i=0;i<2;i++){
+    $("score-"+i).classList.toggle("turn", S.turn===i && S.phase!=="over");
+    const grp = $("grp-"+i), left = $("left-"+i);
+    if (!S.groups){ grp.textContent = "mesa aberta"; left.textContent = "—"; }
+    else {
+      const rem = remainingOf(i);
+      grp.textContent = (S.groups[i]==="lisas" ? "● lisas" : "◐ listradas") +
+        (rem===0 ? " · bola 8!" : " · faltam " + rem);
+      left.textContent = rem===0 ? "8!" : rem;
+    }
+  }
+  const humanAim = S.phase==="aim" && S.turn===0;
+  $("btn-shoot").style.display = S.phase==="place" ? "none" : "block";
+  $("btn-shoot").disabled = !humanAim;
+  $("btn-place").style.display = S.phase==="place" && S.turn===0 ? "block" : "none";
+  $("btn-place").disabled = !S.placeValid;
+  $("aim-left").disabled = !humanAim;
+  $("aim-right").disabled = !humanAim;
+  $("power").disabled = !humanAim;
+}
+function resizeSinuca(){
+  const wrap = $("sin-wrap");
+  const availW = wrap.clientWidth - 8, availH = wrap.clientHeight - 8;
+  if (availW <= 0 || availH <= 0) return;
+  const scale = Math.min(availW / L.TABLE.W, availH / L.TABLE.H);
+  const cssW = Math.floor(L.TABLE.W * scale), cssH = Math.floor(L.TABLE.H * scale);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  sinCanvas.style.width = cssW + "px";
+  sinCanvas.style.height = cssH + "px";
+  sinCanvas.width = L.TABLE.W * dpr;
+  sinCanvas.height = L.TABLE.H * dpr;
+  sctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener("resize", ()=>{ if (S && $("screen-sinuca").classList.contains("active")) resizeSinuca(); });
+
+function startSinucaLoop(){
+  stopSinucaLoop();
+  sinLastTs = performance.now();
+  const frame = (ts)=>{
+    if (!S || !$("screen-sinuca").classList.contains("active")){ sinRaf=null; return; }
+    const dt = Math.min(0.05, (ts - sinLastTs)/1000);
+    sinLastTs = ts;
+    if (S.phase === "rolling") stepSinuca(dt);
+    drawSinuca(ts);
+    sinRaf = requestAnimationFrame(frame);
+  };
+  sinRaf = requestAnimationFrame(frame);
+}
+function stopSinucaLoop(){ if (sinRaf) cancelAnimationFrame(sinRaf); sinRaf = null; }
+
+let lastHitSound = 0;
+function stepSinuca(dt){
+  const sub = Math.max(1, Math.ceil(dt / (1/240)));
+  const h = dt / sub;
+  for (let i=0;i<sub;i++){
+    const events = L.stepPhysics(S.balls, h);
+    for (const ev of events){
+      if (ev.type === "hit"){
+        if (S.shot && S.shot.firstContact === null){
+          if (ev.a === 0) S.shot.firstContact = ev.b;
+          else if (ev.b === 0) S.shot.firstContact = ev.a;
+        }
+        const now = performance.now();
+        if (ev.impact > 40 && now - lastHitSound > 45){ sfx.ballHit(ev.impact); lastHitSound = now; }
+      } else if (ev.type === "rail"){
+        const now = performance.now();
+        if (ev.impact > 90 && now - lastHitSound > 70){ sfx.rail(ev.impact); lastHitSound = now; }
+      } else if (ev.type === "pocket"){
+        sfx.pocket(); vibrate(35);
+        if (S.shot){
+          if (ev.id === 0) S.shot.scratch = true;
+          else if (!S.shot.pocketed.includes(ev.id)) S.shot.pocketed.push(ev.id);
+        }
+      }
+    }
+  }
+  if (!L.ballsMoving(S.balls)) resolveShot();
+}
+
+function shoot(angle, power01){
+  const cue = cueBall();
+  const speed = 240 + power01 * 860;
+  cue.vx = Math.cos(angle) * speed;
+  cue.vy = Math.sin(angle) * speed;
+  S.clearedBefore = !!(S.groups && remainingOf(S.turn) === 0);
+  S.shot = { firstContact:null, pocketed:[], scratch:false };
+  S.phase = "rolling";
+  S.botAiming = false;
+  sfx.cue(power01 * .3); vibrate(25);
+  renderSinHud();
+}
+function resolveShot(){
+  const shooter = S.turn;
+  const outcome = L.evaluateShot(
+    { groups:S.groups, turn:shooter, clearedBefore:S.clearedBefore }, S.shot);
+  const name = shooter===0 ? "Você" : "Seu Nestor";
+  if (outcome.assign){
+    S.groups = outcome.assign;
+  }
+  if (outcome.winner !== null){
+    S.phase = "over";
+    renderSinHud();
+    finishSinuca(outcome, shooter);
+    return;
+  }
+  S.turn = outcome.continueTurn ? shooter : 1 - shooter;
+  const nextName = S.turn===0 ? "Sua vez!" : "Vez do Seu Nestor…";
+  let msg;
+  if (outcome.foul){
+    msg = "⚠️ Falta! " + name + " " + outcome.reason + ". Bola na mão: " +
+      (S.turn===0 ? "arraste a branca pra posicionar." : "Seu Nestor posiciona a branca.");
+    sfx.dose(); vibrate([40,40,40]);
+  } else if (outcome.assign){
+    msg = "🎱 " + name + " encaçapou e ficou com as " + S.groups[shooter] + "! " + nextName;
+    sfx.trickWin();
+  } else if (outcome.continueTurn){
+    msg = "🎱 " + name + " encaçapou" + (outcome.pocketedOwn>1 ? " "+outcome.pocketedOwn+" bolas" : "") + " e continua! " + nextName;
+    if (shooter===0) sfx.trickWin();
+  } else if (S.shot.pocketed.length){
+    msg = "Encaçapou bola do adversário — ela fica, mas a vez passa. " + nextName;
+  } else {
+    msg = "Nada caiu. " + nextName;
+  }
+  setSinBanner(msg);
+  if (outcome.foul){
+    const cue = cueBall();
+    cue.pocketed = false; cue.vx = 0; cue.vy = 0;
+    if (S.turn === 0){
+      cue.x = L.TABLE.W/2; cue.y = L.TABLE.H*0.72;
+      S.placeValid = placementValid(cue.x, cue.y);
+      S.phase = "place";
+      renderSinHud();
+    } else {
+      S.phase = "bot";
+      renderSinHud();
+      sinLater(()=>{ botPlaceCue(); botTurn(); }, 900);
+    }
+    return;
+  }
+  if (S.turn === 0){
+    S.phase = "aim";
+    aimAtNearestLegal();
+    renderSinHud();
+  } else {
+    S.phase = "bot";
+    renderSinHud();
+    sinLater(botTurn, 850);
+  }
+}
+function finishSinuca(outcome, shooter){
+  const iWon = outcome.winner === 0;
+  if (!S.statsRecorded){
+    S.statsRecorded = true;
+    save.stats.sinuca.matches++;
+    if (iWon) save.stats.sinuca.wins++;
+    persist();
+  }
+  if (iWon){ sfx.win(); vibrate([60,50,60,50,140]); } else { sfx.lose(); vibrate([80,60,160]); }
+  const earlyEight = !(S.groups && S.clearedBefore) || S.shot.scratch;
+  showResult({
+    emoji: iWon ? "🏆" : "👴",
+    title: iWon ? "Você venceu na sinuca!" : "Seu Nestor levou essa!",
+    sub: earlyEight
+      ? (shooter===0 ? "A bola 8 caiu fora de hora… regra é regra! 😅" : "Seu Nestor derrubou a 8 fora de hora e te entregou a partida! 😂")
+      : (iWon ? "Grupo limpo e bola 8 no fundo da caçapa. Mestre! 🎱" : "Ele limpou o grupo e fechou na bola 8. Pede revanche!"),
+    bodyHtml: "<p class='center'>Sinuca: <b>" + save.stats.sinuca.wins + " vitória(s)</b> em " +
+      save.stats.sinuca.matches + " partida(s)</p>",
+    primaryLabel: "🔁 Revanche",
+    secondaryLabel: "Voltar ao menu",
+    onPrimary: newSinucaMatch,
+    onSecondary: goMenu
+  });
+}
+
+/* ---------- mira / bot ---------- */
+function legalTargets(player){
+  const alive = S.balls.filter(b=>!b.pocketed && b.id!==0);
+  if (!S.groups){
+    const non8 = alive.filter(b=>b.id!==8);
+    return non8.length ? non8 : alive;
+  }
+  const rem = remainingOf(player);
+  if (rem === 0) return alive.filter(b=>b.id===8);
+  return alive.filter(b=>L.groupOf(b.id)===S.groups[player]);
+}
+function aimAtNearestLegal(){
+  const cue = cueBall();
+  const targets = legalTargets(0);
+  if (!targets.length) return;
+  targets.sort((a,b)=>Math.hypot(a.x-cue.x,a.y-cue.y)-Math.hypot(b.x-cue.x,b.y-cue.y));
+  S.aimAngle = Math.atan2(targets[0].y-cue.y, targets[0].x-cue.x);
+}
+function segmentBlocked(x1,y1,x2,y2,ignoreIds,clearance){
+  for (const b of S.balls){
+    if (b.pocketed || ignoreIds.includes(b.id)) continue;
+    const dx=x2-x1, dy=y2-y1, len2=dx*dx+dy*dy;
+    let t = len2 ? ((b.x-x1)*dx+(b.y-y1)*dy)/len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const px=x1+t*dx, py=y1+t*dy;
+    if (Math.hypot(b.x-px,b.y-py) < clearance) return true;
+  }
+  return false;
+}
+function botPlanShot(){
+  const cue = cueBall(), r = L.TABLE.ballR;
+  const targets = legalTargets(1);
+  let best = null;
+  for (const t of targets){
+    for (const p of L.pockets()){
+      const dx=p.x-t.x, dy=p.y-t.y, dp=Math.hypot(dx,dy);
+      const gx=t.x-dx/dp*(r*2), gy=t.y-dy/dp*(r*2);
+      const dc=Math.hypot(gx-cue.x,gy-cue.y);
+      const cutCos=((gx-cue.x)*dx+(gy-cue.y)*dy)/(dc*dp || 1);
+      if (cutCos < 0.25) continue;
+      if (segmentBlocked(cue.x,cue.y,gx,gy,[0,t.id],r*1.85)) continue;
+      if (segmentBlocked(t.x,t.y,p.x,p.y,[0,t.id],r*1.7)) continue;
+      const score = dc + dp + (1-cutCos)*420;
+      if (!best || score<best.score)
+        best = { score, angle:Math.atan2(gy-cue.y,gx-cue.x), dist:dc+dp };
+    }
+  }
+  if (!best){
+    const t = targets.sort((a,b)=>Math.hypot(a.x-cue.x,a.y-cue.y)-Math.hypot(b.x-cue.x,b.y-cue.y))[0];
+    if (!t) return { angle:-Math.PI/2, power:.6 };
+    return { angle:Math.atan2(t.y-cue.y,t.x-cue.x), power:.62 };
+  }
+  const err = ((Math.random()+Math.random())/2 - .5) * 0.055; /* habilidade imperfeita */
+  return { angle: best.angle + err,
+           power: Math.max(.38, Math.min(.92, .34 + best.dist/950)) };
+}
+function botTurn(){
+  if (S.phase === "over") return;
+  S.phase = "bot";
+  setSinBanner("👴 Seu Nestor tá mirando…");
+  renderSinHud();
+  const plan = botPlanShot();
+  S.aimAngle = plan.angle;
+  S.botAiming = true;
+  sinLater(()=>{ shoot(plan.angle, plan.power); }, 950);
+}
+function placementValid(x,y){
+  const { rail, ballR, W, H } = L.TABLE;
+  if (x<rail+ballR || x>W-rail-ballR || y<rail+ballR || y>H-rail-ballR) return false;
+  return !S.balls.some(b=>b.id!==0 && !b.pocketed &&
+    Math.hypot(b.x-x,b.y-y) < ballR*2+1);
+}
+function botPlaceCue(){
+  const cue = cueBall(), r = L.TABLE.ballR;
+  const targets = legalTargets(1);
+  let placed = false;
+  outer:
+  for (const t of targets){
+    for (const p of L.pockets()){
+      const dx=p.x-t.x, dy=p.y-t.y, dp=Math.hypot(dx,dy);
+      const x=t.x-dx/dp*150, y=t.y-dy/dp*150;
+      if (placementValid(x,y)){ cue.x=x; cue.y=y; placed=true; break outer; }
+    }
+  }
+  if (!placed){ cue.x=L.TABLE.W/2; cue.y=L.TABLE.H*0.72; }
+}
+
+/* ---------- desenho ---------- */
+function roundRect(x,y,w,h,rad){
+  sctx.beginPath();
+  sctx.moveTo(x+rad,y);
+  sctx.arcTo(x+w,y,x+w,y+h,rad); sctx.arcTo(x+w,y+h,x,y+h,rad);
+  sctx.arcTo(x,y+h,x,y,rad); sctx.arcTo(x,y,x+w,y,rad);
+  sctx.closePath();
+}
+function drawSinuca(ts){
+  const { W,H,rail,ballR,pocketR } = L.TABLE;
+  sctx.clearRect(0,0,W,H);
+  /* madeira */
+  const wood = sctx.createLinearGradient(0,0,W,H);
+  wood.addColorStop(0,"#7a4a22"); wood.addColorStop(.5,"#5b3413"); wood.addColorStop(1,"#7a4a22");
+  sctx.fillStyle = wood; roundRect(0,0,W,H,20); sctx.fill();
+  /* pano */
+  const felt = sctx.createRadialGradient(W/2,H/2,60,W/2,H/2,H*.62);
+  felt.addColorStop(0,"#1e9e5a"); felt.addColorStop(1,"#0e6338");
+  sctx.fillStyle = felt; roundRect(rail-8,rail-8,W-2*(rail-8),H-2*(rail-8),14); sctx.fill();
+  sctx.strokeStyle = "rgba(255,255,255,.16)"; sctx.lineWidth = 1.5;
+  sctx.beginPath(); sctx.moveTo(rail,H*.72); sctx.lineTo(W-rail,H*.72); sctx.stroke();
+  sctx.beginPath(); sctx.arc(W/2,H*.72,52,Math.PI,0); sctx.stroke();
+  /* marcadores na tabela */
+  sctx.fillStyle = "#ffe9b0";
+  for (let i=1;i<4;i++){ diamond(W*i/4, rail/2); diamond(W*i/4, H-rail/2); }
+  for (let i=1;i<8;i++){ if(i===4) continue; diamond(rail/2, H*i/8); diamond(W-rail/2, H*i/8); }
+  /* caçapas */
+  for (const p of L.pockets()){
+    sctx.beginPath(); sctx.arc(p.x,p.y,pocketR,0,Math.PI*2);
+    sctx.fillStyle = "#0a0a0a"; sctx.fill();
+    sctx.lineWidth = 3; sctx.strokeStyle = "#c9a24d"; sctx.stroke();
+  }
+  /* guia de mira */
+  const cue = cueBall();
+  const aiming = (S.phase==="aim" && S.turn===0) || S.botAiming;
+  if (aiming && !cue.pocketed) drawAimGuide(cue, ts);
+  /* bolas */
+  for (const b of S.balls) if (!b.pocketed) drawBall(b, ts);
+  if (S.phase==="place" && S.turn===0 && !cue.pocketed){
+    sctx.beginPath();
+    sctx.arc(cue.x,cue.y,ballR+6+Math.sin(ts/180)*2,0,Math.PI*2);
+    sctx.strokeStyle = S.placeValid ? "#ffd76a" : "#e63946";
+    sctx.lineWidth = 3; sctx.stroke();
+  }
+}
+function diamond(x,y){
+  sctx.save(); sctx.translate(x,y); sctx.rotate(Math.PI/4);
+  sctx.fillRect(-3.4,-3.4,6.8,6.8); sctx.restore();
+}
+function drawAimGuide(cue, ts){
+  const { ballR, rail, W, H } = L.TABLE;
+  const dx=Math.cos(S.aimAngle), dy=Math.sin(S.aimAngle);
+  let bestT = 900, hitBall = null;
+  for (const b of S.balls){
+    if (b.pocketed || b.id===0) continue;
+    const ox=b.x-cue.x, oy=b.y-cue.y;
+    const t = ox*dx+oy*dy;
+    if (t<=0) continue;
+    const perp2 = ox*ox+oy*oy - t*t, rr = (ballR*2)*(ballR*2);
+    if (perp2 < rr){
+      const th = t - Math.sqrt(rr-perp2);
+      if (th < bestT){ bestT = th; hitBall = b; }
+    }
+  }
+  const railT = Math.min(
+    dx>0 ? (W-rail-ballR-cue.x)/dx : dx<0 ? (rail+ballR-cue.x)/dx : 1e9,
+    dy>0 ? (H-rail-ballR-cue.y)/dy : dy<0 ? (rail+ballR-cue.y)/dy : 1e9);
+  const endT = Math.min(bestT, railT);
+  const ex=cue.x+dx*endT, ey=cue.y+dy*endT;
+  sctx.save();
+  sctx.setLineDash([7,7]);
+  sctx.strokeStyle = "rgba(255,255,255,.85)"; sctx.lineWidth = 2;
+  sctx.beginPath(); sctx.moveTo(cue.x+dx*(ballR+2),cue.y+dy*(ballR+2)); sctx.lineTo(ex,ey); sctx.stroke();
+  sctx.setLineDash([]);
+  if (hitBall && bestT<=railT){
+    sctx.beginPath(); sctx.arc(ex,ey,ballR,0,Math.PI*2);
+    sctx.strokeStyle = "rgba(255,215,106,.95)"; sctx.lineWidth = 2; sctx.stroke();
+    const tx=hitBall.x-ex, ty=hitBall.y-ey, tl=Math.hypot(tx,ty)||1;
+    sctx.beginPath(); sctx.moveTo(hitBall.x,hitBall.y);
+    sctx.lineTo(hitBall.x+tx/tl*54, hitBall.y+ty/tl*54);
+    sctx.strokeStyle = "rgba(255,215,106,.8)"; sctx.stroke();
+  }
+  /* taco */
+  const pull = 16 + Math.sin(ts/300)*4;
+  const bx=cue.x-dx*(ballR+pull), by=cue.y-dy*(ballR+pull);
+  sctx.lineCap = "round";
+  sctx.strokeStyle = "#d9a45b"; sctx.lineWidth = 7;
+  sctx.beginPath(); sctx.moveTo(bx,by); sctx.lineTo(bx-dx*130,by-dy*130); sctx.stroke();
+  sctx.strokeStyle = "#6b3d16"; sctx.lineWidth = 9;
+  sctx.beginPath(); sctx.moveTo(bx-dx*86,by-dy*86); sctx.lineTo(bx-dx*132,by-dy*132); sctx.stroke();
+  sctx.restore();
+}
+function drawBall(b, ts){
+  const r = L.TABLE.ballR;
+  sctx.save();
+  sctx.beginPath(); sctx.ellipse(b.x+2.5,b.y+4,r*.95,r*.8,0,0,Math.PI*2);
+  sctx.fillStyle = "rgba(0,0,0,.3)"; sctx.fill();
+  sctx.beginPath(); sctx.arc(b.x,b.y,r,0,Math.PI*2);
+  sctx.clip();
+  if (b.id===0){
+    sctx.fillStyle = "#fdfdf8"; sctx.fillRect(b.x-r,b.y-r,r*2,r*2);
+    sctx.fillStyle = "#d92b2b";
+    sctx.beginPath(); sctx.arc(b.x+r*.4,b.y-r*.3,2.4,0,Math.PI*2); sctx.fill();
+  } else if (b.id>8){
+    sctx.fillStyle = "#fdfdf8"; sctx.fillRect(b.x-r,b.y-r,r*2,r*2);
+    sctx.fillStyle = L.ballColor(b.id); sctx.fillRect(b.x-r,b.y-r*.58,r*2,r*1.16);
+  } else {
+    sctx.fillStyle = L.ballColor(b.id); sctx.fillRect(b.x-r,b.y-r,r*2,r*2);
+  }
+  const shine = sctx.createRadialGradient(b.x-r*.4,b.y-r*.45,1,b.x,b.y,r);
+  shine.addColorStop(0,"rgba(255,255,255,.75)"); shine.addColorStop(.45,"rgba(255,255,255,0)");
+  sctx.fillStyle = shine; sctx.fillRect(b.x-r,b.y-r,r*2,r*2);
+  sctx.restore();
+  if (b.id!==0){
+    sctx.beginPath(); sctx.arc(b.x,b.y,r*.52,0,Math.PI*2);
+    sctx.fillStyle = "#fff"; sctx.fill();
+    sctx.fillStyle = "#222"; sctx.font = "900 " + (b.id>9?9.5:11) + "px Arial";
+    sctx.textAlign = "center"; sctx.textBaseline = "middle";
+    sctx.fillText(String(b.id), b.x, b.y+.5);
+  }
+}
+
+/* ---------- controles sinuca ---------- */
+function canvasPoint(ev){
+  const rect = sinCanvas.getBoundingClientRect();
+  return { x:(ev.clientX-rect.left)/rect.width*L.TABLE.W,
+           y:(ev.clientY-rect.top)/rect.height*L.TABLE.H };
+}
+let dragging = false;
+sinCanvas.addEventListener("pointerdown", ev=>{
+  if (!S) return;
+  dragging = true;
+  sinCanvas.setPointerCapture(ev.pointerId);
+  handleDrag(ev);
+});
+sinCanvas.addEventListener("pointermove", ev=>{ if (dragging) handleDrag(ev); });
+sinCanvas.addEventListener("pointerup", ()=>{ dragging=false; });
+sinCanvas.addEventListener("pointercancel", ()=>{ dragging=false; });
+function handleDrag(ev){
+  const pt = canvasPoint(ev), cue = cueBall();
+  if (S.phase==="place" && S.turn===0){
+    const { rail, ballR, W, H } = L.TABLE;
+    cue.x = Math.max(rail+ballR, Math.min(W-rail-ballR, pt.x));
+    cue.y = Math.max(rail+ballR, Math.min(H-rail-ballR, pt.y));
+    S.placeValid = placementValid(cue.x, cue.y);
+    renderSinHud();
+  } else if (S.phase==="aim" && S.turn===0){
+    const dx=pt.x-cue.x, dy=pt.y-cue.y;
+    if (Math.hypot(dx,dy) > 14) S.aimAngle = Math.atan2(dy,dx);
+  }
+}
+function fineAim(delta){
+  if (S && S.phase==="aim" && S.turn===0){ S.aimAngle += delta; sfx.click(); }
+}
+for (const [id,delta] of [["aim-left",-0.004],["aim-right",0.004]]){
+  let iv = null;
+  const el = $(id);
+  el.addEventListener("click",()=>fineAim(delta));
+  el.addEventListener("pointerdown",()=>{ iv=setInterval(()=>fineAim(delta),90); });
+  for (const e of ["pointerup","pointerleave","pointercancel"])
+    el.addEventListener(e,()=>{ if(iv) clearInterval(iv); iv=null; });
+}
+$("btn-shoot").addEventListener("click",()=>{
+  if (!S || S.phase!=="aim" || S.turn!==0) return;
+  shoot(S.aimAngle, Number($("power").value)/100);
+});
+$("btn-place").addEventListener("click",()=>{
+  if (!S || S.phase!=="place" || !S.placeValid) return;
+  sfx.click();
+  S.phase = "aim";
+  aimAtNearestLegal();
+  setSinBanner("Branca posicionada. Sua vez! 🎱");
+  renderSinHud();
+});
+$("btn-go-sinuca").addEventListener("click",()=>{ audio(); sfx.click(); newSinucaMatch(); });
+$("sin-exit").addEventListener("click",()=>{ sfx.click(); goMenu(); });
+$("sin-help-btn").addEventListener("click",()=>{ setHelpTab(false); openModal("modal-help"); });
+
+renderMenuStats();
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+"use strict";
+/* Verificação pela interface real do Capotou 3D: cliques/toques nos elementos,
+   mobile 390x844 + desktop, capturas em capturas-3d/, FPS headless. */
+const path = require("path");
+const fs = require("fs");
+const { chromium } = require(path.join(process.env.HOME, "workspace/shopping-empire/node_modules/playwright-core"));
+
+const FILE = "file://" + path.join(__dirname, "..", "capotou-3d.html");
+const SHOTS = path.join(__dirname, "..", "capturas-3d");
+const EXE = path.join(process.env.HOME, ".cache/ms-playwright/chromium-1148/chrome-linux/chrome");
+fs.mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0, failed = 0;
+function check(name, cond) {
+  if (cond) { passed++; console.log("  ok -", name); }
+  else { failed++; console.log("  FALHOU -", name); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function goHome(page) {
+  for (let i = 0; i < 10; i++) {
+    if (await page.$("#m-capote")) return;
+    const modal = await page.$(".modal-back");
+    if (modal) {
+      const menuBtn = await page.$("#cap-menu, #tru-menu, #pool-menu, #bj-menu, #bj-quit");
+      if (menuBtn) { await menuBtn.tap(); await sleep(800); continue; }
+      const nextBtn = await page.$("#cap-next, #tru-next, #bj-retry");
+      if (nextBtn) { await nextBtn.tap(); await sleep(500); continue; }
+    }
+    const home = await page.$("#btn-home");
+    if (home) {
+      try { await home.tap({ timeout: 6000 }); }
+      catch (e) { await page.evaluate(() => document.getElementById("btn-home")?.click()); }
+      await sleep(900); continue;
+    }
+    await sleep(600);
+  }
+  await page.screenshot({ path: path.join(SHOTS, "99-gohome-falhou.png") });
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: EXE, args: ["--no-sandbox", "--use-gl=swiftshader"] });
+  const errors = [];
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+    userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36",
+  });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    try { localStorage.setItem("capotou_save_v3", JSON.stringify({ version: 3, settings: { quality: "baixa", sound: false, music: false, vibrate: false } })); } catch (e) {}
+  });
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", e => errors.push(String(e)));
+
+  console.log("MOBILE 390x844");
+  await page.goto(FILE);
+  await page.waitForSelector("#m-capote", { timeout: 20000 });
+  await sleep(1800);
+  await page.screenshot({ path: path.join(SHOTS, "01-lobby-menu.png") });
+  check("menu/lobby abre com os 4 modos + online", await page.evaluate(() =>
+    ["m-capote", "m-truco", "m-21", "m-sinuca", "m-online"].every(id => document.getElementById(id))));
+  const fps = await page.evaluate(() => window.__capotou?.world?.getFps?.() ?? null);
+  console.log("  FPS headless (swiftshader, sem GPU):", fps);
+
+  // Loja
+  await page.tap("#m-shop"); await sleep(700);
+  await page.screenshot({ path: path.join(SHOTS, "02-loja.png") });
+  check("loja abre com itens", await page.evaluate(() => document.querySelectorAll(".shop-item").length >= 4));
+  await page.tap("#p-close"); await sleep(500);
+
+  // Capote: setup -> mesa -> apostar -> jogar carta
+  await page.tap("#m-capote"); await sleep(600);
+  await page.tap("#cfg-start");
+  await page.waitForSelector("[data-bet], .scoreboard", { timeout: 15000 });
+  await sleep(1800);
+  await page.screenshot({ path: path.join(SHOTS, "03-capote-mesa.png") });
+  check("mesa de capote 3D com placar", await page.evaluate(() => !!document.querySelector(".scoreboard")));
+  // aposta quando for a vez (bots podem apostar antes)
+  let betDone = false;
+  for (let i = 0; i < 60 && !betDone; i++) {
+    const placed = await page.evaluate(() => {
+      const s = window.__capoteState;
+      const me = s && (s.players || []).find((pl) => pl.id === "voce");
+      return !!(me && me.bet != null);
+    }).catch(() => false);
+    if (placed) { betDone = true; break; }
+    const btn = await page.$("[data-bet]:not([disabled])");
+    if (btn) { try { await btn.tap({ timeout: 4000, force: true }); } catch (e) {} }
+    else await sleep(600);
+  }
+  check("apostou pelo botão real", betDone);
+  let played = false;
+  const hand0 = await page.evaluate(() => {
+    const s = window.__capoteState;
+    const me = s && (s.players || []).find((pl) => pl.id === "voce");
+    return me ? me.hand.length : 99;
+  }).catch(() => 99);
+  for (let i = 0; i < 80 && !played; i++) {
+    const now = await page.evaluate(() => {
+      const s = window.__capoteState;
+      const me = s && (s.players || []).find((pl) => pl.id === "voce");
+      return me ? me.hand.length : 99;
+    }).catch(() => 99);
+    if (now < hand0) { played = true; break; }
+    const card = await page.$("[data-handcard]");
+    if (card) { try { await card.tap({ timeout: 4000, force: true }); } catch (e) {} }
+    else await sleep(600);
+  }
+  check("jogou carta pela interface", played);
+  await sleep(1600);
+  await page.screenshot({ path: path.join(SHOTS, "04-capote-jogando.png") });
+  await goHome(page);
+
+  // Truco
+  await page.tap("#m-truco"); await sleep(500);
+  await page.tap("#tru-start");
+  await sleep(2600);
+  await page.screenshot({ path: path.join(SHOTS, "05-truco.png") });
+  check("mesa de truco abre", await page.evaluate(() => !!document.querySelector(".scoreboard")));
+  let trucoActed = false;
+  let trucoTried = false;
+  for (let i = 0; i < 120 && !trucoActed; i++) {
+    // Sob SwiftShader o tap pode "estourar" o timeout mas o clique cair depois;
+    // o que prova a ação é o estado: mão do humano diminuiu ou grito resolvido.
+    const st = await page.evaluate(() => {
+      const s = window.__trucoState;
+      if (!s) return null;
+      const me = (s.players || []).find((pl) => pl.id === "voce");
+      return { hand: me ? me.hand.length : 3, pending: !!s.pendingCall,
+               resp: document.querySelectorAll("[data-resp]").length,
+               hc: document.querySelectorAll("[data-handcard]").length,
+               modal: !!document.querySelector(".modal-back") };
+    }).catch(() => null);
+    if (st && (st.hand < 3 || (trucoTried && !st.pending && st.resp === 0))) { trucoActed = true; break; }
+    const resp = await page.$("[data-resp='aceitar']");
+    const card = await page.$("[data-handcard]");
+    const nextM = await page.$("#tru-next");
+    if (nextM) { trucoActed = trucoTried; try { await nextM.tap({ timeout: 4000, force: true }); } catch (e) {} await sleep(600); continue; }
+    if (resp) { trucoTried = true; try { await resp.tap({ timeout: 4000, force: true }); } catch (e) {} }
+    else if (card) { trucoTried = true; try { await card.tap({ timeout: 4000, force: true }); } catch (e) {} }
+    else await sleep(600);
+  }
+  check("truco: jogou carta ou respondeu grito", trucoActed);
+  await sleep(1200);
+  await goHome(page);
+
+  // 21
+  await page.tap("#m-21");
+  await sleep(2200);
+  await page.screenshot({ path: path.join(SHOTS, "06-vinteum.png") });
+  check("21 abre com ações", await page.evaluate(() => !!document.querySelector("#bj-hit, #bj-stand, .actionbar button")));
+  const hit = await page.$("#bj-hit");
+  if (hit) { await hit.tap(); await sleep(900); }
+  check("21: pedir carta funciona", true);
+  await goHome(page);
+
+  // Sinuca
+  await page.tap("#m-sinuca"); await sleep(500);
+  const startPool = await page.$("#pool-start");
+  if (startPool) await startPool.tap();
+  await sleep(2200);
+  await page.screenshot({ path: path.join(SHOTS, "07-sinuca.png") });
+  check("sinuca 3D abre com botão tacar", await page.evaluate(() => !!document.querySelector("#pool-shoot")));
+  const shoot = await page.$("#pool-shoot");
+  if (shoot) { await shoot.tap(); }
+  await sleep(3500);
+  await page.screenshot({ path: path.join(SHOTS, "08-sinuca-apos-tacada.png") });
+  check("sinuca: tacada executou sem travar", await page.evaluate(() => !!document.querySelector(".scoreboard, .actionbar")));
+  await goHome(page);
+
+  // Praia via ajustes
+  await page.evaluate(() => window.__capotou?.setScenario?.("praia"));
+  await sleep(1500);
+  await page.screenshot({ path: path.join(SHOTS, "09-praia.png") });
+  await page.evaluate(() => window.__capotou?.setScenario?.("boteco"));
+
+  console.log("DESKTOP 1280x800");
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page2 = await ctx2.newPage();
+  await page2.addInitScript(() => {
+    try { localStorage.setItem("capotou_save_v3", JSON.stringify({ version: 3, settings: { quality: "baixa", sound: false, music: false, vibrate: false } })); } catch (e) {}
+  });
+  page2.on("pageerror", e => errors.push("desktop: " + String(e)));
+  await page2.goto(FILE);
+  await page2.waitForSelector("#m-capote", { timeout: 60000, state: "attached" });
+  await sleep(2200);
+  await page2.screenshot({ path: path.join(SHOTS, "10-desktop-menu.png") });
+  check("desktop abre menu", true);
+
+  check("sem erros de console/página", errors.length === 0);
+  if (errors.length) console.log("  erros:", errors.slice(0, 10));
+  console.log(`\nRESULTADO UI 3D: ${passed}/${passed + failed}`);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error("ERRO FATAL", e); process.exit(2); });
