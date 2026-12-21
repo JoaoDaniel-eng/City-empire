@@ -54,13 +54,23 @@ Vizinho (revela a escondida). Recompensa em tampinhas por duelo + bônus
 por vidas restantes ao fechar a noite.
 
 ### 🎱 Sinuca 3D (bola 8 simplificada + treino livre)
-Mesa 3D, mira arrastando com guia e bola fantasma, força e ajuste fino,
-taco animado, física própria (colisões, tabelas, caçapas). Regras
-declaradas: mesa aberta define lisas×listradas, continua ao encaçapar do
-grupo, faltas (branca, sem contato, grupo errado primeiro) dão bola na
-mão reposicionável, bola 8 por último (cedo = perde). Bot Seu Nestor mira
-de verdade (bola fantasma) com erro imperfeito. Sem regra de tabela após
-contato e sem anunciar caçapa da 8 (simplificações declaradas).
+Mesa profissional 3D (feltro com trama, madeira com veios, borrachas com
+perfil, caçapas profundas com mandíbula, luminária sobre a mesa) e bolas
+de resina polida numeradas com reflexo de ambiente. Física realista de
+bola sólida: timestep fixo de 480 Hz independente de FPS, conservação de
+momento, restituição bola-bola 0,96 e tabela 0,75, atrito em dois regimes
+(deslizamento → rolamento), efeito completo (follow/draw/english pelo
+ponto de contato no seletor da branca), throw, efeito de tabela e
+caçapas com boca — mesa física e visual alinhadas numa escala única.
+Mira com previsão do mesmo modelo físico (trajetória da branca e do alvo,
+bola fantasma no contato, assistências desligáveis), câmera de tacada
+atrás da branca + 1ª/3ª pessoa, superior, livre e fixa, taco detalhado
+sincronizado (a física começa no contato visual) e Seu Nestor presente
+na mesa mirando visível. Regras declaradas: mesa aberta define
+lisas×listradas, continua ao encaçapar do grupo, faltas (branca, sem
+contato, grupo errado primeiro) dão bola na mão validada, bola 8 por
+último (cedo, com falta ou com scratch = perde). Sem regra de tabela
+após contato e sem anunciar caçapa da 8 (simplificações declaradas).
 
 ### 🌐 Online com amigos (Capote por código)
 Servidor Node próprio em `servidor/` (WebSocket RFC 6455 sem dependências),
@@ -72,14 +82,19 @@ Protocolo completo em `servidor/PROTOCOLO.md`.
 
 ## Progressão e cenários
 - **Tampinhas** 🍾: moeda única ganha jogando (vitória rende mais),
-  recompensa idempotente (nunca paga 2×). Loja só cosmética: versos de
-  carta, feltros, cenários, emotes — sem vantagem, sem dinheiro real.
+  recompensa idempotente (nunca paga 2×, inclusive online com id de
+  partida do servidor). Loja só cosmética: versos de carta, feltros,
+  mesas e tacos de sinuca, cenários (boteco/praia/festa junina) e pacotes
+  de emotes — todos com efeito visual real, sem vantagem nem dinheiro real.
 - **Cenários**: boteco detalhado (balcão, garrafas, neon, luminárias,
   ventilador, bandeirinhas) e **quiosque na praia** (guarda-sol, palmeiras,
   mar) — cosmético na loja; nos Ajustes dá pra visitar nesta sessão.
 - Perfil (nome/cor), conquistas, estatísticas por modo, ajuda de cada modo.
-- Qualidade gráfica Baixa/Média/Alta/Automática (por FPS), som, música
-  ambiente e vibração configuráveis — tudo sintetizado, sem arquivos.
+- Qualidade gráfica Baixa/Média/Alta/Automática escalando resolução,
+  sombras, luzes e reflexos; áudio sintetizado com limiter, volumes
+  separados de efeitos/ambiente, sons espaciais da sinuca (impacto,
+  tabela, caçapa, rolamento) e ambiente de boteco (murmúrio, copos,
+  ventilador, chorinho).
 
 ## Decisões tomadas (Joao delegou todas)
 - Three.js + Vite com bundle single-file (mesma abordagem do Shopping
@@ -111,27 +126,24 @@ node testes/online.test.js           # 2 clientes reais, 1 mão inteira
 node testes/verificar-3d.cjs         # interface real mobile+desktop
 npm run build                        # regenera capotou-3d.html
 ```
-Resultados da entrega (2026-12-20, após rodada de polimento visual:
-oponentes em arco visíveis no retrato, fila de balões sem duplicar/sobrepor,
-emotes recolhíveis fora da mão 3D, rostos livres do boné/cabelo e duelo do
-21 reenquadrado; `capotou-3d.html` com 706.716 bytes): lógica **47/47**,
-simulações bot×bot **400/400** (200 Capote + 200 Truco), online local
-**25/25** checagens com 2 clientes reais jogando uma mão, interface real
-mobile+desktop **13/13**
-(menu, loja, apostar e jogar no Capote, responder/jogar no Truco, pedir
-carta no 21, tacar na Sinuca, desktop, zero erros de console). FPS headless
-~2 no lobby integrado (SwiftShader, sem GPU, CPU compartilhada — não é
-previsão pro celular; qualidade Automática protege no aparelho). Capturas
-conferidas visualmente em `capturas-3d/01..10`. Verificação headless
-(Chromium/SwiftShader, sem GPU real) —
-**sem teste em aparelho físico ainda**: o playtest no Galaxy A55 do Joao é
-o próximo passo, junto da decisão dele sobre publicar e subir o servidor
-online pra jogar com amigos de verdade.
+Resultados (2026-12-21, física nova + Fase 1 + etapas visuais/mira/
+câmera/áudio, tudo local aguardando ok pra publicar; `capotou-3d.html`
+com ~776 KB): testes de lógica/física/Fase 1/mira **77/77**
+(`npm test` inclui simulações bot×bot **400/400**), online local
+**25/25**, interface real mobile+desktop **16/16** (menu, loja, Capote,
+Truco, 21, sinuca com seletor de efeito e ciclo de câmeras, desktop,
+zero erros de console; draw calls medidos: lobby 217, sinuca 180 em
+qualidade Baixa headless, 285 em Média). FPS headless ~2 (SwiftShader,
+sem GPU — não é previsão pro celular). Capturas em `capturas-3d/`.
+Verificação headless — **sem teste em aparelho físico ainda**: playtest
+no Galaxy A55 do Joao e ok dele pra publicar são os próximos passos.
 
 ## Limitações honestas
 - Bots com habilidade fixa por personalidade (sem seletor de dificuldade).
 - Salas online vivem na memória do servidor (restart derruba as partidas).
-- Sinuca sem regra de tabela pós-contato nem anúncio de caçapa da 8.
+- Sinuca sem regra de tabela pós-contato nem anúncio de caçapa da 8;
+  previsão de mira limitada ao primeiro contato + trajetórias e primeiro
+  rebote (declarado); bot da sinuca sem efeito (spin) por desenho.
 - Mão de 11 do truco simplificada (sem mão de ferro).
 - Performance medida só headless; qualidade Automática protege o A55,
   mas o FPS real só o playtest confirma.

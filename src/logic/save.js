@@ -6,31 +6,60 @@
 export const SAVE_KEY_V3 = 'capotou_save_v3';
 export const SAVE_KEY_V1 = 'capotou_save_v1';
 
+// Cada item tem `value`: a chave que a renderização entende. O id é o que
+// fica salvo em owned/equipped (compatibilidade); o value é traduzido na
+// hora de aplicar (applyCosmetics). Item sem efeito real não entra na loja.
 export const SHOP_ITEMS = [
   // Versos de carta (slot cardBack)
-  { id: 'verso-classico', slot: 'cardBack', name: 'Verso do Boteco', desc: 'O clássico quadriculado da casa.', price: 0 },
-  { id: 'verso-vermelho', slot: 'cardBack', name: 'Verso Vermelho Vivo', desc: 'Pra gritar truco com estilo.', price: 120 },
-  { id: 'verso-dourado', slot: 'cardBack', name: 'Verso Dourado', desc: 'Brilha igual tampinha nova.', price: 350 },
-  { id: 'verso-praia', slot: 'cardBack', name: 'Verso Maré Alta', desc: 'Ondinhas azuis no verso.', price: 220 },
+  { id: 'verso-classico', slot: 'cardBack', value: 'classico', name: 'Verso do Boteco', desc: 'O clássico quadriculado da casa.', price: 0 },
+  { id: 'verso-vermelho', slot: 'cardBack', value: 'vermelho', name: 'Verso Vermelho Vivo', desc: 'Pra gritar truco com estilo.', price: 120 },
+  { id: 'verso-dourado', slot: 'cardBack', value: 'dourado', name: 'Verso Dourado', desc: 'Brilha igual tampinha nova.', price: 350 },
+  { id: 'verso-praia', slot: 'cardBack', value: 'praia', name: 'Verso Maré Alta', desc: 'Ondinhas azuis no verso.', price: 220 },
   // Feltros da sinuca (slot felt)
-  { id: 'feltro-verde', slot: 'felt', name: 'Feltro Verde Clássico', desc: 'O verde de sempre.', price: 0 },
-  { id: 'feltro-azul', slot: 'felt', name: 'Feltro Azul Piscina', desc: 'Sinuca com cara de verão.', price: 180 },
-  { id: 'feltro-vinho', slot: 'felt', name: 'Feltro Vinho da Casa', desc: 'Elegância de boteco antigo.', price: 260 },
+  { id: 'feltro-verde', slot: 'felt', value: 'verde', name: 'Feltro Verde Clássico', desc: 'O verde de sempre.', price: 0 },
+  { id: 'feltro-azul', slot: 'felt', value: 'azul', name: 'Feltro Azul Piscina', desc: 'Sinuca com cara de verão.', price: 180 },
+  { id: 'feltro-vinho', slot: 'felt', value: 'vinho', name: 'Feltro Vinho da Casa', desc: 'Elegância de boteco antigo.', price: 260 },
+  // Mesas de sinuca (slot table) — madeira e borrachas
+  { id: 'mesa-classica', slot: 'table', value: 'classica', name: 'Mesa Clássica', desc: 'Madeira escura de boteco antigo.', price: 0 },
+  { id: 'mesa-rustica', slot: 'table', value: 'rustica', name: 'Mesa Rústica', desc: 'Madeira clara com veios aparentes.', price: 240 },
+  { id: 'mesa-noite', slot: 'table', value: 'noite', name: 'Mesa Noite', desc: 'Preta fosca com detalhes dourados.', price: 420 },
+  // Tacos (slot cue)
+  { id: 'taco-classico', slot: 'cue', value: 'classico', name: 'Taco da Casa', desc: 'O taco de sempre, bem cuidado.', price: 0 },
+  { id: 'taco-carbono', slot: 'cue', value: 'carbono', name: 'Taco Carbono', desc: 'Preto fosco, cara de profissional.', price: 280 },
+  { id: 'taco-dourado', slot: 'cue', value: 'dourado', name: 'Taco Dourado', desc: 'Pra tacar com moral.', price: 450 },
+  { id: 'taco-neon', slot: 'cue', value: 'neon', name: 'Taco Neon', desc: 'Brilha na penumbra do boteco.', price: 320 },
   // Cenários (slot scenario)
-  { id: 'cenario-boteco', slot: 'scenario', name: 'Boteco da Esquina', desc: 'Balcão, sinuca e conversa boa.', price: 0 },
-  { id: 'cenario-praia', slot: 'scenario', name: 'Quiosque na Praia', desc: 'Pé na areia, carta na mão.', price: 500 },
-  { id: 'cenario-festa', slot: 'scenario', name: 'Festa Junina', desc: 'Bandeirinhas e quentão (de mentira).', price: 400 },
-  // Pacotes de emotes (slot emotePack)
-  { id: 'emotes-basico', slot: 'emotePack', name: 'Emotes da Mesa', desc: '👍 😂 😱 e o clássico "corre!".', price: 0 },
-  { id: 'emotes-blefe', slot: 'emotePack', name: 'Emotes do Blefe', desc: 'Pra fingir que tem manilha.', price: 150 },
-  { id: 'emotes-campeao', slot: 'emotePack', name: 'Emotes de Campeão', desc: 'Pra comemorar sem dó.', price: 300 },
+  { id: 'cenario-boteco', slot: 'scenario', value: 'boteco', name: 'Boteco da Esquina', desc: 'Balcão, sinuca e conversa boa.', price: 0 },
+  { id: 'cenario-praia', slot: 'scenario', value: 'praia', name: 'Quiosque na Praia', desc: 'Pé na areia, carta na mão.', price: 500 },
+  { id: 'cenario-festa', slot: 'scenario', value: 'festa', name: 'Festa Junina', desc: 'Bandeirinhas e quentão (de mentira).', price: 400 },
+  // Pacotes de emotes (slot emotePack) — cada um libera emotes novos
+  { id: 'emotes-basico', slot: 'emotePack', value: 'basico', name: 'Emotes da Mesa', desc: 'Os clássicos da mesa.', price: 0 },
+  { id: 'emotes-blefe', slot: 'emotePack', value: 'blefe', name: 'Emotes do Blefe', desc: 'Pra fingir que tem manilha.', price: 150 },
+  { id: 'emotes-campeao', slot: 'emotePack', value: 'campeao', name: 'Emotes de Campeão', desc: 'Pra comemorar sem dó.', price: 300 },
 ];
-const shopById = (id) => SHOP_ITEMS.find((i) => i.id === id);
-const SLOTS = ['cardBack', 'felt', 'scenario', 'emotePack'];
-const DEFAULT_EQUIPPED = {
-  cardBack: 'verso-classico', felt: 'feltro-verde',
-  scenario: 'cenario-boteco', emotePack: 'emotes-basico',
+// Chaves de renderização conhecidas por slot (contrato loja x cena 3D).
+export const COSMETIC_VALUES = {
+  cardBack: ['classico', 'vermelho', 'dourado', 'praia'],
+  felt: ['verde', 'azul', 'vinho'],
+  table: ['classica', 'rustica', 'noite'],
+  cue: ['classico', 'carbono', 'dourado', 'neon'],
+  scenario: ['boteco', 'praia', 'festa'],
+  emotePack: ['basico', 'blefe', 'campeao'],
 };
+const shopById = (id) => SHOP_ITEMS.find((i) => i.id === id);
+const SLOTS = ['cardBack', 'felt', 'table', 'cue', 'scenario', 'emotePack'];
+const DEFAULT_EQUIPPED = {
+  cardBack: 'verso-classico', felt: 'feltro-verde', table: 'mesa-classica',
+  cue: 'taco-classico', scenario: 'cenario-boteco', emotePack: 'emotes-basico',
+};
+/** Item equipado de um slot (ou o padrão). */
+export function equippedItem(save, slot) {
+  return shopById(save?.equipped?.[slot]) || shopById(DEFAULT_EQUIPPED[slot]);
+}
+/** Chave de renderização do item equipado num slot. */
+export function equippedValue(save, slot) {
+  return equippedItem(save, slot)?.value;
+}
 
 export const ACHIEVEMENTS = [
   { id: 'primeira-partida', name: 'Chegou no Boteco', desc: 'Jogue sua primeira partida.', reward: 20,
@@ -65,7 +94,12 @@ export function defaultSave() {
     tampinhas: 0,
     owned: Object.values(DEFAULT_EQUIPPED),
     equipped: { ...DEFAULT_EQUIPPED },
-    settings: { quality: 'media', sound: true, music: true, vibrate: true, cameraSens: 1 },
+    settings: {
+      quality: 'auto', sound: true, music: true, vibrate: true, cameraSens: 1,
+      volFx: 0.9, volAmb: 0.6, aimSens: 1, poolCamera: 'tacada',
+      camFov: 66, camHeight: 1, camDist: 1, camSpeed: 1, invertY: false, stabilize: true,
+      aimLine: true, aimGhost: true, aimTarget: true, aimRebound: true,
+    },
     stats: emptyStats(),
     achievements: {},
     claimedRewards: [],
@@ -98,12 +132,30 @@ export function sanitizeSave(raw) {
   }
   if (raw.settings && typeof raw.settings === 'object') {
     const s = raw.settings;
-    if (['baixa', 'media', 'alta'].includes(s.quality)) d.settings.quality = s.quality;
+    if (['baixa', 'media', 'alta', 'auto'].includes(s.quality)) d.settings.quality = s.quality;
     d.settings.sound = s.sound !== false;
     d.settings.music = s.music !== false;
     d.settings.vibrate = s.vibrate !== false;
     if (typeof s.cameraSens === 'number' && Number.isFinite(s.cameraSens))
       d.settings.cameraSens = Math.max(0.3, Math.min(2.5, s.cameraSens));
+    if (typeof s.volFx === 'number' && Number.isFinite(s.volFx))
+      d.settings.volFx = Math.max(0, Math.min(1, s.volFx));
+    if (typeof s.volAmb === 'number' && Number.isFinite(s.volAmb))
+      d.settings.volAmb = Math.max(0, Math.min(1, s.volAmb));
+    if (typeof s.aimSens === 'number' && Number.isFinite(s.aimSens))
+      d.settings.aimSens = Math.max(0.3, Math.min(2.5, s.aimSens));
+    if (['tacada', 'primeira', 'terceira', 'superior', 'livre', 'fixa'].includes(s.poolCamera))
+      d.settings.poolCamera = s.poolCamera;
+    else if (s.poolCamera === 'auto') d.settings.poolCamera = 'tacada';
+    if (typeof s.camFov === 'number' && Number.isFinite(s.camFov))
+      d.settings.camFov = Math.max(50, Math.min(85, s.camFov));
+    for (const k of ['camHeight', 'camDist', 'camSpeed'])
+      if (typeof s[k] === 'number' && Number.isFinite(s[k]))
+        d.settings[k] = Math.max(0.5, Math.min(1.8, s[k]));
+    d.settings.invertY = s.invertY === true;
+    d.settings.stabilize = s.stabilize !== false;
+    for (const k of ['aimLine', 'aimGhost', 'aimTarget', 'aimRebound'])
+      d.settings[k] = s[k] !== false;
   }
   if (raw.stats && typeof raw.stats === 'object') {
     for (const k of Object.keys(d.stats)) {
@@ -118,7 +170,7 @@ export function sanitizeSave(raw) {
     for (const a of ACHIEVEMENTS) if (raw.achievements[a.id]) d.achievements[a.id] = true;
   }
   if (Array.isArray(raw.claimedRewards))
-    d.claimedRewards = [...new Set(raw.claimedRewards.filter((x) => typeof x === 'string'))];
+    d.claimedRewards = [...new Set(raw.claimedRewards.filter((x) => typeof x === 'string'))].slice(-400);
   return d;
 }
 

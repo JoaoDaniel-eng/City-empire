@@ -1,0 +1,112 @@
+// Testes da mira 3D completa + câmera: previsão (mesmo stepper) vs
+// resultado real, obstáculos, custo da previsão e colisão da câmera.
+// Rodar: node --test testes/mira.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../src/logic/sinuca.js';
+import { BotecoWorld } from '../src/three/world.js';
+
+const ball = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, pocketed: false });
+
+// Roda a tacada real e devolve onde branca/alvo estavam no 1º contato.
+function actualContact(balls, angle, power, spin) {
+  const sim = balls.map((b) => ({ ...b }));
+  const cue = sim.find((b) => b.id === 0);
+  L.strikeCue(cue, angle, power, spin);
+  for (let i = 0; i < 480 * 4 && L.ballsMoving(sim); i++) {
+    const evs = L.stepPhysics(sim, L.PHYSICS.dt);
+    const hit = evs.find((e) => e.type === 'hit' && (e.a === 0 || e.b === 0));
+    if (hit) return { ghost: { x: cue.x, y: cue.y }, targetId: hit.a === 0 ? hit.b : hit.a, sim };
+  }
+  return { ghost: null, targetId: null, sim };
+}
+
+const scenarios = [
+  ['frontal', [ball(0, 180, 420), ball(1, 180, 300)], -Math.PI / 2, 0.45, null],
+  ['corte', [ball(0, 120, 450), ball(3, 210, 260), ball(9, 90, 180)],
+    Math.atan2(260 - 450, 210 - 120) + 0.035, 0.55, null],
+  ['follow', [ball(0, 180, 420), ball(1, 180, 300)], -Math.PI / 2, 0.45, { a: 0, b: 0.45 }],
+  ['draw', [ball(0, 180, 420), ball(1, 180, 300)], -Math.PI / 2, 0.45, { a: 0, b: -0.45 }],
+  ['english', [ball(0, 180, 460), ball(5, 200, 240)], Math.atan2(240 - 460, 200 - 180), 0.6, { a: 0.45, b: 0.1 }],
+];
+
+test('mira: previsão bate com a tacada real (fantasma e alvo)', () => {
+  for (const [name, balls, angle, power, spin] of scenarios) {
+    const pred = L.predictShot(balls, angle, power, spin);
+    const actual = actualContact(balls, angle, power, spin);
+    assert.equal(pred.targetId, actual.targetId, `${name}: mesmo alvo`);
+    assert.ok(pred.ghost && actual.ghost, `${name}: contato existe`);
+    const dev = Math.hypot(pred.ghost.x - actual.ghost.x, pred.ghost.y - actual.ghost.y);
+    assert.ok(dev < 1.5, `${name}: desvio do fantasma ${dev.toFixed(2)} un. (< 1,5)`);
+    assert.ok(pred.cuePath.length > 3, `${name}: trajetória da branca desenhada`);
+    assert.ok(pred.targetPath.length > 2, `${name}: trajetória do alvo desenhada`);
+  }
+});
+
+test('mira: follow/draw/english mudam a previsão de verdade', () => {
+  const balls = [ball(0, 180, 420), ball(1, 180, 300)];
+  const follow = L.predictShot(balls, -Math.PI / 2, 0.45, { a: 0, b: 0.45 });
+  const draw = L.predictShot(balls, -Math.PI / 2, 0.45, { a: 0, b: -0.45 });
+  const followEnd = follow.cuePath[follow.cuePath.length - 1];
+  const drawEnd = draw.cuePath[draw.cuePath.length - 1];
+  assert.ok(followEnd.y < drawEnd.y - 40,
+    `follow termina à frente do draw (${followEnd.y.toFixed(0)} vs ${drawEnd.y.toFixed(0)})`);
+});
+
+test('mira: nenhuma linha atravessa bola ou tabela; bloqueio é respeitado', () => {
+  // bola bloqueando o caminho: a previsão acerta a bloqueadora, não o alvo
+  const balls = [ball(0, 180, 500), ball(11, 180, 380), ball(3, 180, 240)];
+  const pred = L.predictShot(balls, -Math.PI / 2, 0.6, null);
+  assert.equal(pred.targetId, 11, 'primeiro contato é a bola que bloqueia');
+  for (const p of pred.cuePath) {
+    assert.ok(p.x >= L.RAIL - 6 && p.x <= L.TABLE_W - L.RAIL + 6, 'dentro da mesa (x)');
+    assert.ok(p.y >= L.RAIL - 6 && p.y <= L.TABLE_H - L.RAIL + 6, 'dentro da mesa (y)');
+    const dBlock = Math.hypot(p.x - 180, p.y - 380);
+    assert.ok(dBlock >= L.BALL_R * 2 - 2.5 || p.y > 380,
+      'linha não atravessa a bola bloqueadora');
+  }
+  // mira livre pra tabela: caminho para no rebote, sem sair da mesa
+  const livre = L.predictShot([ball(0, 180, 320)], 0.4, 0.7, null);
+  assert.equal(livre.targetId, null);
+  assert.ok(livre.cuePath.every((p) =>
+    p.x <= L.TABLE_W - L.RAIL + 6 && p.y <= L.TABLE_H - L.RAIL + 6));
+});
+
+test('mira: caçapa prevista quando a tacada encaçapa', () => {
+  const balls = [ball(0, 118, 118), ball(1, 62, 62), ball(8, 300, 500)];
+  const pred = L.predictShot(balls, Math.atan2(62 - 118, 62 - 118), 0.5, null);
+  assert.ok(pred.pocketed.includes(1), 'previsão mostra a bola caindo');
+});
+
+test('mira: custo da previsão medido (orçamento da mira)', () => {
+  const s = L.createPoolState();
+  const t0 = performance.now();
+  const N = 10;
+  for (let i = 0; i < N; i++)
+    L.predictShot(s.balls, -Math.PI / 2 + i * 0.002, 0.65, { a: 0.2, b: 0.3 });
+  const perCall = (performance.now() - t0) / N;
+  console.log(`  previsão da quebra: ${perCall.toFixed(1)} ms/chamada (headless, com throttle de 55 ms na UI)`);
+  assert.ok(perCall < 40, 'previsão dentro do orçamento');
+});
+
+test('câmera: clamp nunca deixa entrar na mesa nem sair da sala', () => {
+  const world = Object.create(BotecoWorld.prototype);
+  const cases = [
+    { x: 4.9, y: 0.9, z: 0.15 },   // dentro da mesa
+    { x: 30, y: 9, z: 30 },        // fora da sala
+    { x: -30, y: 0.2, z: -30 },
+    { x: 4.9, y: 1.1, z: 0.15 },   // sobre o feltro, baixo demais
+  ];
+  for (const c of cases) {
+    const v = { ...c };
+    // _clampPoolCam usa apenas campos x/y/z
+    const clamped = world._clampPoolCam(Object.assign(
+      { x: v.x, y: v.y, z: v.z }, {}));
+    assert.ok(clamped.x >= -7.6 && clamped.x <= 7.6);
+    assert.ok(clamped.y >= 1.02 && clamped.y <= 4.05);
+    assert.ok(clamped.z >= -5.6 && clamped.z <= 6.3);
+    const insideTable = Math.abs(clamped.x - 4.9) < 1.14 / 2 + 0.22 &&
+      Math.abs(clamped.z - 0.15) < 2.28 / 2 + 0.22;
+    if (insideTable) assert.ok(clamped.y >= 0.84 + 0.34, 'acima da mesa');
+  }
+});

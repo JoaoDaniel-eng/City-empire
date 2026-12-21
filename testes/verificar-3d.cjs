@@ -60,6 +60,7 @@ async function goHome(page) {
     ["m-capote", "m-truco", "m-21", "m-sinuca", "m-online"].every(id => document.getElementById(id))));
   const fps = await page.evaluate(() => window.__capotou?.world?.getFps?.() ?? null);
   console.log("  FPS headless (swiftshader, sem GPU):", fps);
+  console.log("  draw calls lobby:", await page.evaluate(() => window.__capotou?.world?.getDrawCalls?.() ?? null));
 
   // Loja
   await page.tap("#m-shop"); await sleep(700);
@@ -160,6 +161,26 @@ async function goHome(page) {
   await sleep(2200);
   await page.screenshot({ path: path.join(SHOTS, "07-sinuca.png") });
   check("sinuca 3D abre com botão tacar", await page.evaluate(() => !!document.querySelector("#pool-shoot")));
+  check("sinuca tem seletor de efeito", await page.evaluate(() => !!document.querySelector("#pool-spin")));
+  console.log("  draw calls sinuca:", await page.evaluate(() => window.__capotou?.world?.getDrawCalls?.() ?? null));
+  // câmera: cicla modos e captura a visão superior da mesma tacada
+  const camBtn = await page.$("#pool-cam");
+  if (camBtn) {
+    for (let i = 0; i < 3; i++) { await camBtn.tap(); await sleep(900); }
+    await page.screenshot({ path: path.join(SHOTS, "07c-sinuca-camera-superior.png") });
+    for (let i = 0; i < 3; i++) { await camBtn.tap(); await sleep(700); }
+  }
+  check("câmera cicla e volta pra tacada", await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("capotou_save_v3") || "{}")?.settings?.poolCamera === "tacada"));
+  const spinBox = await page.$("#pool-spin");
+  if (spinBox) {
+    const bb = await spinBox.boundingBox();
+    if (bb) await page.touchscreen.tap(bb.x + bb.width * 0.72, bb.y + bb.height * 0.28);
+    await sleep(600);
+  }
+  check("efeito escolhido aparece no rótulo", await page.evaluate(() =>
+    /superior|lateral/.test(document.querySelector("#pool-spin-label")?.textContent || "")));
+  await page.screenshot({ path: path.join(SHOTS, "07b-sinuca-mira-efeito.png") });
   const shoot = await page.$("#pool-shoot");
   if (shoot) { await shoot.tap(); }
   await sleep(3500);

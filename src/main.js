@@ -1,6 +1,6 @@
 import './ui.css';
 import { BotecoWorld } from './three/world.js';
-import { CAST, EMOTES } from './three/cast.js';
+import { CAST, EMOTES, EMOTE_PACKS } from './three/cast.js';
 import * as L from './logic/index.js';
 import { sfx, setAudioPrefs, unlockAudio, vibrate } from './audio.js';
 
@@ -28,11 +28,9 @@ persist();
 /* ---------------- Mundo 3D ---------------- */
 const world = new BotecoWorld($('#gl'), { onFps: () => {} });
 safe(() => world.setQuality(save.settings.quality || 'auto'));
-safe(() => world.setScenario(String(save.equipped.scenario).includes('praia') ? 'praia' : 'boteco'));
-safe(() => world.setCardBack(save.equipped.cardBack || 'classico'));
-safe(() => world.setFelt(save.equipped.felt || 'verde'));
+applyCosmetics();
 safe(() => world.setCameraMode('lobby'));
-setAudioPrefs({ sound: save.settings.sound, music: save.settings.music });
+setAudioPrefs({ sound: save.settings.sound, music: save.settings.music, volFx: save.settings.volFx, volAmb: save.settings.volAmb });
 document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
 
 /* Arrastar pra olhar ao redor (sem brigar com toque em carta/botão) */
@@ -88,7 +86,7 @@ function refreshTampinhas() { const p = $('#pill-tampinhas'); if (p) p.textConte
 function reward(id, amount, label) {
   const r = L.claimReward(save, id, amount);
   if (r && r.save) save = r.save;
-  const granted = r ? (r.granted ?? amount) : amount;
+  const granted = r && r.granted ? r.amount : 0;
   if (granted > 0) { persist(); refreshTampinhas(); toast(`+${granted} tampinhas ${label || ''} 🍾`); sfx.chip(); }
   checkAch();
   return granted;
@@ -96,7 +94,10 @@ function reward(id, amount, label) {
 function checkAch() {
   const news = safe(() => L.checkAchievements(save)) || [];
   persist();
-  news.forEach(a => toast(`🏆 Conquista: ${a.name || a.title || a.id || a.key}`, 3400));
+  news.forEach((id, i) => {
+    const a = (L.ACHIEVEMENTS || []).find(x => x.id === id);
+    setTimeout(() => toast(`🏆 Conquista: ${a ? a.name : id} (+${a ? a.reward : 0} 🍾)`, 3400), i * 3600);
+  });
 }
 function recordStat(mode, won) {
   if (!save.stats[mode]) save.stats[mode] = { matches: 0, wins: 0 };
@@ -143,7 +144,7 @@ function showMenu() {
   setScreen('menu');
   clearTableVisual();
   safe(() => world.setCameraMode('lobby'));
-  safe(() => world.setScenario(String(save.equipped.scenario).includes('praia') ? 'praia' : 'boteco'));
+  applyCosmetics();
   safe(() => world.seatPlayers(castBots(4).map(c => c.id)));
   const st = save.stats;
   const total = ['capote', 'truco', 'vinteum', 'sinuca'].reduce((a, k) => a + (st[k]?.matches || 0), 0);
@@ -200,9 +201,11 @@ const SHOP_COLORS = {
   'verso-praia': '#2470c9', 'feltro-verde': '#1d7a4a', 'feltro-azul': '#2470c9',
   'feltro-vinho': '#7a1f2e', 'cenario-boteco': '#5a3a1a', 'cenario-praia': '#e8b93c',
   'cenario-festa': '#c93a6e', 'emotes-basico': '#3a5a7a', 'emotes-blefe': '#552f92',
-  'emotes-campeao': '#a96f10',
+  'emotes-campeao': '#a96f10', 'mesa-classica': '#5a3620', 'mesa-rustica': '#a8763e',
+  'mesa-noite': '#23262b', 'taco-classico': '#d9b48f', 'taco-carbono': '#2a2e35',
+  'taco-dourado': '#d99a26', 'taco-neon': '#37e0c8',
 };
-const SHOP_ICONS = { cardBack: '🃏', felt: '🎱', scenario: '🏖️', emotePack: '😂' };
+const SHOP_ICONS = { cardBack: '🃏', felt: '🎱', table: '🪵', cue: '🥢', scenario: '🏖️', emotePack: '😂' };
 function itemKind(it) { return it.slot || it.kind || it.type || 'cardBack'; }
 function itemId(it) { return it.id || it.key; }
 function itemPrice(it) { return it.price ?? it.cost ?? 0; }
@@ -210,25 +213,34 @@ function equipSlot(kind) {
   return { cardBack: 'cardBack', verso: 'cardBack', felt: 'felt', feltro: 'felt', scenario: 'scenario', cenario: 'scenario', emote: 'emotePack', emotes: 'emotePack' }[kind] || kind;
 }
 function applyCosmetics() {
-  safe(() => world.setCardBack(save.equipped.cardBack || 'classico'));
-  safe(() => world.setFelt(save.equipped.felt || 'verde'));
-  safe(() => world.setScenario(String(save.equipped.scenario).includes('praia') ? 'praia' : 'boteco'));
+  // equipped guarda o ID da loja; a cena recebe o `value` do item.
+  safe(() => world.setCardBack(L.equippedValue(save, 'cardBack')));
+  safe(() => world.setFelt(L.equippedValue(save, 'felt')));
+  safe(() => world.setTableStyle(L.equippedValue(save, 'table')));
+  safe(() => world.setCue(L.equippedValue(save, 'cue')));
+  safe(() => world.setScenario(L.equippedValue(save, 'scenario')));
 }
 function showShop() {
   setScreen('shop');
   const items = L.SHOP_ITEMS || [];
-  panelShell('🛍️ Loja do Boteco', `
-    <p>Tudo cosmético, sem vantagem no jogo. Você tem <b>🍾 ${save.tampinhas} tampinhas</b> — ganha jogando qualquer modo.</p>
-    <div class="shop-grid">${items.map(it => {
+  const SLOT_TITLES = { cardBack: '🃏 Versos de carta', felt: '🎱 Feltros', table: '🪵 Mesas de sinuca', cue: '🥢 Tacos', scenario: '🏖️ Cenários', emotePack: '😂 Emotes' };
+  const grouped = Object.keys(SLOT_TITLES).map(slot => {
+    const slotItems = items.filter(it => equipSlot(itemKind(it)) === slot);
+    if (!slotItems.length) return '';
+    return `<h3>${SLOT_TITLES[slot]}</h3><div class="shop-grid">${slotItems.map(it => {
       const id = itemId(it), owned = save.owned.includes(id) || itemPrice(it) === 0;
       const slot = equipSlot(itemKind(it));
-      const equipped = save.equipped[slot] === (it.value || id) || save.equipped[slot] === id;
+      const equipped = save.equipped[slot] === id;
       return `<div class="shop-item">
         <div class="swatch" style="background:${esc(it.color || SHOP_COLORS[id] || '#5a3a1a')}">${esc(it.icon || SHOP_ICONS[equipSlot(itemKind(it))] || '🎁')}</div>
         <b>${esc(it.name)}</b><div class="small">${esc(it.desc || '')}</div>
         <button data-buy="${esc(id)}" ${equipped ? 'disabled' : ''}>${equipped ? 'Em uso ✓' : owned ? 'Usar' : `🍾 ${itemPrice(it)}`}</button>
       </div>`;
-    }).join('')}</div>`);
+    }).join('')}</div>`;
+  }).join('');
+  panelShell('🛍️ Loja do Boteco', `
+    <p>Tudo cosmético, sem vantagem no jogo. Você tem <b>🍾 ${save.tampinhas} tampinhas</b> — ganha jogando qualquer modo.</p>
+    ${grouped}`);
   hud.querySelectorAll('[data-buy]').forEach(btn => btn.onclick = () => {
     const it = items.find(x => itemId(x) === btn.dataset.buy);
     if (!it) return;
@@ -239,7 +251,7 @@ function showShop() {
       if (r.save) save = r.save;
       sfx.chip(); toast(`Comprou ${it.name}!`);
     }
-    save.equipped[equipSlot(itemKind(it))] = it.value || id;
+    save.equipped[equipSlot(itemKind(it))] = id;
     persist(); applyCosmetics(); checkAch(); showShop();
   });
 }
@@ -267,39 +279,81 @@ function showAchievements() {
     const id = a.id || a.key;
     const done = !!(save.achievements && save.achievements[id]);
     return `<div class="ach ${done ? 'done' : ''}"><span class="medal">${esc(a.icon || '🏅')}</span>
-      <span><b>${esc(a.name || a.title)}</b><div class="small">${esc(a.desc || '')}${done ? ' · desbloqueada ✓' : ''}</div></span></div>`;
+      <span><b>${esc(a.name || a.title)}</b><div class="small">${esc(a.desc || '')} · 🍾 ${a.reward || 0}${done ? ' · desbloqueada ✓' : ''}</div></span></div>`;
   }).join('') : '<p>Sem conquistas cadastradas.</p>');
 }
 function showSettings() {
   setScreen('settings');
   const s = save.settings;
-  const seg = (key, opts) => `<div class="seg">${opts.map(([v, label]) =>
-    `<button data-set="${key}" data-val="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  const seg = (key, opts, current) => `<div class="seg">${opts.map(([v, label]) =>
+    `<button data-set="${key}" data-val="${v}" class="${String(current) === String(v) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
   const sw = (key, label) => `<div class="switch-row"><span>${label}</span>
     <button data-toggle="${key}">${s[key] ? 'Ligado' : 'Desligado'}</button></div>`;
+  const vol = (key, label) => `<div class="field"><label>${label}: <span id="vol-${key}">${Math.round((s[key] ?? 0) * 100)}%</span></label>
+    <input type="range" data-vol="${key}" min="0" max="100" value="${Math.round((s[key] ?? 0) * 100)}" style="width:100%;accent-color:#ff9a2a;height:34px"></div>`;
+  const scenarioNow = L.equippedValue(save, 'scenario');
   panelShell('⚙️ Ajustes', `
     <div class="field"><label>Qualidade gráfica (celular: Automática ou Média)</label>
-      ${seg('quality', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['auto', 'Automática']])}</div>
+      ${seg('quality', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['auto', 'Automática']], s.quality)}</div>
     ${sw('sound', '🔊 Efeitos sonoros')}
-    ${sw('music', '🎵 Música do boteco')}
+    ${vol('volFx', 'Volume dos efeitos')}
+    ${sw('music', '🎵 Som ambiente do boteco')}
+    ${vol('volAmb', 'Volume do ambiente')}
     ${sw('vibrate', '📳 Vibração')}
     <div class="field"><label>Sensibilidade da câmera</label>
-      ${seg('cameraSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']])}</div>
-    <div class="field"><label>Cenário</label>
-      ${seg('scenarioSel', [['boteco', '🍻 Boteco'], ['praia', '🏖️ Praia']])}
-      <p class="small">A praia também está na loja como cosmético; se ainda não tiver, ela entra como visita nesta sessão.</p></div>`);
+      ${seg('cameraSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.cameraSens)}</div>
+    <div class="field"><label>Cenário (da loja)</label>
+      ${seg('scenarioSel', [['boteco', '🍻 Boteco'], ['praia', '🏖️ Praia'], ['festa', '🎏 Festa Junina']], scenarioNow)}
+      <p class="small">Cenários novos são cosméticos da loja — equipar aqui usa o que você já tem.</p></div>
+    <h3>🎱 Sinuca</h3>
+    <div class="field"><label>Câmera da sinuca</label>
+      ${seg('poolCamera', [['tacada', '🎯 Tacada'], ['primeira', '👁️ 1ª pessoa'], ['terceira', '🧍 3ª pessoa'], ['superior', '🗺️ Superior'], ['livre', '🕊️ Livre'], ['fixa', '📌 Fixa']], s.poolCamera)}</div>
+    <div class="field"><label>Campo de visão (FOV)</label>
+      ${seg('camFov', [[58, 'Estreito'], [66, 'Natural'], [76, 'Aberto']], s.camFov)}</div>
+    <div class="field"><label>Altura da câmera</label>
+      ${seg('camHeight', [[0.85, 'Baixa'], [1, 'Normal'], [1.2, 'Alta']], s.camHeight)}</div>
+    <div class="field"><label>Distância da câmera</label>
+      ${seg('camDist', [[0.8, 'Perto'], [1, 'Normal'], [1.3, 'Longe']], s.camDist)}</div>
+    <div class="field"><label>Velocidade de transição</label>
+      ${seg('camSpeed', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.camSpeed)}</div>
+    ${sw('invertY', 'Inverter vertical da câmera')}
+    ${sw('stabilize', 'Estabilização da câmera')}
+    <div class="field"><label>Sensibilidade da mira</label>
+      ${seg('aimSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.aimSens)}</div>
+    ${sw('aimLine', 'Linha da branca')}
+    ${sw('aimGhost', 'Bola fantasma')}
+    ${sw('aimTarget', 'Direção da bola alvo')}
+    ${sw('aimRebound', 'Previsão de rebotes')}`);
   hud.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const k = b.dataset.set; let v = b.dataset.val;
-    if (k === 'cameraSens') v = parseFloat(v);
-    if (k === 'scenarioSel') { save.equipped.scenario = v; }
-    else save.settings[k] = v;
+    if (['cameraSens', 'aimSens', 'camFov', 'camHeight', 'camDist', 'camSpeed'].includes(k)) v = parseFloat(v);
+    if (k === 'scenarioSel') {
+      const item = (L.SHOP_ITEMS || []).find(i => i.slot === 'scenario' && i.value === v);
+      if (!item || !save.owned.includes(item.id)) {
+        toast('Esse cenário é da loja 🛍️ — desbloqueie com tampinhas');
+        return;
+      }
+      save.equipped.scenario = item.id;
+    } else save.settings[k] = v;
     persist(); applyCosmetics();
     safe(() => world.setQuality(save.settings.quality));
+    safe(() => world.setCameraSettings(save.settings));
+    safe(() => world.setPoolCameraMode(save.settings.poolCamera));
     showSettings();
+  });
+  hud.querySelectorAll('[data-vol]').forEach(inp => inp.oninput = () => {
+    const k = inp.dataset.vol;
+    save.settings[k] = inp.value / 100;
+    const lbl = $(`#vol-${k}`);
+    if (lbl) lbl.textContent = inp.value + '%';
+    persist();
+    setAudioPrefs({ sound: save.settings.sound, music: save.settings.music,
+      volFx: save.settings.volFx, volAmb: save.settings.volAmb });
   });
   hud.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
     const k = b.dataset.toggle; save.settings[k] = !save.settings[k]; persist();
-    setAudioPrefs({ sound: save.settings.sound, music: save.settings.music });
+    setAudioPrefs({ sound: save.settings.sound, music: save.settings.music,
+      volFx: save.settings.volFx, volAmb: save.settings.volAmb });
     if (k === 'vibrate' && save.settings.vibrate) buzz(40);
     showSettings();
   });
@@ -318,9 +372,10 @@ function showHelp() {
     <h3>♠️ 21 do Boteco</h3>
     <p>Sequência de duelos contra os frequentadores. Peça cartas até chegar perto de <b>21</b> sem estourar (figuras valem 10, Ás vale 1 ou 11). Entre duelos, escolha <b>1 de 3 itens</b> com poderes reais. Você tem 3 vidas: perdeu o duelo, perde uma. Vença todos pra fechar a noite!</p>
     <h3>🎱 Sinuca (bola 8 simplificada)</h3>
-    <p>Arraste pra mirar, ajuste a força e taca. Mesa aberta: a primeira bola encaçapada define <b>lisas × listradas</b>. Encaçapou do seu grupo, continua. Faltas (branca caindo, não tocar em bola, tocar primeiro no grupo errado) dão <b>bola na mão</b> pro adversário. A <b>bola 8 é por último</b> — cair antes da hora perde a partida.</p>
-    <h3>🍾 Tampinhas e online</h3>
-    <p>Você ganha tampinhas jogando qualquer modo e gasta na loja em cosméticos. No <b>online</b>, o servidor oficial já está no ar neste mesmo endereço: crie a sala e mande o código pros amigos entrarem.</p>`);
+    <p>Mesa aberta até encaçapar a primeira bola (define lisas × listradas). Encaçapou do seu grupo sem falta, continua. Falta (branca na caçapa, não acertar bola, acertar grupo errado primeiro) passa a vez e dá <b>bola na mão</b> reposicionável. A <b>bola 8</b> só depois de limpar seu grupo — 8 cedo, 8 com falta ou 8 junto com a branca é derrota. Sem regra de tabela após contato e sem anunciar caçapa da 8 (simplificações declaradas).</p>
+    <p><b>Mira:</b> arraste pra girar, ajuste fino nas setas (segurar repete; no PC, setas do teclado). A linha amarela é a trajetória prevista da branca, a verde a da bola alvo e a bola fantasma marca o contato — a previsão usa a mesma física da partida, até o primeiro contato, trajetórias seguintes e primeiro rebote. Dá pra desligar cada ajuda nos Ajustes.</p>
+    <p><b>Efeito:</b> toque no círculo da branca pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. <b>Câmera:</b> botão 📷 ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; 🔍 ou scroll/pinça aproxima.</p>
+`);
 }
 
 /* ---------------- CAPOTE ---------------- */
@@ -347,7 +402,7 @@ function scoreboardHtml(players, turnPid, fmt) {
 function emoteRowHtml() {
   // Recolhível na lateral: a fileira aberta cobria a mão 3D do jogador.
   return `<div class="emote-wrap">
-    <div class="emote-panel">${(EMOTES || []).slice(0, 6).map(e =>
+    <div class="emote-panel">${(EMOTE_PACKS[L.equippedValue(save, 'emotePack')] || EMOTES).map(e =>
       `<button data-emote="${esc(e.key)}">${esc(e.label || e.key)}</button>`).join('')}</div>
     <button class="emote-toggle" data-emote-toggle aria-label="Emotes" title="Emotes">😀</button>
   </div>`;
@@ -778,6 +833,9 @@ function start21() {
   clearTableVisual();
   safe(() => world.setCameraMode('vinteum'));
   let rewarded = false;
+  let creditedSum = 0;      // tampinhas já creditadas duelo a duelo
+  let duelSeq = 0;
+  let lastCreditedResult = null;
 
   function seatOpp() {
     const c = CAST[state.opponentIndex % CAST.length];
@@ -798,6 +856,10 @@ function start21() {
       <div class="banner">${banner}</div>
       <div class="actionbar">${actionHtml || ''}</div>`;
     bindHome();
+    // Sair pelo ⌂ segue a mesma regra do "Sair da run" (duelos vencidos
+    // já foram creditados; nada se perde nem se ganha a mais).
+    const home = $('#btn-home');
+    if (home) home.onclick = () => { sfx.click(); finishRun(false); };
     safe(() => world.dealHand(state.playerHand, { onTap: () => {} }));
     safe(() => world.showOpponentCards(0, state.dealerHand));
     safe(() => world.setVira(null));
@@ -827,15 +889,34 @@ function start21() {
       sfx.emote(); after(r, true);
     });
   }
+  // Crédito por duelo resolvido (uma vez por duelo): estatística de duelo
+  // de verdade e tampinhas na hora — sair da run não perde nem farma.
+  function creditDuel() {
+    const res = state.lastResult;
+    if (!res || res === lastCreditedResult) return;
+    lastCreditedResult = res;
+    duelSeq++;
+    recordStat('vinteum', res.outcome === 'win');
+    if (res.outcome === 'win' && res.reward > 0) {
+      creditedSum += reward(`${uid}:duelo${duelSeq}`, res.reward, 'pelo duelo de 21');
+    }
+  }
+  // Roteador único pós-duelo: toda redistribuição passa por aqui, então
+  // 21 de cara em qualquer caminho (retry, pular item, escolher item,
+  // outra rodada) cai na tela certa e nunca trava.
+  function route(msg) {
+    creditDuel();
+    if (state.phase === 'fim') return runEnd();
+    if (state.lastResult) return duelResult();
+    if (state.phase === 'item') return itemOffer();
+    duelScreen(msg);
+  }
   function after(r, fromItem = false) {
     if (!alive(token)) return;
     if (r && !r.ok) { toast(r.error || 'Não pode'); return; }
     const evs = (r && r.events) || [];
     if (evs.some(e => e.type === 'shieldSaved')) toast('☂️ Guarda-Chuva de Palha te salvou do estouro!');
-    if (state.phase === 'fim') return runEnd();
-    if (state.phase === 'item') return itemOffer();
-    if (state.lastResult) return duelResult();
-    duelScreen(fromItem ? 'Item usado! E aí, pede ou para?' : undefined);
+    route(fromItem ? 'Item usado! E aí, pede ou para?' : undefined);
   }
   function duelResult() {
     const res = state.lastResult;
@@ -851,7 +932,8 @@ function start21() {
     $('#bj-retry').onclick = () => {
       closeModal();
       if (state.phase === 'item') return itemOffer();
-      L.retryDuel(state); duelScreen();
+      L.retryDuel(state);
+      route();
     };
     $('#bj-quit').onclick = () => { closeModal(); finishRun(false); };
   }
@@ -867,18 +949,20 @@ function start21() {
     hud.querySelectorAll('[data-choose]'); // (modal fica fora do hud)
     document.querySelectorAll('[data-choose]').forEach(b => b.onclick = () => {
       closeModal(); sfx.chip();
-      const r = L.chooseItem(state, b.dataset.choose);
-      if (state.phase === 'fim') return runEnd();
-      if (state.lastResult) return duelResult();
-      duelScreen('Item na mochila! Próximo duelo 👊');
+      L.chooseItem(state, b.dataset.choose);
+      route('Item na mochila! Próximo duelo 👊');
     });
-    $('#bj-skip').onclick = () => { closeModal(); L.skipItem(state); duelScreen(); };
+    $('#bj-skip').onclick = () => { closeModal(); L.skipItem(state); route(); };
   }
   function finishRun(completed) {
+    creditDuel();
     if (!rewarded) {
       rewarded = true;
-      recordStat('vinteum', !!state.victory);
-      if (state.tampinhas > 0) reward(uid + ':21', state.tampinhas, 'da run do 21');
+      // Só o bônus de fechamento (vidas restantes) credita no fim; os
+      // duelos já foram pagos um a um. Sair no meio não credita extra.
+      const rest = state.tampinhas - creditedSum;
+      if (rest > 0 && state.phase === 'fim')
+        reward(uid + ':21bonus', rest, 'pelo fechamento da noite');
     }
     showMenu();
   }
@@ -891,10 +975,10 @@ function start21() {
       <p>Duelos vencidos: <b>${state.wins}</b> · Tampinhas ganhas: <b>🍾 ${state.tampinhas}</b></p>
       <div class="row"><button class="btn-purple" id="bj-again">Nova run</button>
       <button class="btn-ghost" id="bj-menu">Menu</button></div>`);
-    $('#bj-again').onclick = () => { closeModal(); if (!rewarded) { rewarded = true; recordStat('vinteum', won); if (state.tampinhas > 0) reward(uid + ':21', state.tampinhas); } start21(); };
+    $('#bj-again').onclick = () => { closeModal(); creditDuel(); if (!rewarded) { rewarded = true; const rest = state.tampinhas - creditedSum; if (rest > 0) reward(uid + ':21bonus', rest, 'pelo fechamento da noite'); } start21(); };
     $('#bj-menu').onclick = () => { closeModal(); finishRun(true); };
   }
-  if (state.lastResult) duelResult(); else duelScreen();
+  route();
 }
 
 /* ---------------- SINUCA 3D ---------------- */
@@ -907,9 +991,20 @@ function sinucaSetup() {
         <button data-pool="match" class="${!poolCfg.training ? 'on' : ''}">Bola 8 × Seu Nestor</button>
         <button data-pool="training" class="${poolCfg.training ? 'on' : ''}">Treino livre</button>
       </div></div>
-    <p class="small">Arraste na tela pra mirar, ajuste a força e taca. Vencer a partida rende 🍾 50 tampinhas.</p>
+    <p class="small">Arraste na tela pra mirar, ajuste a força e o efeito e taca. Vencer a partida rende 🍾 50 tampinhas.</p>
+    ${[['table', '🪵 Mesa'], ['cue', '🥢 Taco'], ['felt', '🎱 Feltro']].map(([slot, label]) => `
+      <div class="field"><label>${label}</label><div class="seg">
+        ${(L.SHOP_ITEMS || []).filter(i => i.slot === slot && save.owned.includes(i.id)).map(i =>
+          `<button data-cosmetic="${slot}:${i.id}" class="${save.equipped[slot] === i.id ? 'on' : ''}">${esc(i.name.replace(/^(Mesa|Taco|Feltro) /, ''))}</button>`).join('')}
+      </div></div>`).join('')}
+    <p class="small">Mais mesas, tacos e feltros na 🛍️ Loja.</p>
     <button class="btn-big btn-blue" id="pool-start" style="justify-content:center"><span class="t">IR PRA MESA</span></button>`);
   hud.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => { poolCfg.training = b.dataset.pool === 'training'; sinucaSetup(); });
+  hud.querySelectorAll('[data-cosmetic]').forEach(b => b.onclick = () => {
+    const [slot, id] = b.dataset.cosmetic.split(':');
+    save.equipped[slot] = id;
+    persist(); applyCosmetics(); sinucaSetup();
+  });
   $('#pool-start').onclick = () => { sfx.cue(); startSinuca(); };
 }
 
@@ -919,11 +1014,12 @@ function startSinuca() {
   let state = L.createPoolState({ players: [{ name: save.profile.name || 'Você' }, { name: 'Seu Nestor', isBot: true }] });
   const uid = matchUid();
   let angle = -Math.PI / 2, power = 0.65, shooting = false, finished = false;
+  let spin = { a: 0, b: 0 }; // ponto de efeito na branca (lateral, vertical)
   clearTableVisual();
   safe(() => world.setCameraMode('sinuca'));
-  safe(() => world.seatPlayers(['seu-nestor']));
-  const toWorld = b => ({ ...b, x: (b.x - L.TABLE_W / 2) / 3.6, y: (b.y - L.TABLE_H / 2) / 3.2 });
-  const worldAngle = a => Math.atan2(Math.sin(a) / 3.2, Math.cos(a) / 3.6);
+  safe(() => world.setCameraSettings(save.settings));
+  safe(() => world.setPoolCameraMode(save.settings.poolCamera || 'tacada'));
+  safe(() => world.seatPoolOpponent(training ? null : 'seu-nestor'));
   const cue = () => state.balls.find(b => b.id === 0);
   const groupLabel = i => {
     const g = state.groups && state.groups[i];
@@ -931,9 +1027,18 @@ function startSinuca() {
     const left = state.balls.filter(b => L.groupOf(b.id) === g && !b.pocketed).length;
     return `${g} · faltam ${left}`;
   };
+  const spinLabel = () => {
+    const parts = [];
+    if (spin.b > 0.08) parts.push('superior (segue)');
+    if (spin.b < -0.08) parts.push('inferior (puxa)');
+    if (spin.a > 0.08) parts.push('lateral direita');
+    if (spin.a < -0.08) parts.push('lateral esquerda');
+    return parts.length ? parts.join(' + ') : 'centro';
+  };
   function render(banner) {
     if (!alive(token)) return;
     const myTurn = training || state.turn === 0;
+    const cueValid = !state.ballInHand || L.validCuePlacement(state.balls, cue().x, cue().y);
     hud.innerHTML = `${topbar()}
       <div class="scoreboard">
         <div class="score-chip ${state.turn === 0 ? 'turn' : ''}"><div class="nm">Você</div>${groupLabel(0)}</div>
@@ -944,121 +1049,252 @@ function startSinuca() {
         ${myTurn && !shooting && !finished ? `
           <div class="pool-controls">
             <button id="pool-left" aria-label="Mirar esquerda">◀</button>
-            <input type="range" id="pool-power" min="5" max="100" value="${Math.round(power * 100)}" aria-label="Força">
+            <input type="range" id="pool-power" min="2" max="100" value="${Math.round(power * 100)}" aria-label="Força">
             <button id="pool-right" aria-label="Mirar direita">▶</button>
+            <div class="pool-cam-btns">
+              <button id="pool-zoom-in" aria-label="Aproximar câmera">🔍+</button>
+              <button id="pool-zoom-out" aria-label="Afastar câmera">🔍−</button>
+              <button id="pool-cam" aria-label="Trocar câmera">📷</button>
+            </div>
+            <div class="spin-box">
+              <div id="pool-spin" role="slider" aria-label="Efeito na bola branca" title="Toque pra escolher o efeito">
+                <div id="pool-spin-dot"></div>
+              </div>
+              <button id="pool-spin-reset" aria-label="Efeito no centro">centro</button>
+            </div>
           </div>
-          <div class="hint">Arraste na mesa pra mirar · força <span id="pool-power-label">${Math.round(power * 100)}%</span></div>
+          <div class="hint">Arraste pra mirar · força <span id="pool-power-label">${Math.round(power * 100)}%</span> · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
           ${state.ballInHand ? `<div class="emote-row">
             <button data-move="left">⬅ branca</button><button data-move="right">branca ➡</button>
-            <button data-move="up">⬆ branca</button><button data-move="down">branca ⬇</button></div>` : ''}
-          <button class="shoot-btn btn-red" id="pool-shoot">🎱 TACAR!</button>
+            <button data-move="up">⬆ branca</button><button data-move="down">branca ⬇</button></div>
+            ${cueValid ? '' : '<div class="hint" style="color:#ff9a8a">⚠️ Posição inválida da branca — afaste das outras bolas e das caçapas</div>'}` : ''}
+          <button class="shoot-btn btn-red" id="pool-shoot" ${cueValid ? '' : 'disabled'}>🎱 TACAR!</button>
           ${training ? '<button class="btn-ghost" id="pool-reset" style="width:100%;margin-top:8px">Rearmar as bolas</button>' : ''}
         ` : `<div class="hint">${finished ? '' : 'Seu Nestor tá mirando...'}</div>`}
       </div>`;
     bindHome();
     const pw = $('#pool-power');
-    if (pw) pw.oninput = () => { power = pw.value / 100; $('#pool-power-label').textContent = pw.value + '%'; };
-    const Lft = $('#pool-left'), Rgt = $('#pool-right');
-    if (Lft) Lft.onclick = () => { angle -= 0.012; aim(); };
-    if (Rgt) Rgt.onclick = () => { angle += 0.012; aim(); };
+    if (pw) pw.oninput = () => {
+      power = pw.value / 100;
+      $('#pool-power-label').textContent = pw.value + '%';
+      aim(true);
+    };
+    const holdRepeat = (el, fn) => {
+      if (!el) return;
+      let timer = null, delay = null;
+      const stop = () => { clearTimeout(delay); clearInterval(timer); timer = delay = null; };
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault(); fn();
+        delay = setTimeout(() => { timer = setInterval(fn, 55); }, 380);
+      });
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('pointercancel', stop);
+    };
+    holdRepeat($('#pool-left'), () => { angle -= 0.012; aim(); });
+    holdRepeat($('#pool-right'), () => { angle += 0.012; aim(); });
+    const zin = $('#pool-zoom-in'), zout = $('#pool-zoom-out'), camb = $('#pool-cam');
+    if (zin) zin.onclick = () => { safe(() => world.poolZoom(0.15)); aim(true); };
+    if (zout) zout.onclick = () => { safe(() => world.poolZoom(-0.15)); aim(true); };
+    if (camb) camb.onclick = () => cycleCamera();
+    // seletor de efeito: toque/arrasto no círculo da branca (sem re-render)
+    const spinEl = $('#pool-spin'), spinDot = $('#pool-spin-dot');
+    const placeDot = () => {
+      if (!spinDot) return;
+      spinDot.style.left = `${50 + spin.a * 100}%`;
+      spinDot.style.top = `${50 - spin.b * 100}%`;
+    };
+    placeDot();
+    if (spinEl) {
+      const setFromEvent = e => {
+        const r = spinEl.getBoundingClientRect();
+        let a = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        let b = (0.5 - (e.clientY - r.top) / r.height) * 2;
+        a *= 0.5; b *= 0.5;
+        const m = Math.hypot(a, b);
+        if (m > 0.5) { a *= 0.5 / m; b *= 0.5 / m; }
+        spin = { a, b };
+        placeDot();
+        const lbl = $('#pool-spin-label');
+        if (lbl) lbl.textContent = spinLabel();
+        aim(true);
+      };
+      spinEl.addEventListener('pointerdown', e => { e.preventDefault(); setFromEvent(e); });
+      spinEl.addEventListener('pointermove', e => { if (e.buttons) setFromEvent(e); });
+    }
+    const spinReset = $('#pool-spin-reset');
+    if (spinReset) spinReset.onclick = () => {
+      spin = { a: 0, b: 0 }; placeDot();
+      const lbl = $('#pool-spin-label');
+      if (lbl) lbl.textContent = spinLabel();
+      aim();
+    };
     hud.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
-      const c = cue(), d = 18;
+      const c = cue(), d = 14;
       if (b.dataset.move === 'left') c.x -= d;
       if (b.dataset.move === 'right') c.x += d;
       if (b.dataset.move === 'up') c.y -= d;
       if (b.dataset.move === 'down') c.y += d;
       c.x = Math.max(L.RAIL + L.BALL_R, Math.min(L.TABLE_W - L.RAIL - L.BALL_R, c.x));
       c.y = Math.max(L.RAIL + L.BALL_R, Math.min(L.TABLE_H - L.RAIL - L.BALL_R, c.y));
-      syncBalls(); aim();
+      syncBalls();
+      render(banner);
     });
     const sh = $('#pool-shoot');
-    if (sh) sh.onclick = () => shoot(angle, power);
+    if (sh) sh.onclick = () => shoot(angle, power, spin);
     const rs = $('#pool-reset');
-    if (rs) rs.onclick = () => { state = L.createPoolState({ players: state.players }); syncBalls(true); render('Bolas rearmadas. Taca!'); aim(); };
+    if (rs) rs.onclick = () => { state = L.createPoolState({ players: state.players }); syncBalls(true); render('Bolas rearmadas. Taca!'); };
     aim();
   }
   function syncBalls(setup = false) {
-    const balls = state.balls.map(toWorld);
-    if (setup) safe(() => world.poolSetup(balls)); else safe(() => world.poolUpdate(balls));
+    if (setup) safe(() => world.poolSetup(state.balls));
+    else safe(() => world.poolUpdate(state.balls));
   }
-  function aim() {
+  let lastPred = null, lastPredAt = 0, predTimer = null;
+  const assists = () => ({
+    line: save.settings.aimLine !== false,
+    ghost: save.settings.aimGhost !== false,
+    target: save.settings.aimTarget !== false,
+    rebound: save.settings.aimRebound !== false,
+  });
+  function aim(force = false) {
     if (shooting || finished || (!training && state.turn !== 0)) { safe(() => world.poolHideAim()); return; }
-    const c = toWorld(cue());
-    safe(() => world.poolAim(c.x, c.y, worldAngle(angle)));
+    const now = performance.now();
+    // Previsão com o mesmo stepper da partida, com throttle pra mira
+    // não travar no celular (recalcula no máximo a cada 55 ms).
+    if (force || !lastPred || now - lastPredAt >= 55) {
+      lastPred = L.predictShot(state.balls, angle, power, spin);
+      lastPredAt = now;
+    } else if (!predTimer) {
+      predTimer = setTimeout(() => { predTimer = null; aim(true); }, 60);
+    }
+    safe(() => world.poolAim(cue(), angle, lastPred, power, spin, assists()));
+    safe(() => world.poolAimCamera(cue(), angle));
   }
-  // arrastar pra mirar
-  let dragX = null;
-  const onDown = e => { dragX = e.clientX; };
+  // arrastar pra mirar (listeners removidos ao sair da tela)
+  let dragX = null, dragY = null;
+  const onDown = e => { dragX = e.clientX; dragY = e.clientY; };
   const onMove = e => {
-    if (dragX == null || shooting || (!training && state.turn !== 0)) return;
-    angle += (e.clientX - dragX) * 0.0035;
-    dragX = e.clientX; aim();
+    if (!alive(token)) { cleanupDrag(); return; }
+    if (dragX == null || shooting) return;
+    const dx = e.clientX - dragX, dy = e.clientY - dragY;
+    dragX = e.clientX; dragY = e.clientY;
+    const camMode = save.settings.poolCamera || 'tacada';
+    if (camMode === 'livre' || camMode === 'primeira' || camMode === 'superior') {
+      safe(() => world.poolOrbit(dx, dy, save.settings));
+      if (!training && state.turn !== 0) return;
+      aim();
+      return;
+    }
+    if (!training && state.turn !== 0) return;
+    angle += dx * 0.0035 * (save.settings.aimSens || 1);
+    aim();
   };
-  const onUp = () => { dragX = null; };
+  const onUp = () => { dragX = null; dragY = null; };
   gl.addEventListener('pointerdown', onDown);
   gl.addEventListener('pointermove', onMove);
   gl.addEventListener('pointerup', onUp);
+  gl.addEventListener('pointercancel', onUp);
+  const onWheel = e => {
+    if (!alive(token)) return;
+    e.preventDefault();
+    safe(() => world.poolZoom(e.deltaY < 0 ? 0.12 : -0.12));
+    aim(true);
+  };
+  const onKey = e => {
+    if (!alive(token) || shooting || finished) return;
+    const fine = e.shiftKey ? 0.002 : 0.012;
+    if (e.key === 'ArrowLeft') { angle -= fine; aim(); }
+    else if (e.key === 'ArrowRight') { angle += fine; aim(); }
+    else if (e.key === '+' || e.key === '=') { safe(() => world.poolZoom(0.12)); aim(true); }
+    else if (e.key === '-') { safe(() => world.poolZoom(-0.12)); aim(true); }
+    else if (e.key === 'c' || e.key === 'C') cycleCamera();
+    else if ((e.key === ' ' || e.key === 'Enter') && (training || state.turn === 0)) {
+      e.preventDefault(); shoot(angle, power, spin);
+    } else if ('wasdWASD'.includes(e.key)) {
+      safe(() => world.poolMove(e.key.toLowerCase(), save.settings));
+      aim(true);
+    }
+  };
+  gl.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onKey);
   const cleanupDrag = () => {
     gl.removeEventListener('pointerdown', onDown);
     gl.removeEventListener('pointermove', onMove);
     gl.removeEventListener('pointerup', onUp);
+    gl.removeEventListener('pointercancel', onUp);
+    gl.removeEventListener('wheel', onWheel);
+    window.removeEventListener('keydown', onKey);
+    if (predTimer) { clearTimeout(predTimer); predTimer = null; }
   };
+  const CAM_MODES = ['tacada', 'primeira', 'terceira', 'superior', 'livre', 'fixa'];
+  const CAM_LABELS = { tacada: 'Câmera de tacada', primeira: 'Primeira pessoa',
+    terceira: 'Terceira pessoa', superior: 'Visão superior', livre: 'Câmera livre', fixa: 'Câmera fixa' };
+  function cycleCamera() {
+    const cur = save.settings.poolCamera || 'tacada';
+    const next = CAM_MODES[(CAM_MODES.indexOf(cur) + 1) % CAM_MODES.length];
+    save.settings.poolCamera = next;
+    persist();
+    safe(() => world.setPoolCameraMode(next));
+    toast(`📷 ${CAM_LABELS[next]}`);
+    aim(true);
+  }
 
-  function shoot(a, p) {
+  function shoot(a, p, shotSpin) {
     if (shooting || finished) return;
     shooting = true;
-    safe(() => world.poolHideAim());
-    safe(() => world.poolCueShoot(worldAngle(a), p));
-    sfx.cue(); buzz(25);
-    const clearedBefore = L.clearedGroup(state, state.turn);
-    const c = cue();
-    if (c.pocketed) { c.pocketed = false; c.x = L.TABLE_W / 2; c.y = L.TABLE_H * 0.72; }
-    const speed = 150 + Math.max(0, Math.min(1, p)) * 950;
-    c.vx = Math.cos(a) * speed; c.vy = Math.sin(a) * speed;
-    let firstContact = null; const pocketed = []; let scratch = false;
     render(training ? 'Tacada!' : state.turn === 0 ? 'Sua tacada...' : 'Tacada do Seu Nestor...');
-    let last = performance.now(), acc = 0;
-    const step = now => {
+    // A física só começa no contato visual do taco com a branca.
+    safe(() => world.poolCueShoot(a, p, shotSpin, () => {
       if (!alive(token)) { cleanupDrag(); return; }
-      acc += Math.min(50, now - last); last = now;
-      const dt = 1 / 240;
-      while (acc >= dt * 1000) {
-        acc -= dt * 1000;
-        for (const ev of L.stepPhysics(state.balls, dt)) {
-          if (ev.type === 'hit') {
-            if (firstContact === null && (ev.a === 0 || ev.b === 0)) firstContact = ev.a === 0 ? ev.b : ev.a;
-            if ((ev.impact || 0) > 60) sfx.ballHit(Math.min(0.5, ev.impact / 900));
+      sfx.cue((cue().x - 180) / 220); buzz(25);
+      const session = L.createShot(state, a, p, { spin: shotSpin, training });
+      let last = performance.now();
+      let lastHitSfx = 0;
+      const step = now => {
+        if (!alive(token)) { cleanupDrag(); return; }
+        const frameDt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const panOf = (id) => {
+          const b = state.balls.find(x => x.id === id);
+          return b ? (b.x - 180) / 220 : 0;
+        };
+        for (const ev of session.advance(frameDt)) {
+          if (ev.type === 'hit' && (ev.impact || 0) > 60 && now - lastHitSfx > 45) {
+            lastHitSfx = now;
+            sfx.ballHit(Math.min(0.55, ev.impact / 1100), panOf(ev.b));
           }
-          if (ev.type === 'pocket') {
-            if (ev.id === 0) scratch = true; else pocketed.push(ev.id);
-            sfx.pocket(); buzz(45);
+          if (ev.type === 'rail' && (ev.impact || 0) > 120 && now - lastHitSfx > 45) {
+            lastHitSfx = now;
+            sfx.rail(Math.min(0.35, ev.impact / 1800), panOf(ev.id));
           }
+          if (ev.type === 'pocket') { sfx.pocket(panOf(ev.id)); buzz(45); }
         }
-        if (!L.ballsMoving(state.balls)) break;
-      }
-      syncBalls();
-      if (L.ballsMoving(state.balls)) { requestAnimationFrame(step); return; }
-      shooting = false;
-      settle(firstContact, pocketed, scratch, clearedBefore);
-    };
-    requestAnimationFrame(step);
+        const fastest = Math.max(0, ...state.balls
+          .filter(b => !b.pocketed).map(b => Math.hypot(b.vx, b.vy)));
+        sfx.rolling(Math.min(1, fastest / 900));
+        syncBalls();
+        safe(() => world.poolFollowCamera(state.balls));
+        if (!session.done) { requestAnimationFrame(step); return; }
+        shooting = false;
+        sfx.rolling(0);
+        spin = { a: 0, b: 0 }; // efeito é por tacada
+        settle(session.finish());
+      };
+      requestAnimationFrame(step);
+    }));
   }
-  function settle(firstContact, pocketed, scratch, clearedBefore) {
-    const turnBefore = state.turn;
+  function settle(result) {
+    const turnBefore = result.training ? state.turn
+      : (result.continueTurn || result.winner !== null ? state.turn : 1 - state.turn);
     if (training) {
-      if (scratch) { const c = cue(); c.pocketed = false; c.x = L.TABLE_W / 2; c.y = L.TABLE_H * 0.72; }
       syncBalls();
-      render(pocketed.length ? `Encaçapou ${pocketed.join(', ')}! 🎱` : scratch ? 'A branca caiu — reposicionada.' : 'Segue o treino!');
+      render(result.pocketed.length ? `Encaçapou ${result.pocketed.join(', ')}! 🎱`
+        : result.scratch ? 'A branca caiu — reposicionada.' : 'Segue o treino!');
       return;
     }
-    const result = L.evaluateShot({ groups: state.groups, turn: state.turn, clearedBefore },
-      { firstContact, pocketed, scratch });
-    state.shotCount++;
-    if (result.assign) state.groups = result.assign;
-    state.ballInHand = result.foul && result.winner === null;
-    if (scratch) { const c = cue(); c.pocketed = false; c.x = L.TABLE_W / 2; c.y = L.TABLE_H * 0.72; c.vx = 0; c.vy = 0; }
     if (result.winner !== null) {
-      state.winner = result.winner; state.phase = 'fim'; finished = true;
+      finished = true;
       syncBalls(); cleanupDrag();
       const iWon = result.winner === 0;
       recordStat('sinuca', iWon);
@@ -1073,24 +1309,38 @@ function startSinuca() {
       $('#pool-menu').onclick = () => { closeModal(); showMenu(); };
       return;
     }
-    if (!result.continueTurn) state.turn = 1 - state.turn;
     syncBalls();
     const msg = result.foul
       ? `Falta: ${esc(result.reason)} — bola na mão ${state.turn === 0 ? 'sua' : 'do Seu Nestor'}.`
-      : pocketed.length
-        ? `${turnBefore === 0 ? 'Você encaçapou' : 'Seu Nestor encaçapou'} ${pocketed.join(', ')}${result.continueTurn ? ' e continua!' : ''}`
+      : result.pocketed.length
+        ? `${turnBefore === 0 ? 'Você encaçapou' : 'Seu Nestor encaçapou'} ${result.pocketed.join(', ')}${result.continueTurn ? ' e continua!' : ''}`
         : state.turn === 0 ? 'Sua vez. Mira e taca!' : 'Vez do Seu Nestor.';
     render(msg);
-    if (state.turn === 1) {
+    if (state.turn === 1) botTurn();
+  }
+  function botTurn() {
+    later(() => {
+      if (!alive(token) || finished) return;
+      // bola na mão do bot: reposiciona válido antes de mirar
+      if (state.ballInHand) {
+        const pos = L.findCuePlacement(state.balls, cue().x, cue().y);
+        cue().x = pos.x; cue().y = pos.y; cue().pocketed = false;
+        syncBalls();
+      }
+      const aimBot = L.botAim(state, 0.55, Math.random);
+      // bot mira visível (previsão + taco + presença) antes de tacar
+      const pred = L.predictShot(state.balls, aimBot.angle, aimBot.power, null);
+      safe(() => world.poolAim(cue(), aimBot.angle, pred, aimBot.power, null, assists()));
+      safe(() => world.poolAimCamera(cue(), aimBot.angle));
+      safe(() => world.animatePoolOpponent('tacar'));
       later(() => {
         if (!alive(token) || finished) return;
-        const aimBot = L.botAim(state, 0.55, Math.random);
-        shoot(aimBot.angle, aimBot.power);
-      }, 1100);
-    }
+        shoot(aimBot.angle, aimBot.power, null);
+      }, 750);
+    }, 650);
   }
   syncBalls(true);
-  render(training ? 'Treino livre: mira e taca à vontade!' : 'Saída sua! Arraste pra mirar e taca forte!');
+  render(training ? 'Treino livre: mira, escolhe o efeito e taca!' : 'Saída sua! Arraste pra mirar e taca forte!');
 }
 
 /* ---------------- ONLINE (Capote por código de sala) ---------------- */
@@ -1245,11 +1495,14 @@ function connectOnline(address, firstMsg) {
       if (gameState.phase === 'fimPartida' && !rewarded) {
         rewarded = true;
         const iWon = gameState.winnerId === me;
-        recordStat('capote', iWon);
-        reward(uid + ':online', iWon ? 60 : 15, iWon ? 'pela vitória online!' : 'pela partida online');
+        // Id estável da partida vindo do servidor: reconectar não repaga
+        // nem soma estatística de novo; revanche tem id novo e paga.
+        const granted = reward('online:' + (gameState.matchId || uid),
+          iWon ? 60 : 15, iWon ? 'pela vitória online!' : 'pela partida online');
+        if (granted > 0) recordStat('capote', iWon);
         if (iWon) sfx.win();
       }
-      if (gameState.phase === 'apostas') rewarded = rewarded && gameState.handNumber > 1 ? rewarded : false;
+      if (gameState.phase === 'apostas' && gameState.handNumber === 1) rewarded = false;
     } else if (msg.type === 'event') {
       for (const e of msg.events || []) {
         if (e.type === 'play') sfx.card();

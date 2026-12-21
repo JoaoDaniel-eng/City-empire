@@ -2,13 +2,14 @@
 // personagens low-poly próprios, cartas em leque, sinuca 3D.
 // Sem arquivos externos: toda textura é desenhada por canvas (textures.js).
 //
-// MAPEAMENTO DA SINUCA (lógica -> 3D):
-//   lógica: mesa W=100, H=200; x em [-50,50], y em [-100,100]
-//   3D:     feltro de 1.14 x 2.28 m centrado em POOL_CENTER
-//   x3d = cx + (x/50) * 0.57      z3d = cz + (y/100) * 1.14
-//   (y positivo da lógica = lado do jogador/câmera, +z no 3D)
-//   poolAim(x, y, angle): x,y = posição da branca na lógica;
-//   angle em radianos na lógica (dx=cos, dy=sin). Bola id 0 = branca.
+// MAPEAMENTO DA SINUCA (lógica -> 3D) — transform único e ISOTRÓPICO:
+//   lógica: mesa 360x640, tabela 40; retângulo das faces 280x560 un.
+//   3D:     feltro de 1.14 x 2.28 m; 1 un. = 1.14/280 m nos dois eixos
+//   x3d = POOL.x + (x-180) * S    z3d = POOL.z + (y-320) * S
+//   A face visual da tabela coincide com o limite físico e a caçapa
+//   visual fica sobre a caçapa física (sem parede invisível).
+//   poolAim(cue, angle, guide, power, spin): cue/guide em coordenadas da
+//   lógica (guide vem de aimGuide em src/logic/sinuca.js).
 //
 // ÍNDICES: seatPlayers(ids) define os assentos 0..n-1 (sentido horário a
 // partir da esquerda do jogador). -1 = jogador (câmera). O adversário do
@@ -20,15 +21,20 @@ import {
   cardFaceTexture, cardBackTexture, faceTexture, floorTexture, tileTexture,
   wallTexture, neonTexture, chalkboardTexture, posterTexture, skyTexture,
   sandTexture, umbrellaTexture, ballTexture, speechTexture, emoteTexture,
+  feltTexture, woodTexture, envCubeTexture,
 } from './textures.js';
 
 const TABLE = { x: 0, z: 1.0, r: 1.12, topY: 0.80 };          // mesa redonda de cartas
 const VINTEUM = { x: -4.6, z: 3.05, topY: 0.78 };               // mesinha do 21
 const POOL = { x: 4.9, z: 0.15, w: 1.14, l: 2.28, topY: 0.84 }; // sinuca
-const BALL_R = 0.033;
+const POOL_SCALE = POOL.w / 280; // m por unidade lógica (isotrópico)
+const BALL_R = 8 * POOL_SCALE;   // raio físico da bola (8 un.) em metros
 const FELTS = { verde: 0x1e6e46, vinho: 0x6e1e2e, azul: 0x1e4a7a, roxo: 0x4a2a6e, preto: 0x23262b };
 export const FELT_COLORS = Object.keys(FELTS);
-export const CARD_BACK_STYLES = ['classico', 'azulejo', 'neon', 'junina'];
+export const CARD_BACK_STYLES = ['classico', 'vermelho', 'dourado', 'praia', 'azulejo', 'neon', 'junina'];
+export const TABLE_STYLES = ['classica', 'rustica', 'noite'];
+export const CUE_STYLES = ['classico', 'carbono', 'dourado', 'neon'];
+export const SCENARIOS = ['boteco', 'praia', 'festa'];
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -81,6 +87,8 @@ export class BotecoWorld {
     this.botecoGroup = new THREE.Group(); this.scene.add(this.botecoGroup);
     this.praiaGroup = new THREE.Group(); this.praiaGroup.visible = false; this.scene.add(this.praiaGroup);
     this._buildBoteco();
+    this._buildBotecoExtras();
+    this._buildFesta();
     this._buildPraia();
     this._buildMainTable();
     this._buildVinteumTable();
@@ -128,7 +136,9 @@ export class BotecoWorld {
     // Retrato na mesa/duelo: FOV vertical maior abre o campo horizontal e
     // mantém os oponentes das laterais dentro do enquadramento.
     const portrait = this.camera.aspect < 0.75;
-    this.camera.fov = portrait ? ((this.mode === 'mesa' || this.mode === 'vinteum') ? 82 : 74) : 56;
+    this.camera.fov = this.mode === 'sinuca'
+      ? clamp((this._camSettings?.fov ?? 66) + (portrait ? 10 : 0), 50, 92)
+      : portrait ? ((this.mode === 'mesa' || this.mode === 'vinteum') ? 82 : 74) : 56;
     this.camera.updateProjectionMatrix();
   }
   getFps() { return Math.round(this.fps); }
@@ -155,10 +165,18 @@ export class BotecoWorld {
       this.sun.shadow.mapSize.set(size, size);
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
+    // Baixa corta luzes pontuais secundárias e reflexo das bolas;
+    // Média/Alta mantêm o visual completo.
+    if (this.counterLight) this.counterLight.visible = tier !== 'baixa';
+    if (this.festaLight) this.festaLight.visible = tier !== 'baixa';
+    this._envIntensity = tier === 'baixa' ? 0 : tier === 'media' ? 0.55 : 0.85;
+    for (const entry of this.poolBalls.values())
+      entry.mesh.material.envMapIntensity = this._envIntensity;
     this._resize();
   }
   _autoQuality(dt) {
     if (this.quality !== 'auto') return;
+    if (dt > 0.25) return; // voltou de aba oculta: não é lentidão real
     this._autoTimer += dt;
     if (this._autoTimer < 1.4) return;
     this._autoTimer = 0;
@@ -176,19 +194,139 @@ export class BotecoWorld {
   }
 
   setScenario(name) {
-    this.scenario = name === 'praia' ? 'praia' : 'boteco';
-    const praia = this.scenario === 'praia';
+    if (!SCENARIOS.includes(name)) throw new Error(`cenário desconhecido: ${name}`);
+    this.scenario = name;
+    const praia = name === 'praia';
+    const festa = name === 'festa';
     this.botecoGroup.visible = !praia;
     this.praiaGroup.visible = praia;
+    if (this.festaGroup) this.festaGroup.visible = festa;
     this.poolGroup.visible = !praia || this.mode === 'sinuca';
     this.vinteumGroup.visible = !praia || this.mode === 'vinteum';
-    this.scene.background = new THREE.Color(praia ? 0x87c8ee : 0x1a120c);
+    this.scene.background = new THREE.Color(praia ? 0x87c8ee : festa ? 0x241031 : 0x1a120c);
     this.scene.fog = praia ? new THREE.Fog(0xcdeffd, 26, 70) : null;
-    this.hemi.intensity = praia ? 1.05 : 0.55;
+    this.hemi.intensity = praia ? 1.05 : festa ? 0.7 : 0.55;
     this.sun.intensity = praia ? 2.4 : 1.5;
     this.sun.color.set(praia ? 0xfff2d8 : 0xffd9a8);
-    this.lampLight.intensity = praia ? 0 : 14;
+    this.lampLight.intensity = praia ? 0 : festa ? 18 : 14;
     this.poolLight.intensity = praia ? 0 : 10;
+    if (this.festaLight) this.festaLight.intensity = festa ? 16 : 0;
+  }
+
+  // Geladeira de bebidas, relógio, prateleira de copos e quadros extras.
+  _buildBotecoExtras() {
+    const g = this.botecoGroup;
+    const woodDark = this._mat(0x4a2e18, 0.85);
+    // geladeira expositora ao lado do balcão
+    const fridge = new THREE.Group();
+    fridge.position.set(2.6, 0, -5.55);
+    g.add(fridge);
+    this._box(fridge, 0.95, 2.0, 0.72, this._mat(0xb02030, 0.45, { metalness: 0.25 }), 0, 1.0, 0).castShadow = true;
+    this._box(fridge, 0.8, 1.55, 0.04,
+      new THREE.MeshStandardMaterial({ color: 0xbfe8f7, roughness: 0.08, transparent: true, opacity: 0.35 }),
+      0, 1.12, 0.37);
+    const glow = new THREE.MeshBasicMaterial({ color: 0xd8f4ff });
+    this._box(fridge, 0.72, 0.05, 0.02, glow, 0, 1.82, 0.35);
+    const canCols = [0xe84a5f, 0xf4c542, 0x37c8b4, 0x2470c9, 0xff8c42, 0x2e7d4f];
+    for (let shelf = 0; shelf < 4; shelf++) {
+      this._box(fridge, 0.76, 0.03, 0.5, this._mat(0xd8d2c4, 0.6), 0, 0.48 + shelf * 0.38, 0.08);
+      for (let i = 0; i < 6; i++) {
+        this._cyl(fridge, 0.045, 0.045, 0.15,
+          this._mat(canCols[(i + shelf * 2) % canCols.length], 0.35, { metalness: 0.5 }),
+          -0.3 + i * 0.12, 0.575 + shelf * 0.38, 0.12, 10);
+      }
+    }
+    this._box(fridge, 0.05, 0.7, 0.05, this._mat(0x8a8f96, 0.35, { metalness: 0.7 }), 0.42, 1.1, 0.4);
+    // relógio de parede
+    const clock = new THREE.Group();
+    clock.position.set(4.6, 3.05, -5.95);
+    g.add(clock);
+    this._cyl(clock, 0.34, 0.34, 0.05, this._mat(0x2a2e35, 0.5), 0, 0, 0, 24).rotation.x = Math.PI / 2;
+    this._cyl(clock, 0.30, 0.30, 0.055, this._mat(0xfff6e0, 0.6), 0, 0, 0.004, 24).rotation.x = Math.PI / 2;
+    const hourHand = this._box(clock, 0.035, 0.17, 0.012, this._mat(0x2a2e35), 0.05, 0.05, 0.04);
+    hourHand.rotation.z = -0.9;
+    const minHand = this._box(clock, 0.025, 0.25, 0.012, this._mat(0xb02030), -0.07, 0.08, 0.045);
+    minHand.rotation.z = 0.7;
+    // prateleira de copos perto da sinuca
+    const shelfG = new THREE.Group();
+    shelfG.position.set(7.85, 0, 1.8);
+    shelfG.rotation.y = -Math.PI / 2;
+    g.add(shelfG);
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.45 });
+    for (let shelf = 0; shelf < 3; shelf++) {
+      this._box(shelfG, 1.7, 0.05, 0.3, woodDark, 0, 1.15 + shelf * 0.45, 0);
+      for (let i = 0; i < 7; i++)
+        this._cyl(shelfG, 0.042, 0.034, 0.12, glassMat, -0.72 + i * 0.24, 1.24 + shelf * 0.45, 0, 10);
+    }
+    // quadros próprios na parede direita
+    const frameCols = [0x2470c9, 0xc93a4b, 0x159a5c];
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Group();
+      f.position.set(7.95, 2.55, -2.6 + i * 1.5);
+      f.rotation.y = -Math.PI / 2;
+      g.add(f);
+      this._box(f, 0.95, 0.72, 0.05, woodDark, 0, 0, 0);
+      this._box(f, 0.82, 0.59, 0.055, this._mat(frameCols[i], 0.85), 0, 0, 0.004);
+      this._sph(f, 0.13, this._mat(0xfff6e0, 0.8), 0, 0.05, 0.04, 12).scale.z = 0.25;
+    }
+  }
+
+  // Decoração extra da Festa Junina (cenário da loja): mais bandeirinhas,
+  // lanternas coloridas e luz quente. Só aparece no cenário 'festa'.
+  _buildFesta() {
+    const g = new THREE.Group();
+    g.visible = false;
+    this.festaGroup = g;
+    this.scene.add(g);
+    const flagGeo = new THREE.BufferGeometry();
+    flagGeo.setAttribute('position', new THREE.Float32BufferAttribute(
+      [-0.13, 0, 0, 0.13, 0, 0, 0, -0.3, 0], 3));
+    flagGeo.computeVertexNormals();
+    const flagMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
+    const flagCols = [0xe84a5f, 0xf4c542, 0x37c8b4, 0xff8c42, 0xc63d9e, 0x4a90d9];
+    const strings = [
+      [new THREE.Vector3(-7.9, 3.3, -0.6), new THREE.Vector3(7.9, 3.3, 1.4)],
+      [new THREE.Vector3(-7.9, 3.35, 2.2), new THREE.Vector3(7.9, 3.35, -2.6)],
+      [new THREE.Vector3(-3.5, 3.4, -5.9), new THREE.Vector3(5.5, 3.4, 6.4)],
+      [new THREE.Vector3(-7.9, 3.2, 5.6), new THREE.Vector3(7.9, 3.2, 4.2)],
+    ];
+    const perString = 30;
+    const flags = new THREE.InstancedMesh(flagGeo, flagMat, strings.length * perString);
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    let fi = 0;
+    for (const [a, b] of strings) {
+      const dir = b.clone().sub(a);
+      const yaw = Math.atan2(dir.x, dir.z) + Math.PI / 2;
+      for (let i = 0; i < perString; i++) {
+        const k = i / (perString - 1);
+        const p = a.clone().lerp(b, k);
+        p.y -= Math.sin(k * Math.PI) * 0.5;
+        dummy.position.copy(p);
+        dummy.rotation.set(0, yaw, Math.sin(k * 24) * 0.08);
+        dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+        flags.setMatrixAt(fi, dummy.matrix);
+        flags.setColorAt(fi, col.setHex(flagCols[fi % flagCols.length]));
+        fi++;
+      }
+    }
+    g.add(flags);
+    // lanternas de papel coloridas
+    const lanternCols = [0xe84a5f, 0xf4c542, 0x37c8b4, 0xff8c42, 0xc63d9e];
+    for (let i = 0; i < 10; i++) {
+      const lx = -6.5 + i * 1.45, lz = (i % 2 ? 2.6 : -2.2);
+      this._cyl(g, 0.012, 0.012, 0.8, this._mat(0x222222), lx, 3.9, lz, 6);
+      const lamp = this._sph(g, 0.21,
+        new THREE.MeshStandardMaterial({
+          color: lanternCols[i % lanternCols.length], roughness: 0.7,
+          emissive: lanternCols[i % lanternCols.length], emissiveIntensity: 0.55,
+        }), lx, 3.35, lz, 14);
+      lamp.scale.y = 0.82;
+    }
+    this.festaLight = new THREE.PointLight(0xff9d5c, 0, 12, 1.6);
+    this.festaLight.position.set(0, 3.0, 0.6);
+    g.add(this.festaLight);
   }
 
   setCameraMode(mode) {
@@ -223,6 +361,7 @@ export class BotecoWorld {
         return [new THREE.Vector3(VINTEUM.x, 1.88, VINTEUM.z + 2.85),
                 new THREE.Vector3(VINTEUM.x, 0.9, VINTEUM.z - 0.3)];
       case 'sinuca':
+        if (this._poolCamGoal) return this._poolCamGoal;
         return [new THREE.Vector3(POOL.x, 2.85, POOL.z + 3.15),
                 new THREE.Vector3(POOL.x, 0.78, POOL.z - 0.25)];
       default: { // lobby passeando
@@ -289,7 +428,7 @@ export class BotecoWorld {
     }
     // câmera suave
     const [goalPos, goalTarget] = this._cameraGoal();
-    const ck = 1 - Math.exp(-dt * (this.mode === 'lobby' ? 1.6 : 3.4));
+    const ck = 1 - Math.exp(-dt * (this.mode === 'lobby' ? 1.6 : this.mode === 'sinuca' ? 3.4 * (this._camSettings?.speed ?? 1) : 3.4));
     this.camPos.lerp(goalPos, ck);
     this.camTarget.lerp(goalTarget, ck);
     this.camera.position.copy(this.camPos);
@@ -792,11 +931,45 @@ export class BotecoWorld {
   }
 
   setFelt(colorKey) {
-    const c = FELTS[colorKey] ?? (typeof colorKey === 'number' ? colorKey : FELTS.verde);
+    if (!(colorKey in FELTS)) throw new Error(`feltro desconhecido: ${colorKey}`);
+    const c = FELTS[colorKey];
     this.feltMat.color.setHex(c);
     this.vinteumFeltMat.color.setHex(c);
+    if (this.poolFeltMat) this.poolFeltMat.color.setHex(c);
+  }
+  setTableStyle(styleKey) {
+    const styles = {
+      classica: { wood: 0x5a3620, dark: 0x3d2413, cush: 0x17603a, rim: 0xc9a15e },
+      rustica: { wood: 0xa8763e, dark: 0x7a5228, cush: 0x2e7d4f, rim: 0x8a8f96 },
+      noite: { wood: 0x23262b, dark: 0x14161a, cush: 0x2a2e35, rim: 0xf4c542 },
+    };
+    const st = styles[styleKey];
+    if (!st) throw new Error(`mesa desconhecida: ${styleKey}`);
+    this.tableStyle = styleKey;
+    if (this.poolWoodMat) this.poolWoodMat.color.setHex(st.wood);
+    if (this.poolWoodDarkMat) this.poolWoodDarkMat.color.setHex(st.dark);
+    if (this.poolCushMat) this.poolCushMat.color.setHex(st.cush);
+    if (this.poolRimMat) this.poolRimMat.color.setHex(st.rim);
+  }
+  setCue(styleKey) {
+    const styles = {
+      classico: { shaft: 0xd9b48f, butt: 0x4a2e5e, tip: 0x2a6ea8, emissive: 0x000000 },
+      carbono: { shaft: 0x2a2e35, butt: 0x14161a, tip: 0x37c8b4, emissive: 0x000000 },
+      dourado: { shaft: 0xd99a26, butt: 0x7a4a08, tip: 0xb02030, emissive: 0x201404 },
+      neon: { shaft: 0x37e0c8, butt: 0xff4fa3, tip: 0xfff2b8, emissive: 0x0a3d36 },
+    };
+    const st = styles[styleKey];
+    if (!st) throw new Error(`taco desconhecido: ${styleKey}`);
+    this.cueStyle = styleKey;
+    if (this.cueShaftMat) {
+      this.cueShaftMat.color.setHex(st.shaft);
+      this.cueShaftMat.emissive?.setHex(st.emissive);
+    }
+    if (this.cueButtMat) this.cueButtMat.color.setHex(st.butt);
+    if (this.cueTipMat) this.cueTipMat.color.setHex(st.tip);
   }
   setCardBack(styleKey) {
+    if (!CARD_BACK_STYLES.includes(styleKey)) throw new Error(`verso desconhecido: ${styleKey}`);
     this.cardBackStyle = styleKey;
     const old = this._backTex;
     this._backTex = cardBackTexture(styleKey);
@@ -955,6 +1128,137 @@ export class BotecoWorld {
     this.scene.add(ch.group);
     this.opponent = ch;
   }
+  // Seu Nestor presente na mesa de sinuca (em pé, do outro lado).
+  seatPoolOpponent(castId) {
+    this._disposeCharacter(this.poolOpponent);
+    this.poolOpponent = null;
+    if (!castId) return;
+    const ch = this._buildCharacter(this._member(castId));
+    ch.group.position.set(POOL.x + 1.35, 0, POOL.z - 1.35);
+    ch.group.rotation.y = Math.atan2(POOL.x - (POOL.x + 1.35), POOL.z - (POOL.z - 1.35));
+    ch.seatIndex = -3;
+    this.scene.add(ch.group);
+    this.poolOpponent = ch;
+  }
+  animatePoolOpponent(action) {
+    const ch = this.poolOpponent;
+    if (!ch) return;
+    if (action === 'tacar') {
+      const upper = ch.upper;
+      this._tween(0.45, (k) => { upper.rotation.x = Math.sin(k * Math.PI) * 0.42; }, easeInOut);
+    }
+  }
+  // Câmera da sinuca — modo principal: CÂMERA DE TACADA (atrás da branca,
+  // alinhada ao taco/mira). Alternativas: primeira pessoa em pé, terceira
+  // pessoa, visão superior, livre e fixa. Nunca atravessa mesa/parede.
+  setPoolCameraMode(mode) {
+    const modes = ['tacada', 'primeira', 'terceira', 'superior', 'livre', 'fixa'];
+    this.poolCameraMode = modes.includes(mode) ? mode : 'tacada';
+    if (this.poolCameraMode === 'fixa') this._poolCamGoal = null;
+    this._resize();
+  }
+  setCameraSettings(settings = {}) {
+    this._camSettings = {
+      fov: settings.camFov ?? 66,
+      height: settings.camHeight ?? 1,
+      dist: settings.camDist ?? 1,
+      speed: settings.camSpeed ?? 1,
+      invertY: !!settings.invertY,
+      stabilize: settings.stabilize !== false,
+      sens: settings.cameraSens ?? 1,
+    };
+    this._resize();
+  }
+  poolZoom(delta) {
+    this._poolZoom = clamp((this._poolZoom ?? 1) + delta, 0.55, 1.9);
+  }
+  poolOrbit(dx, dy, settings = {}) {
+    const sens = (settings.cameraSens ?? 1) * 0.005;
+    const o = this._poolOrbit || (this._poolOrbit = { yaw: 0, pitch: 0.42 });
+    o.yaw -= dx * sens;
+    o.pitch = clamp(o.pitch + dy * sens * (settings.invertY ? -1 : 1), 0.08, 1.25);
+  }
+  poolMove(key, settings = {}) {
+    const o = this._poolOrbit || (this._poolOrbit = { yaw: 0, pitch: 0.42 });
+    const step = 0.16 * (settings.camSpeed ?? 1);
+    if (key === 'a') o.yaw += step;
+    if (key === 'd') o.yaw -= step;
+    if (key === 'w') this.poolZoom(0.1);
+    if (key === 's') this.poolZoom(-0.1);
+  }
+  _clampPoolCam(pos) {
+    pos.x = clamp(pos.x, -7.6, 7.6);
+    pos.y = clamp(pos.y, 1.02, 4.05);
+    pos.z = clamp(pos.z, -5.6, 6.3);
+    // nunca dentro da geometria da mesa de sinuca
+    if (Math.abs(pos.x - POOL.x) < POOL.w / 2 + 0.22 &&
+        Math.abs(pos.z - POOL.z) < POOL.l / 2 + 0.22 && pos.y < POOL.topY + 0.34)
+      pos.y = POOL.topY + 0.34;
+    return pos;
+  }
+  poolAimCamera(cue, angle) {
+    const mode = this.poolCameraMode || 'tacada';
+    if (mode === 'fixa') { this._poolCamGoal = null; return; }
+    const cs = this._camSettings || { height: 1, dist: 1, stabilize: true };
+    const zoom = (this._poolZoom ?? 1) / (cs.dist || 1);
+    const c = this._poolTo3D(cue.x, cue.y);
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const orbit = this._poolOrbit || (this._poolOrbit = { yaw: 0, pitch: 0.42 });
+    let pos, target;
+    if (mode === 'primeira') {
+      const dist = 2.35 / zoom;
+      pos = new THREE.Vector3(
+        POOL.x + Math.sin(orbit.yaw) * dist,
+        1.66 * (cs.height || 1),
+        POOL.z + Math.cos(orbit.yaw) * dist);
+      target = new THREE.Vector3(POOL.x, 0.82, POOL.z);
+    } else if (mode === 'superior') {
+      pos = new THREE.Vector3(
+        POOL.x + Math.sin(orbit.yaw) * 0.55,
+        4.55 / zoom,
+        POOL.z + Math.cos(orbit.yaw) * 0.55 + 0.85);
+      target = new THREE.Vector3(POOL.x, POOL.topY, POOL.z);
+    } else if (mode === 'livre') {
+      const dist = 3.15 / zoom;
+      pos = new THREE.Vector3(
+        POOL.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * dist,
+        Math.max(1.1, 0.85 + Math.sin(orbit.pitch) * dist),
+        POOL.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * dist);
+      target = new THREE.Vector3(POOL.x, 0.82, POOL.z);
+    } else if (mode === 'terceira') {
+      const back = 2.45 / zoom;
+      pos = new THREE.Vector3(c.x - dx * back,
+        Math.max(1.5, (POOL.topY + 1.25) * (cs.height || 1)), c.z - dy * back);
+      target = new THREE.Vector3(c.x + dx * 0.7, POOL.topY, c.z + dy * 0.7);
+    } else { // tacada: atrás da branca, perspectiva humana, taco em 1º plano
+      const back = 1.5 / zoom;
+      const sway = cs.stabilize ? 0 : Math.sin(this.time * 1.7) * 0.012;
+      pos = new THREE.Vector3(
+        c.x - dx * back + (-dy) * sway,
+        Math.max(1.22, (POOL.topY + 0.92) * (cs.height || 1)),
+        c.z - dy * back + dx * sway);
+      target = new THREE.Vector3(c.x + dx * 0.9, POOL.topY + 0.01, c.z + dy * 0.9);
+    }
+    this._poolCamGoal = [this._clampPoolCam(pos), target];
+  }
+  poolFollowCamera(balls) {
+    const mode = this.poolCameraMode || 'tacada';
+    if (mode !== 'tacada' && mode !== 'terceira') return;
+    const moving = (balls || []).filter((b) => !b.pocketed &&
+      (Math.abs(b.vx) > 25 || Math.abs(b.vy) > 25));
+    const cue = (balls || []).find((b) => b.id === 0);
+    const focus = moving.length
+      ? moving.reduce((acc, b) => ({ x: acc.x + b.x / moving.length, y: acc.y + b.y / moving.length }), { x: 0, y: 0 })
+      : cue;
+    if (!focus) return;
+    const f = this._poolTo3D(focus.x, focus.y);
+    const pos = new THREE.Vector3(
+      POOL.x + (f.x - POOL.x) * 0.35,
+      2.75,
+      POOL.z + 2.9 + (f.z - POOL.z) * 0.25);
+    const target = new THREE.Vector3(f.x, POOL.topY, f.z);
+    this._poolCamGoal = [this._clampPoolCam(pos), target];
+  }
   _charAt(index) {
     if (this.mode === 'vinteum' && index === 0 && this.opponent) return this.opponent;
     if (this.players[index]) return this.players[index];
@@ -1027,7 +1331,7 @@ export class BotecoWorld {
   }
 
   _tickCharacters(dt) {
-    const all = [...this.players, ...(this.opponent ? [this.opponent] : [])];
+    const all = [...this.players, ...(this.opponent ? [this.opponent] : []), ...(this.poolOpponent ? [this.poolOpponent] : [])];
     for (const ch of all) {
       const t = this.time + ch.phase;
       if (!ch.busy && !ch.slumped) {
@@ -1483,89 +1787,208 @@ export class BotecoWorld {
   _buildPoolTable() {
     const g = new THREE.Group(); g.position.set(POOL.x, 0, POOL.z); this.scene.add(g);
     this.poolGroup = g;
-    const wood = this._mat(0x5a3620, 0.6);
-    const woodDark = this._mat(0x3d2413, 0.7);
-    const feltMat = new THREE.MeshStandardMaterial({ color: 0x1e7a4a, roughness: 0.98 });
+    const woodTex = woodTexture('#8a5a34', '#5f3c20');
+    woodTex.repeat.set(3, 1);
+    const wood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb98a5e, roughness: 0.55 });
+    const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6e4a2a, roughness: 0.65 });
+    this.poolWoodMat = wood; this.poolWoodDarkMat = woodDark;
+    const feltTex = feltTexture();
+    feltTex.repeat.set(5, 10);
+    this.poolFeltMat = new THREE.MeshStandardMaterial({
+      map: feltTex, color: 0x1e7a4a, roughness: 0.98 });
     // corpo + pernas
     this._box(g, POOL.w + 0.34, 0.24, POOL.l + 0.34, wood, 0, POOL.topY - 0.16, 0).castShadow = true;
+    // avental com friso + gaveta de bolas
+    this._box(g, POOL.w + 0.38, 0.045, POOL.l + 0.38, woodDark, 0, POOL.topY - 0.30, 0);
+    this._box(g, 0.52, 0.13, 0.03, woodDark, 0, POOL.topY - 0.17, POOL.l / 2 + 0.185);
+    this._sph(g, 0.022, this._mat(0xc9a15e, 0.35, { metalness: 0.6 }), 0, POOL.topY - 0.17, POOL.l / 2 + 0.21, 10);
     for (const [lx, lz] of [[-0.55, -1.05], [0.55, -1.05], [-0.55, 1.05], [0.55, 1.05]]) {
-      this._box(g, 0.16, POOL.topY - 0.26, 0.16, woodDark, lx, (POOL.topY - 0.26) / 2, lz).castShadow = true;
+      const leg = this._cyl(g, 0.085, 0.065, POOL.topY - 0.30, woodDark, lx, (POOL.topY - 0.30) / 2 + 0.03, lz, 12);
+      leg.castShadow = true;
+      this._cyl(g, 0.11, 0.13, 0.06, wood, lx, 0.03, lz, 12); // pé
+      this._cyl(g, 0.105, 0.105, 0.05, wood, lx, POOL.topY - 0.34, lz, 12); // colar
     }
-    const felt = this._box(g, POOL.w, 0.05, POOL.l, feltMat, 0, POOL.topY - 0.025, 0);
+    // travessas inferiores
+    this._box(g, 0.07, 0.09, 2.1, woodDark, -0.55, 0.16, 0);
+    this._box(g, 0.07, 0.09, 2.1, woodDark, 0.55, 0.16, 0);
+    const felt = this._box(g, POOL.w, 0.05, POOL.l, this.poolFeltMat, 0, POOL.topY - 0.025, 0);
     felt.receiveShadow = true;
-    // tabelas (cushions)
-    const cushMat = this._mat(0x17603a, 0.95);
-    const cw = 0.075, ch = 0.075;
-    for (const s of [-1, 1]) {
-      this._box(g, cw, ch, POOL.l + cw * 2, cushMat, s * (POOL.w / 2 + cw / 2), POOL.topY + 0.018, 0);
-      this._box(g, POOL.w + cw * 2, ch, cw, cushMat, 0, POOL.topY + 0.018, s * (POOL.l / 2 + cw / 2));
-      this._box(g, 0.17, 0.1, POOL.l + 0.34, wood, s * (POOL.w / 2 + 0.115), POOL.topY + 0.01, 0);
-      this._box(g, POOL.w + 0.4, 0.1, 0.17, wood, 0, POOL.topY + 0.01, s * (POOL.l / 2 + 0.115));
+    // tabelas (cushions) em segmentos com bocas abertas nas caçapas:
+    // a face interna fica exatamente na borda do feltro = limite físico.
+    const cushTex = feltTexture();
+    cushTex.repeat.set(8, 1);
+    const cushMat = new THREE.MeshStandardMaterial({ map: cushTex, color: 0x17603a, roughness: 0.95 });
+    this.poolCushMat = cushMat;
+    const cw = 0.075, ch = 0.075, S = POOL_SCALE;
+    const mouth = 23 * S; // meia-boca da caçapa em metros (23 un. lógicas)
+    for (const sgn of [-1, 1]) {
+      // laterais longas: dois segmentos (canto->meio, meio->canto)
+      for (const seg of [-1, 1]) {
+        const z0 = seg < 0 ? -POOL.l / 2 + mouth : mouth;
+        const z1 = seg < 0 ? -mouth : POOL.l / 2 - mouth;
+        this._cushion(g, z1 - z0, cushMat, sgn * POOL.w / 2, (z0 + z1) / 2, sgn > 0 ? 0 : Math.PI);
+      }
+      // fundos: um segmento entre as bocas dos cantos
+      this._cushion(g, POOL.w - mouth * 2, cushMat, 0, sgn * POOL.l / 2,
+        sgn > 0 ? -Math.PI / 2 : Math.PI / 2);
+      // madeira externa (atrás das tabelas e das caçapas)
+      this._box(g, 0.17, 0.1, POOL.l + 0.34, wood, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.01, 0);
+      this._box(g, POOL.w + 0.43, 0.1, 0.17, wood, 0, POOL.topY + 0.01, sgn * (POOL.l / 2 + 0.13));
     }
-    // caçapas
+    // caçapas sobre os centros físicos (cantos e meios do feltro)
     const pocketMat = this._mat(0x0d0d10, 0.9);
     const rimMat = this._mat(0xc9a15e, 0.35, { metalness: 0.6 });
+    this.poolRimMat = rimMat;
     for (const [px, pz] of [
       [-POOL.w / 2, -POOL.l / 2], [POOL.w / 2, -POOL.l / 2],
       [-POOL.w / 2, 0], [POOL.w / 2, 0],
       [-POOL.w / 2, POOL.l / 2], [POOL.w / 2, POOL.l / 2],
     ]) {
-      this._cyl(g, 0.062, 0.05, 0.09, pocketMat, px, POOL.topY + 0.005, pz, 18);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.012, 8, 22), rimMat);
+      this._cyl(g, 0.062, 0.04, 0.16, pocketMat, px, POOL.topY - 0.05, pz, 18);
+      const inner = this._cyl(g, 0.052, 0.052, 0.012, this._mat(0x050505, 1), px, POOL.topY - 0.115, pz, 18);
+      inner.receiveShadow = false;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 8, 22), rimMat);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(px, POOL.topY + 0.05, pz);
+      rim.position.set(px, POOL.topY + 0.028, pz);
       g.add(rim);
+    }
+    // luminária principal sobre a mesa (3 cúpulas)
+    const shadeMat = this._mat(0x1f6e4a, 0.4, { metalness: 0.35 });
+    this._cyl(g, 0.014, 0.014, 1.0, this._mat(0x222222), 0, POOL.topY + 1.85, 0, 6);
+    this._box(g, 0.05, 0.04, 1.5, this._mat(0x2a2e35, 0.5), 0, POOL.topY + 1.38, 0);
+    for (const lz of [-0.68, 0, 0.68]) {
+      this._cyl(g, 0.012, 0.012, 0.14, this._mat(0x222222), 0, POOL.topY + 1.31, lz, 6);
+      this._cyl(g, 0.045, 0.155, 0.15, shadeMat, 0, POOL.topY + 1.18, lz, 20);
+      this._sph(g, 0.038, new THREE.MeshBasicMaterial({ color: 0xffe2b0 }), 0, POOL.topY + 1.11, lz, 12);
     }
     // marcadores (diamantes) nas tabelas
     const sightMat = new THREE.MeshBasicMaterial({ color: 0xf2e3c6 });
     for (let i = 1; i <= 3; i++) {
-      for (const s of [-1, 1]) {
+      for (const sgn of [-1, 1]) {
         const z = -POOL.l / 2 + (i * POOL.l) / 4;
-        const d1 = this._box(g, 0.035, 0.012, 0.035, sightMat, s * (POOL.w / 2 + 0.115), POOL.topY + 0.065, z);
+        const d1 = this._box(g, 0.035, 0.012, 0.035, sightMat, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.065, z);
         d1.rotation.y = Math.PI / 4;
       }
     }
-    // taco (cue) — escondido até mirar/tacar
+    // taco (cue): ponta na origem local, eixo +z = direção da tacada
     this.cue = new THREE.Group();
     const cueMat = this._mat(0xd9b48f, 0.5);
-    const shaft = this._cyl(this.cue, 0.011, 0.02, 1.45, cueMat, 0, 0, -0.725, 10);
+    this.cueShaftMat = cueMat;
+    const shaft = this._cyl(this.cue, 0.0105, 0.016, 1.03, cueMat, 0, 0, -0.545, 10);
     shaft.rotation.x = Math.PI / 2;
-    const butt = this._cyl(this.cue, 0.021, 0.024, 0.42, this._mat(0x4a2e5e, 0.6), 0, 0, -1.55, 10);
+    this.cueButtMat = this._mat(0x4a2e5e, 0.6);
+    const butt = this._cyl(this.cue, 0.017, 0.021, 0.4, this.cueButtMat, 0, 0, -1.26, 10);
     butt.rotation.x = Math.PI / 2;
-    this._cyl(this.cue, 0.012, 0.012, 0.025, this._mat(0x2a6ea8, 0.8), 0, 0, -0.012, 10).rotation.x = Math.PI / 2;
+    const ferrule = this._cyl(this.cue, 0.0105, 0.0105, 0.022, this._mat(0xf2ead8, 0.4), 0, 0, -0.018, 10);
+    ferrule.rotation.x = Math.PI / 2;
+    this.cueTipMat = this._mat(0x2a6ea8, 0.8);
+    const tip = this._cyl(this.cue, 0.010, 0.0105, 0.008, this.cueTipMat, 0, 0, -0.004, 10);
+    tip.rotation.x = Math.PI / 2;
     this.cue.visible = false;
     this.scene.add(this.cue);
-    // guia de mira
-    this.aimLineMat = new THREE.LineDashedMaterial({
-      color: 0xfff2b8, dashSize: 0.07, gapSize: 0.05, transparent: true, opacity: 0.95,
-    });
-    this.aimLine = new THREE.Line(new THREE.BufferGeometry(), this.aimLineMat);
-    this.aimLine.visible = false;
-    this.aimLine.frustumCulled = false;
-    this.scene.add(this.aimLine);
+    // previsão de mira: polilinhas com buffers pré-alocados (sem vazar
+    // buffer a cada movimento do dedo)
+    const makeLine = (color, dashed, maxPoints) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxPoints * 3), 3));
+      geo.setAttribute('lineDistance', new THREE.BufferAttribute(new Float32Array(maxPoints), 1));
+      geo.setDrawRange(0, 0);
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: 0.05, gapSize: 0.035, transparent: true, opacity: 0.95 })
+        : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
+      const line = new THREE.Line(geo, mat);
+      line.visible = false;
+      line.frustumCulled = false;
+      line.userData.maxPoints = maxPoints;
+      this.scene.add(line);
+      return line;
+    };
+    this.aimLine = makeLine(0xfff2b8, true, 192);    // trajetória prevista da branca
+    this.targetLine = makeLine(0x7dff9a, false, 128); // trajetória prevista do alvo
+    this.tangentLine = makeLine(0x7dd7ff, true, 8);   // (reservada)
     this.ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 18, 12),
       new THREE.MeshBasicMaterial({ color: 0xfff2b8, transparent: true, opacity: 0.35, wireframe: true }));
     this.ghostBall.visible = false;
     this.scene.add(this.ghostBall);
     this._cueState = null;
+    this._rollAxis = new THREE.Vector3();
   }
-  _poolTo3D(x, y) {
-    return new THREE.Vector3(
-      POOL.x + (x / 50) * (POOL.w / 2),
+  // Borracha com perfil de cushion (nariz inclinado), extrudada no comprimento.
+  _cushion(parent, len, mat, x, z, ry) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(0, 0.042);          // face interna (limite físico)
+    shape.lineTo(0.028, 0.075);      // nariz inclinado
+    shape.lineTo(0.078, 0.075);      // topo
+    shape.lineTo(0.078, 0);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false });
+    geo.translate(0, 0, -len / 2);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, POOL.topY - 0.012, z);
+    mesh.rotation.y = ry;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  _poolTo3D(x, y, out) {
+    const v = out || new THREE.Vector3();
+    v.set(POOL.x + (x - 180) * POOL_SCALE,
       POOL.topY + BALL_R,
-      POOL.z + (y / 100) * (POOL.l / 2));
+      POOL.z + (y - 320) * POOL_SCALE);
+    return v;
+  }
+  _setGuideLine(line, from, to) {
+    this._setGuidePath(line, [from, to], true);
+  }
+  // path: pontos em coordenadas lógicas {x,y}; worldPoints=true se já 3D.
+  _setGuidePath(line, path, worldPoints = false) {
+    const max = line.userData.maxPoints || 192;
+    const pts = (path || []).slice(0, max);
+    if (pts.length < 2) { line.visible = false; return; }
+    const pos = line.geometry.attributes.position;
+    const dist = line.geometry.attributes.lineDistance;
+    let acc = 0, prev = null;
+    const v = new THREE.Vector3();
+    pts.forEach((p, i) => {
+      if (worldPoints) v.copy(p); else this._poolTo3D(p.x, p.y, v);
+      v.y = POOL.topY + BALL_R;
+      pos.setXYZ(i, v.x, v.y, v.z);
+      if (prev) acc += v.distanceTo(prev);
+      dist.setX(i, acc);
+      prev = (prev || new THREE.Vector3()).copy(v);
+    });
+    pos.needsUpdate = true;
+    dist.needsUpdate = true;
+    line.geometry.setDrawRange(0, pts.length);
+    line.visible = true;
   }
   poolSetup(balls) {
-    for (const entry of this.poolBalls.values()) this.scene.remove(entry.mesh);
+    for (const entry of this.poolBalls.values()) {
+      this.scene.remove(entry.mesh);
+      entry.mesh.geometry.dispose();
+      if (entry.mesh.material.map) entry.mesh.material.map.dispose();
+      entry.mesh.material.dispose();
+    }
     this.poolBalls.clear();
     for (const ball of balls || []) {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 22, 16),
-        new THREE.MeshStandardMaterial({ map: ballTexture(ball.id), roughness: 0.18, metalness: 0.05 }));
+      if (!this._envTex) this._envTex = envCubeTexture();
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20),
+        new THREE.MeshPhysicalMaterial({
+          map: ballTexture(ball.id), roughness: 0.12, metalness: 0.0,
+          clearcoat: 0.65, clearcoatRoughness: 0.18,
+          envMap: this._envTex, envMapIntensity: this._envIntensity ?? 0.55,
+        }));
       mesh.castShadow = true;
       mesh.position.copy(this._poolTo3D(ball.x, ball.y));
       mesh.visible = !ball.pocketed;
       this.scene.add(mesh);
-      this.poolBalls.set(ball.id, { mesh, vx: ball.vx || 0, vy: ball.vy || 0, pocketed: !!ball.pocketed });
+      this.poolBalls.set(ball.id, {
+        mesh, vx: ball.vx || 0, vy: ball.vy || 0,
+        wx: ball.wx || 0, wy: ball.wy || 0, wz: ball.wz || 0,
+        pocketed: !!ball.pocketed,
+      });
     }
   }
   poolUpdate(balls) {
@@ -1574,6 +1997,7 @@ export class BotecoWorld {
       if (!entry) { this.poolSetup(balls); entry = this.poolBalls.get(ball.id); }
       if (!entry) continue;
       entry.vx = ball.vx || 0; entry.vy = ball.vy || 0;
+      entry.wx = ball.wx || 0; entry.wy = ball.wy || 0; entry.wz = ball.wz || 0;
       if (ball.pocketed && !entry.pocketed) {
         entry.pocketed = true;
         const mesh = entry.mesh;
@@ -1591,69 +2015,94 @@ export class BotecoWorld {
     }
   }
   _tickPoolRoll(dt) {
+    // Rolamento pela velocidade angular REAL da física (wx,wy,wz lógicos).
+    // Lógica (x leste, y sul, z cima) -> mundo: eixo = (-wx, wz, -wy).
     for (const entry of this.poolBalls.values()) {
       if (entry.pocketed || !entry.mesh.visible) continue;
-      const speed = Math.hypot(entry.vx, entry.vy);
-      if (speed < 0.5) continue;
-      // velocidade lógica -> m/s aprox. (100 unid. = 1.14 m)
-      const axis = new THREE.Vector3(entry.vy, 0, -entry.vx).normalize();
-      entry.mesh.rotateOnWorldAxis(axis, (speed * 0.0114 * dt) / BALL_R);
+      const w = Math.hypot(entry.wx, entry.wy, entry.wz);
+      if (w < 0.05) continue;
+      this._rollAxis.set(-entry.wx, entry.wz, -entry.wy).normalize();
+      entry.mesh.rotateOnWorldAxis(this._rollAxis, w * dt);
     }
   }
-  poolAim(x, y, angle) {
-    const from = this._poolTo3D(x, y);
-    const dx = Math.cos(angle), dy = Math.sin(angle);
-    // distância até a tabela na lógica
-    let t = 400;
-    if (dx > 0.001) t = Math.min(t, (50 - x) / dx);
-    if (dx < -0.001) t = Math.min(t, (-50 - x) / dx);
-    if (dy > 0.001) t = Math.min(t, (100 - y) / dy);
-    if (dy < -0.001) t = Math.min(t, (-100 - y) / dy);
-    const guideLen = Math.min(t, 78);
-    const end = this._poolTo3D(x + dx * guideLen, y + dy * guideLen);
-    const start = this._poolTo3D(x + dx * 3.2, y + dy * 3.2);
-    this.aimLine.geometry.setFromPoints([start, end]);
-    this.aimLine.computeLineDistances();
-    this.aimLine.visible = true;
-    this.ghostBall.position.copy(end);
-    this.ghostBall.visible = true;
-    // taco atrás da branca, levemente elevado
-    this._cueState = { x, y, angle };
-    this._placeCue(0.14);
+  poolAim(cue, angle, prediction, power = 0.5, spin = null, assists = null) {
+    const a = assists || { line: true, ghost: true, target: true, rebound: true };
+    const pred = prediction || {};
+    if (a.line && pred.cuePath && pred.cuePath.length > 1) {
+      this._setGuidePath(this.aimLine, pred.cuePath);
+    } else if (a.line) {
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      this._setGuidePath(this.aimLine, [
+        { x: cue.x + dx * 9, y: cue.y + dy * 9 },
+        { x: cue.x + dx * 90, y: cue.y + dy * 90 },
+      ]);
+    } else this.aimLine.visible = false;
+    if (a.target && pred.targetPath && pred.targetPath.length > 1) {
+      this._setGuidePath(this.targetLine, pred.targetPath);
+    } else this.targetLine.visible = false;
+    this.tangentLine.visible = false;
+    if (a.ghost && pred.ghost) {
+      this.ghostBall.position.copy(this._poolTo3D(pred.ghost.x, pred.ghost.y));
+      this.ghostBall.visible = true;
+    } else this.ghostBall.visible = false;
+    this._cueState = { x: cue.x, y: cue.y, angle, power, spin };
+    this._cueAimGap = 0.02 + clamp(power, 0, 1) * 0.05;
+    this._placeCue(this._cueAimGap);
     this.cue.visible = true;
   }
   _placeCue(gap) {
     if (!this._cueState) return;
-    const { x, y, angle } = this._cueState;
+    const { x, y, angle, spin } = this._cueState;
     const dx = Math.cos(angle), dy = Math.sin(angle);
-    const tip = this._poolTo3D(x - dx * (3.2 + gap * 88), y - dy * (3.2 + gap * 88));
-    this.cue.position.set(tip.x, POOL.topY + BALL_R + 0.035, tip.z);
-    // taco aponta +z local; gira pra direção da mira no plano XZ
-    const dir3 = new THREE.Vector3(dx * (POOL.w / 100), 0, dy * (POOL.l / 200)).normalize();
-    this.cue.rotation.set(0, Math.atan2(dir3.x, dir3.z), 0);
-    this.cue.rotateX(-0.07);
+    const rx = -dy, ry = dx; // direita do jogador
+    const a = spin ? (spin.a || 0) : 0;
+    const b = spin ? (spin.b || 0) : 0;
+    const center = this._poolTo3D(x, y);
+    // ponta atrás da branca, deslocada pelo ponto de efeito escolhido
+    this.cue.position.set(
+      center.x - dx * (BALL_R + gap) + rx * a * BALL_R,
+      POOL.topY + BALL_R + b * BALL_R,
+      center.z - dy * (BALL_R + gap) + ry * a * BALL_R);
+    this.cue.rotation.set(0, Math.atan2(dx, dy), 0);
+    this.cue.rotateX(0.045); // cabo levemente elevado, ponta na altura do efeito
   }
   poolHideAim() {
     this.aimLine.visible = false;
+    this.targetLine.visible = false;
+    this.tangentLine.visible = false;
     this.ghostBall.visible = false;
     this.cue.visible = false;
     this._cueState = null;
   }
-  poolCueShoot(angle, power = 0.6) {
+  // Animação da tacada: recuo proporcional à força, avanço até o contato
+  // visual exato — onStrike dispara NO contato (a física começa aí).
+  poolCueShoot(angle, power = 0.6, spin = null, onStrike = null) {
     if (!this._cueState) {
       const white = this.poolBalls.get(0);
       if (white) {
-        const lx = ((white.mesh.position.x - POOL.x) / (POOL.w / 2)) * 50;
-        const ly = ((white.mesh.position.z - POOL.z) / (POOL.l / 2)) * 100;
-        this._cueState = { x: lx, y: ly, angle };
-      } else this._cueState = { x: 0, y: 55, angle };
-    } else this._cueState.angle = angle;
+        const lx = (white.mesh.position.x - POOL.x) / POOL_SCALE + 180;
+        const ly = (white.mesh.position.z - POOL.z) / POOL_SCALE + 320;
+        this._cueState = { x: lx, y: ly, angle, power, spin };
+      } else this._cueState = { x: 180, y: 460, angle, power, spin };
+    } else {
+      this._cueState.angle = angle;
+      this._cueState.power = power;
+      this._cueState.spin = spin;
+    }
+    this.aimLine.visible = false;
+    this.targetLine.visible = false;
+    this.tangentLine.visible = false;
+    this.ghostBall.visible = false;
     this.cue.visible = true;
-    const pull = 0.1 + clamp(power, 0, 1) * 0.22;
-    return this._tween(0.32, (k) => this._placeCue(0.14 + k * pull), easeOut)
-      .then(() => this._tween(0.09, (k) => this._placeCue(0.14 + pull * (1 - k) - k * 0.1), (v) => v * v))
-      .then(() => this._tween(0.3, (k) => this._placeCue(0.04 + k * 0.3), easeOut))
-      .then(() => { this.cue.visible = false; });
+    const startGap = 0.02 + clamp(power, 0, 1) * 0.05;
+    const pull = 0.05 + clamp(power, 0, 1) * 0.19;
+    let struck = false;
+    const strike = () => { if (!struck) { struck = true; if (onStrike) onStrike(); } };
+    return this._tween(0.3, (k) => this._placeCue(startGap + k * pull), easeOut)
+      .then(() => this._tween(0.08, (k) => this._placeCue((startGap + pull) * (1 - k) + 0.001 * k), (v) => v * v))
+      .then(() => { strike(); return this._tween(0.12, (k) => this._placeCue(0.001 + k * 0.05), easeOut); })
+      .then(() => this._tween(0.3, (k) => this._placeCue(0.05 + k * 0.22), easeOut))
+      .then(() => { this.cue.visible = false; this._cueState = null; });
   }
 
   dispose() {

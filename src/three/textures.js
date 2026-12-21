@@ -148,7 +148,7 @@ export function cardFaceTexture(card) {
   return tex(c);
 }
 
-export const CARD_BACKS = ['classico', 'azulejo', 'neon', 'junina'];
+export const CARD_BACKS = ['classico', 'vermelho', 'dourado', 'praia', 'azulejo', 'neon', 'junina'];
 export function cardBackTexture(style = 'classico') {
   const [c, x] = canvas(256, 384);
   x.fillStyle = '#fffdf5'; roundRect(x, 2, 2, 252, 380, 22); x.fill();
@@ -194,7 +194,44 @@ export function cardBackTexture(style = 'classico') {
         x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + 30, fy + 3); x.lineTo(fx + 15, fy + 34); x.closePath(); x.fill();
       }
     }
-  } else { // classico
+  } else if (style === 'vermelho') {
+    const grad = x.createLinearGradient(0, 0, 256, 384);
+    grad.addColorStop(0, '#d92b3a'); grad.addColorStop(1, '#8f1420');
+    x.fillStyle = grad; x.fillRect(0, 0, 256, 384);
+    x.strokeStyle = '#ffd98a'; x.lineWidth = 6;
+    roundRect(x, 22, 22, 212, 340, 14); x.stroke();
+    x.fillStyle = '#fff6e0'; x.beginPath(); x.arc(128, 192, 46, 0, 7); x.fill();
+    x.fillStyle = '#b02030'; x.font = '900 40px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText('C!', 128, 206);
+  } else if (style === 'dourado') {
+    const grad = x.createLinearGradient(0, 0, 256, 384);
+    grad.addColorStop(0, '#f4c542'); grad.addColorStop(0.5, '#d99a26'); grad.addColorStop(1, '#a96f10');
+    x.fillStyle = grad; x.fillRect(0, 0, 256, 384);
+    x.strokeStyle = 'rgba(122,74,8,0.55)'; x.lineWidth = 3;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) {
+      x.save(); x.translate(24 + i * 42, 26 + j * 42); x.rotate(Math.PI / 4);
+      x.strokeRect(-11, -11, 22, 22); x.restore();
+    }
+    x.fillStyle = '#5a3a08'; x.beginPath(); x.arc(128, 192, 48, 0, 7); x.fill();
+    x.fillStyle = '#ffe9b0'; x.font = '900 36px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText('C!', 128, 205);
+  } else if (style === 'praia') {
+    x.fillStyle = '#bfe8f7'; x.fillRect(0, 0, 256, 384);
+    const cols = ['#37a8d8', '#2470c9', '#37c8b4', '#1d6e9e'];
+    for (let row = 0; row < 7; row++) {
+      x.strokeStyle = cols[row % cols.length]; x.lineWidth = 13; x.lineCap = 'round';
+      x.beginPath();
+      for (let px = -10; px <= 266; px += 6) {
+        const py = 46 + row * 50 + Math.sin((px / 256) * Math.PI * 3 + row) * 13;
+        if (px === -10) x.moveTo(px, py); else x.lineTo(px, py);
+      }
+      x.stroke();
+    }
+    x.fillStyle = '#f4c542'; x.beginPath(); x.arc(204, 58, 30, 0, 7); x.fill();
+    x.fillStyle = '#fff6e0'; x.beginPath(); x.arc(128, 196, 42, 0, 7); x.fill();
+    x.fillStyle = '#2470c9'; x.font = '900 34px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText('C!', 128, 208);
+  } else if (style === 'classico') {
     x.fillStyle = '#a81f2d'; x.fillRect(0, 0, 256, 384);
     x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 2;
     for (let i = -8; i < 9; i++) {
@@ -204,6 +241,8 @@ export function cardBackTexture(style = 'classico') {
     x.fillStyle = '#fff6e0'; x.beginPath(); x.arc(128, 192, 52, 0, 7); x.fill();
     x.fillStyle = '#a81f2d'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center';
     x.fillText('C!', 128, 204);
+  } else {
+    throw new Error(`verso de carta desconhecido: ${style}`);
   }
   x.restore();
   return tex(c);
@@ -540,7 +579,49 @@ export function emoteTexture(key) {
     for (const sx of [-44, 0, 44]) {
       x.beginPath(); x.moveTo(sx, -40); x.lineTo(sx, -54); x.stroke();
     }
-  } else { // risada: gargalhada escrita + estrelas
+  } else if (key === 'blefe') {
+    x.fillStyle = '#552f92'; x.beginPath(); x.arc(0, 0, 47, 0, 7); x.fill();
+    x.strokeStyle = '#2a1608'; x.lineWidth = 5; x.stroke();
+    x.fillStyle = '#fff6e0'; x.font = '900 44px system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 0, 3);
+  } else if (key === 'calma') {
+    x.fillStyle = '#37c8b4'; x.beginPath(); x.arc(0, 0, 47, 0, 7); x.fill();
+    x.strokeStyle = '#17603a'; x.lineWidth = 5; x.stroke();
+    x.strokeStyle = '#0d3d33'; x.lineWidth = 6; x.lineCap = 'round';
+    x.beginPath(); x.arc(-17, -8, 10, Math.PI * 0.15, Math.PI * 0.85); x.stroke();
+    x.beginPath(); x.arc(17, -8, 10, Math.PI * 0.15, Math.PI * 0.85); x.stroke();
+    x.beginPath(); x.arc(0, 14, 16, Math.PI * 0.2, Math.PI * 0.8); x.stroke();
+  } else if (key === 'vem') {
+    x.fillStyle = '#ff8c42'; x.beginPath(); x.arc(0, 0, 47, 0, 7); x.fill();
+    x.strokeStyle = '#a64a08'; x.lineWidth = 5; x.stroke();
+    x.fillStyle = '#fff6e0'; x.font = '900 30px system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VEM!', 0, 3);
+  } else if (key === 'trofeu') {
+    x.fillStyle = '#f4c542';
+    x.beginPath(); x.moveTo(-30, -42); x.lineTo(30, -42); x.lineTo(24, 2);
+    x.quadraticCurveTo(0, 22, -24, 2); x.closePath(); x.fill();
+    x.strokeStyle = '#a96f10'; x.lineWidth = 6;
+    x.beginPath(); x.arc(-36, -24, 13, Math.PI * 0.5, Math.PI * 1.6); x.stroke();
+    x.beginPath(); x.arc(36, -24, 13, Math.PI * 1.4, Math.PI * 0.5, true); x.stroke();
+    x.fillStyle = '#a96f10'; x.fillRect(-6, 16, 12, 18); x.fillRect(-24, 34, 48, 9);
+  } else if (key === 'rei') {
+    x.fillStyle = '#f4c542';
+    x.beginPath();
+    x.moveTo(-44, 30); x.lineTo(-44, -16); x.lineTo(-22, 8); x.lineTo(0, -36);
+    x.lineTo(22, 8); x.lineTo(44, -16); x.lineTo(44, 30); x.closePath(); x.fill();
+    x.fillStyle = '#a96f10'; x.fillRect(-44, 30, 88, 10);
+    x.fillStyle = '#e84a6f';
+    for (const px of [-44, 0, 44]) { x.beginPath(); x.arc(px, px === 0 ? -42 : -22, 8, 0, 7); x.fill(); }
+  } else if (key === 'festa') {
+    const cols = ['#e84a5f', '#f4c542', '#37c8b4', '#ff8c42', '#c63d9e'];
+    for (let i = 0; i < 26; i++) {
+      x.fillStyle = cols[i % cols.length];
+      x.save();
+      x.translate(-48 + (i * 37) % 96, -48 + (i * 53) % 96);
+      x.rotate(i * 0.9); x.fillRect(-7, -2.5, 14, 5);
+      x.restore();
+    }
+  } else if (key === 'risada') { // gargalhada escrita + estrelas
     x.fillStyle = '#ffd23c';
     x.beginPath(); x.arc(0, 0, 47, 0, 7); x.fill();
     x.strokeStyle = '#e8a812'; x.lineWidth = 5; x.stroke();
@@ -552,6 +633,80 @@ export function emoteTexture(key) {
     for (const [sx, sy] of [[-50, -34], [50, -30], [-54, 26], [54, 30]]) {
       x.beginPath(); x.arc(sx, sy, 6, 0, 7); x.fill();
     }
+  } else {
+    throw new Error(`emote desconhecido: ${key}`);
   }
   return tex(c);
+}
+
+// ---------- Feltro de sinuca (tecido) ----------
+export function feltTexture() {
+  const [c, x] = canvas(256, 256);
+  x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 256, 256);
+  // trama do tecido: linhas finas cruzadas + ruído de fibras
+  for (let i = 0; i < 256; i += 2) {
+    x.fillStyle = `rgba(0,0,0,${0.05 + (i % 4 === 0 ? 0.05 : 0)})`;
+    x.fillRect(i, 0, 1, 256);
+    x.fillRect(0, i, 256, 1);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const px = (i * 73) % 256, py = (i * 149) % 256;
+    x.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
+    x.fillRect(px, py, 2, 1);
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// ---------- Madeira com veios ----------
+export function woodTexture(base = '#8a5a34', dark = '#5f3c20') {
+  const [c, x] = canvas(256, 256);
+  x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 46; i++) {
+    const y0 = (i * 37) % 256;
+    x.strokeStyle = i % 3 ? 'rgba(60,36,16,0.35)' : dark;
+    x.lineWidth = 1 + (i % 4);
+    x.beginPath();
+    for (let px = 0; px <= 256; px += 8) {
+      const py = y0 + Math.sin(px / 34 + i * 1.7) * 3.2;
+      if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    const kx = (i * 61 + 30) % 256, ky = (i * 97 + 40) % 256;
+    x.strokeStyle = 'rgba(50,30,12,0.6)';
+    for (let r = 3; r < 13; r += 3) {
+      x.beginPath(); x.ellipse(kx, ky, r * 1.6, r, 0.3, 0, 7); x.stroke();
+    }
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// ---------- Ambiente procedural p/ reflexo nas bolas (cube map leve) ----------
+export function envCubeTexture() {
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const [c, x] = canvas(64, 64);
+    const grad = x.createLinearGradient(0, 0, 0, 64);
+    if (f === 2) { grad.addColorStop(0, '#fff3d0'); grad.addColorStop(1, '#c9a15e'); }
+    else if (f === 3) { grad.addColorStop(0, '#1e7a4a'); grad.addColorStop(1, '#0d3d24'); }
+    else {
+      grad.addColorStop(0, '#6e4a2a');
+      grad.addColorStop(0.55, '#3a2818');
+      grad.addColorStop(1, '#1e7a4a');
+    }
+    x.fillStyle = grad; x.fillRect(0, 0, 64, 64);
+    // janela/luminária brilhante pra dar o ponto de reflexo
+    x.fillStyle = 'rgba(255,244,200,0.95)';
+    x.beginPath(); x.arc(20 + f * 5, 16, 7, 0, 7); x.fill();
+    faces.push(c);
+  }
+  const t = new THREE.CubeTexture(faces);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
 }

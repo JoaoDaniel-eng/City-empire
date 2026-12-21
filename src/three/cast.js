@@ -78,3 +78,15 @@ export const EMOTES = [
   { key: 'coracao', label: 'Coração' },
   { key: 'sono', label: 'Sono' },
 ];
+// Pacotes da loja: cada um libera emotes novos além dos básicos.
+export const EMOTE_PACKS = {
+  basico: EMOTES,
+  blefe: [...EMOTES,
+    { key: 'blefe', label: 'Blefe?' },
+    { key: 'calma', label: 'Calma' },
+    { key: 'vem', label: 'Vem!' }],
+  campeao: [...EMOTES,
+    { key: 'trofeu', label: 'Troféu' },
+    { key: 'rei', label: 'Rei' },
+    { key: 'festa', label: 'Festa' }],
+};

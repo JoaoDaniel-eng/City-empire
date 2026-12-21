@@ -303,6 +303,7 @@ function stateFor(room, player) {
     turn: resolvePid(match, match.turn),
     handSize: match.handSize,
     handNumber: room.handNumber,
+    matchId: room.matchId || null,
     winnerId: match.winnerId ?? null,
     forbiddenBet: forbidden,
     specials: room.specials,
@@ -455,10 +456,14 @@ function startMatch(room) {
   });
   room.match = match;
   room.handNumber = 1;
+  // Id estável da partida (revanche gera outro): o cliente usa pra
+  // recompensa idempotente — reconectar não paga de novo.
+  room.matchSeq = (room.matchSeq || 0) + 1;
+  room.matchId = `${room.code}-${room.matchSeq}-${Date.now().toString(36)}`;
   const alreadyDealt = match.players.some((p) => Array.isArray(p.hand) && p.hand.length > 0);
   if (!alreadyDealt) logic.startHand(match);
   broadcastLobby(room);
-  broadcastState(room, [{ type: 'matchStart', handNumber: 1 }]);
+  broadcastState(room, [{ type: 'matchStart', handNumber: 1, matchId: room.matchId }]);
   scheduleAutomation(room);
 }
 
@@ -705,7 +710,7 @@ export async function createCapoteServer() {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, game: 'capotou', version: '1.1.0', rooms: rooms.size, logic: logicSource }));
+      res.end(JSON.stringify({ ok: true, game: 'capotou', version: '1.3.0', rooms: rooms.size, logic: logicSource }));
       return;
     }
     if (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/capotou-3d.html') {

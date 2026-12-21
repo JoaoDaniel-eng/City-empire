@@ -593,8 +593,8 @@ const ball = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, pocketed: false });
 
 test('sinuca simulateShot: encaçapa e continua; falta dá bola na mão e passa a vez', () => {
   // Bola 1 colada na caçapa do canto, branca atrás mirando pra ela.
-  const s = poolScenario([ball(0, 90, 90), ball(1, 45, 45), ball(8, 300, 500)]);
-  const angle = Math.atan2(45 - 90, 45 - 90);
+  const s = poolScenario([ball(0, 118, 118), ball(1, 62, 62), ball(8, 300, 500)]);
+  const angle = Math.atan2(62 - 118, 62 - 118);
   const r = L.simulateShot(s, angle, 0.5);
   assert.ok(r.pocketed.includes(1));
   assert.equal(r.foul, false);
@@ -609,12 +609,12 @@ test('sinuca simulateShot: encaçapa e continua; falta dá bola na mão e passa 
 });
 
 test('sinuca simulateShot: 8 cedo perde, 8 após limpar vence', () => {
-  const early = poolScenario([ball(0, 90, 90), ball(8, 45, 45), ball(1, 300, 500)]);
+  const early = poolScenario([ball(0, 118, 118), ball(8, 62, 62), ball(1, 300, 500)]);
   const r = L.simulateShot(early, Math.atan2(-45, -45), 0.5);
   assert.equal(r.winner, 1);
   assert.equal(early.phase, 'fim');
 
-  const legal = poolScenario([ball(0, 90, 90), ball(8, 45, 45), ball(9, 300, 500)],
+  const legal = poolScenario([ball(0, 118, 118), ball(8, 62, 62), ball(9, 300, 500)],
     { groups: ['lisas', 'listradas'] });
   const r2 = L.simulateShot(legal, Math.atan2(-45, -45), 0.5);
   assert.equal(r2.winner, 0);
@@ -659,7 +659,7 @@ test('save: sanitize aguenta corrupção', () => {
   assert.match(s.profile.avatarColor, /^#[0-9a-f]{6}$/i);
   assert.ok(s.owned.includes('verso-dourado') && !s.owned.includes('item-fake'));
   assert.equal(s.equipped.cardBack, 'verso-classico');
-  assert.equal(s.settings.quality, 'media');
+  assert.equal(s.settings.quality, 'auto'); // padrão novo: Automática
   assert.equal(s.settings.cameraSens, 2.5);
   assert.equal(s.settings.sound, false);
   assert.equal(s.stats.capote.wins, 3); // wins ≤ matches

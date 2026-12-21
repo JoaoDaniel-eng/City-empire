@@ -1,30 +1,85 @@
-// sinuca.js — Sinuca bola 8 simplificado (porte da Etapa 1) + física.
-// Lógica pura, estado JSON.
+// sinuca.js — Sinuca bola 8 simplificado + física realista (v1.2).
+// Lógica pura, estado JSON serializável e determinístico.
 //
-// GEOMETRIA (unidades próprias, as mesmas da Etapa 1 — a cena 3D usa estas
-// coordenadas e escala como quiser): mesa TABLE_W×TABLE_H = 360×640, com
-// tabela (rail) de 26 em volta; área jogável x∈[37,323], y∈[37,603].
+// GEOMETRIA (unidades próprias): mesa 360×640, tabela (rail) de 40 em volta.
+// O retângulo entre as faces das tabelas é 280×560 (2:1 exato), então o
+// mapeamento pra cena 3D é ISOTRÓPICO: 1 unidade = 1,14m/280 ≈ 4,07 mm.
+// Bola R=8 un. (Ø ≈ 65 mm), área de centros x∈[48,312], y∈[48,592].
 // Origem no canto superior esquerdo, x pra direita, y pra BAIXO (tela).
-// Ângulo de tacada em radianos: 0 = +x, positivo gira em direção a +y.
-// power é normalizado 0..1 (velocidade inicial ≈ 150 + power×950 un/s).
-// Bolas: id 0 = branca, 1–7 lisas, 8 = preta, 9–15 listradas.
+// Ângulo de tacada: 0 = +x, positivo gira em direção a +y.
+// Caçapas nos cantos do retângulo das tabelas e no meio das laterais, com
+// "mandíbulas" (jaw circles) nas bocas — a bola pode raspar e sair.
 //
-// Regras simplificadas (Etapa 1): mesa aberta até encaçapar a 1ª bola
+// FÍSICA (modelo clássico de bola sólida, I = 2/5·m·R²):
+// - Estado da bola: {x,y,vx,vy, wx,wy,wz, pocketed} — wx,wy = rotação
+//   horizontal (follow/draw/rolamento), wz = giro vertical (efeito lateral).
+//   Campos de spin opcionais (default 0) p/ compatibilidade com saves/testes.
+// - Timestep fixo de 1/480 s com acumulador: resultado idêntico a qualquer
+//   taxa de renderização (30/60/120 Hz), sem tunneling (vel. máx. ≈ 1900
+//   un/s = 4 un/passo, janela de detecção = 16 un.).
+// - Atrito com o feltro em dois regimes: DESLIZAMENTO (atrito cinético
+//   μs·g ≈ 420 un/s² oposto ao deslizamento do ponto de contato — é o que
+//   faz follow avançar e draw voltar depois do contato) até a rotação casar
+//   com a translação; depois ROLAMENTO (desaceleração progressiva
+//   130 + 0,22·v un/s² até a parada completa, sem tremedeira).
+// - Giro lateral (wz) decai por atrito próprio (τ ≈ 1,1 s + corte seco) e
+//   atua na tabela (efeito de tabela) e no throw entre bolas.
+// - Bola-bola: impulso de massas iguais, restituição 0,96, conservação de
+//   quantidade de movimento; transferência conforme o ângulo de impacto
+//   (frontal transfere quase tudo, corte fino transfere pouco); throw por
+//   atrito entre bolas pequeno e limitado (μ=0,06 do impulso normal).
+// - Tabela: restituição 0,75, atrito tangencial μ=0,18 do impulso normal
+//   com influência do giro lateral no ângulo de saída, sem ganhar energia.
+// - Tacada: velocidade = 70 + 1830·power^1,55 un/s (toque suave de verdade
+//   no início do slider); ponto de contato (a=lateral, b=vertical, em raios,
+//   limite de miscue 0,5) gera ω = (5b/2)(v/R) de follow/draw e
+//   wz = (5a/2)(v/R) de efeito lateral, como no impacto real do taco.
+//
+// Regras simplificadas (inalteradas): mesa aberta até encaçapar a 1ª bola
 // (define lisas/listradas); falta = encaçapar a branca, não acertar bola,
 // acertar primeiro bola do grupo errado (ou a 8 com mesa aberta); falta
 // passa a vez e dá bola na mão; encaçapar bola do próprio grupo sem falta
-// continua jogando; bola 8 só depois de limpar o grupo — 8 cedo ou com
-// falta na tacada = derrota. Bolas encaçapadas ficam fora (mesmo do grupo
-// adversário). Sem regra de tabela após contato.
+// continua jogando; bola 8 só depois de limpar o grupo — 8 cedo, 8 com
+// falta ou 8+scratch = derrota. Sem regra de tabela após contato.
 
 import { nextRandom } from './rng.js';
 
 export const TABLE_W = 360;
 export const TABLE_H = 640;
-export const RAIL = 26;
-export const BALL_R = 11;
-export const POCKET_R = 18;
+export const RAIL = 40;
+export const BALL_R = 8;
+export const POCKET_R = 14;
 export const TABLE = { W: TABLE_W, H: TABLE_H, rail: RAIL, ballR: BALL_R, pocketR: POCKET_R };
+
+// Geometria compartilhada com a cena 3D (transform único, isotrópico).
+export const POOL_GEOM = {
+  cushionW: TABLE_W - RAIL * 2,          // 280 un. entre faces laterais
+  cushionH: TABLE_H - RAIL * 2,          // 560 un. entre faces de fundo
+  centerX: TABLE_W / 2, centerY: TABLE_H / 2,
+  mouthHalf: 23,                          // meia-abertura da boca da caçapa
+  jawR: 3,                              // raio das mandíbulas
+};
+
+export const PHYSICS = {
+  dt: 1 / 480,                 // timestep fixo
+  restitutionBall: 0.96,
+  restitutionRail: 0.75,
+  restitutionJaw: 0.7,
+  slideAccel: 420,             // atrito cinético feltro (un/s²)
+  rollDecel: 130,               // rolamento: termo constante (un/s²)
+  rollViscous: 0.22,           // rolamento: termo proporcional a v (1/s)
+  spinDecayTau: 1.1,           // decaimento do giro lateral (s)
+  ballFriction: 0.06,          // throw entre bolas (fração do impulso normal)
+  railFriction: 0.18,          // atrito na tabela (fração do impulso normal)
+  stopSpeed: 7,                // abaixo disso (rolando) a bola para de vez
+  maxSpeed: 1900,
+};
+
+/** Velocidade inicial da branca a partir da força normalizada 0..1. */
+export function cueSpeed(power) {
+  const p = Math.max(0, Math.min(1, power));
+  return 70 + 1830 * Math.pow(p, 1.55);
+}
 
 const BALL_COLORS = { 1: '#f7c948', 2: '#2456c8', 3: '#d92b2b', 4: '#6d2fa0', 5: '#f07f13', 6: '#1d8a4e', 7: '#8a2b2b', 8: '#191919' };
 export function ballColor(id) { return id === 0 ? '#ffffff' : BALL_COLORS[id > 8 ? id - 8 : id] || '#fff'; }
@@ -37,21 +92,44 @@ export function groupOf(id) {
 export function pockets() {
   const { W, H, rail } = TABLE;
   return [
-    { x: rail, y: rail }, { x: W - rail, y: rail },
-    { x: rail - 4, y: H / 2 }, { x: W - rail + 4, y: H / 2 },
-    { x: rail, y: H - rail }, { x: W - rail, y: H - rail },
+    { x: rail, y: rail, corner: true }, { x: W - rail, y: rail, corner: true },
+    { x: rail, y: H / 2, corner: false }, { x: W - rail, y: H / 2, corner: false },
+    { x: rail, y: H - rail, corner: true }, { x: W - rail, y: H - rail, corner: true },
   ];
 }
 export const POCKETS = pockets();
 
+// Mandíbulas: círculos nas pontas das tabelas que formam a boca da caçapa.
+export function pocketJaws() {
+  const { W, H, rail } = TABLE;
+  const m = POOL_GEOM.mouthHalf;
+  const jaws = [];
+  for (const p of pockets()) {
+    if (p.corner) {
+      const sx = p.x < W / 2 ? 1 : -1, sy = p.y < H / 2 ? 1 : -1;
+      jaws.push({ x: p.x + sx * m, y: p.y }, { x: p.x, y: p.y + sy * m });
+    } else {
+      jaws.push({ x: p.x, y: p.y - m }, { x: p.x, y: p.y + m });
+    }
+  }
+  return jaws;
+}
+const JAWS = pocketJaws();
+
+function freshBall(id, x, y) {
+  return { id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, pocketed: false };
+}
+
 export function rackBalls() {
-  const balls = [{ id: 0, x: TABLE.W / 2, y: TABLE.H * 0.72, vx: 0, vy: 0, pocketed: false }];
+  const balls = [freshBall(0, TABLE.W / 2, TABLE.H * 0.72)];
   const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 15, 7];
   const r = TABLE.ballR, apexX = TABLE.W / 2, apexY = TABLE.H * 0.30;
   let k = 0;
   for (let row = 0; row < 5; row++)
     for (let i = 0; i <= row; i++)
-      balls.push({ id: order[k++], x: apexX + (i - row / 2) * (r * 2 + 0.6), y: apexY - row * (r * 1.74), vx: 0, vy: 0, pocketed: false });
+      balls.push(freshBall(order[k++],
+        apexX + (i - row / 2) * (r * 2),
+        apexY - row * (r * Math.sqrt(3))));
   return balls;
 }
 
@@ -71,62 +149,331 @@ export function createPoolState({ players = [{ name: 'Você' }, { name: 'Seu Nes
 }
 
 export function ballsMoving(balls) {
-  return balls.some((b) => !b.pocketed && (b.vx !== 0 || b.vy !== 0));
+  return balls.some((b) => !b.pocketed &&
+    (b.vx !== 0 || b.vy !== 0 || Math.abs(b.wz || 0) > 0.5));
+}
+
+function ensureSpin(b) {
+  if (b.wx === undefined) { b.wx = 0; b.wy = 0; b.wz = 0; }
 }
 
 /**
- * Um passo de física (muta as bolas, devolve eventos).
+ * Aplica a tacada na branca: velocidade pela força e rotação pelo ponto de
+ * contato spin={a,b} (a=lateral direita +, b=superior +, em raios da bola,
+ * limitado ao círculo de miscue 0,5). Sem spin = tacada no centro (a bola
+ * desliza e depois rola, como no real).
+ */
+export function strikeCue(cue, angle, power, spin = null) {
+  ensureSpin(cue);
+  let a = spin ? (spin.a || 0) : 0;
+  let b = spin ? (spin.b || 0) : 0;
+  const m = Math.hypot(a, b);
+  if (m > 0.5) { a *= 0.5 / m; b *= 0.5 / m; }
+  const speed = cueSpeed(power) * (1 - 0.12 * (a * a + b * b) / 0.25);
+  const fx = Math.cos(angle), fy = Math.sin(angle);
+  const rx = -fy, ry = fx; // direita do jogador mirando na direção f
+  cue.vx = fx * speed; cue.vy = fy * speed;
+  // ω horizontal ao longo do eixo "direita": b=0,4 => rolamento puro imediato
+  const wFollow = (2.5 * b * speed) / BALL_R;
+  cue.wx = rx * wFollow; cue.wy = ry * wFollow;
+  cue.wz = (2.5 * a * speed) / BALL_R;
+  return { speed, a, b };
+}
+
+/**
+ * Um subpasso de física (muta as bolas, devolve eventos).
  * events: {type:'hit',a,b,impact} {type:'rail',id,impact} {type:'pocket',id}
+ * dt maior que o timestep fixo é subdividido automaticamente.
  */
 export function stepPhysics(balls, dt) {
   const events = [];
-  const { W, H, rail, ballR, pocketR } = TABLE;
-  const minX = rail + ballR, maxX = W - rail - ballR, minY = rail + ballR, maxY = H - rail - ballR;
-  const pk = pockets();
-  for (const b of balls) {
-    if (b.pocketed) continue;
-    b.x += b.vx * dt; b.y += b.vy * dt;
-    const sp = Math.hypot(b.vx, b.vy);
-    if (sp > 0) {
-      const dec = 130 * dt + sp * 0.55 * dt; // atrito do pano
-      const ns = Math.max(0, sp - dec);
-      if (ns < 6) { b.vx = 0; b.vy = 0; } else { b.vx *= ns / sp; b.vy *= ns / sp; }
-    }
-    for (const p of pk) {
-      if (Math.hypot(b.x - p.x, b.y - p.y) < pocketR) {
-        b.pocketed = true; b.vx = 0; b.vy = 0;
-        events.push({ type: 'pocket', id: b.id });
-        break;
-      }
-    }
-    if (b.pocketed) continue;
-    if (b.x < minX) { b.x = minX; if (b.vx < 0) { events.push({ type: 'rail', id: b.id, impact: -b.vx }); b.vx = -b.vx * 0.78; } }
-    if (b.x > maxX) { b.x = maxX; if (b.vx > 0) { events.push({ type: 'rail', id: b.id, impact: b.vx }); b.vx = -b.vx * 0.78; } }
-    if (b.y < minY) { b.y = minY; if (b.vy < 0) { events.push({ type: 'rail', id: b.id, impact: -b.vy }); b.vy = -b.vy * 0.78; } }
-    if (b.y > maxY) { b.y = maxY; if (b.vy > 0) { events.push({ type: 'rail', id: b.id, impact: b.vy }); b.vy = -b.vy * 0.78; } }
-  }
-  for (let i = 0; i < balls.length; i++) {
-    const a = balls[i]; if (a.pocketed) continue;
-    for (let j = i + 1; j < balls.length; j++) {
-      const b = balls[j]; if (b.pocketed) continue;
-      const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = ballR * 2;
-      if (d2 > 0 && d2 < min * min) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, overlap = (min - d) / 2;
-        a.x -= nx * overlap; a.y -= ny * overlap; b.x += nx * overlap; b.y += ny * overlap;
-        const rvx = b.vx - a.vx, rvy = b.vy - a.vy, vn = rvx * nx + rvy * ny;
-        if (vn < 0) {
-          const rest = 0.96, imp = -(1 + rest) * vn / 2;
-          a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
-          events.push({ type: 'hit', a: a.id, b: b.id, impact: -vn });
-        }
-      }
-    }
+  let remaining = dt;
+  while (remaining > 1e-12) {
+    const h = Math.min(PHYSICS.dt, remaining);
+    substep(balls, h, events);
+    remaining -= h;
   }
   return events;
 }
 
+/** Avança exatamente `seconds` em subpassos fixos (sem acumulador). */
+export function advancePhysics(balls, seconds) {
+  return stepPhysics(balls, seconds);
+}
+
+function substep(balls, dt, events) {
+  const { W, H, rail, ballR, pocketR } = TABLE;
+  const minX = rail + ballR, maxX = W - rail - ballR;
+  const minY = rail + ballR, maxY = H - rail - ballR;
+  const mouth = POOL_GEOM.mouthHalf;
+
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    ensureSpin(b);
+    integrateFriction(b, dt);
+    b.x += b.vx * dt; b.y += b.vy * dt;
+
+    // Caçapas: captura por distância do centro; em velocidade alta só cai
+    // se passar perto do centro (raspão rápido na borda pode não cair).
+    let captured = false;
+    for (const p of POCKETS) {
+      const dx = p.x - b.x, dy = p.y - b.y;
+      const d = Math.hypot(dx, dy);
+      const sp = Math.hypot(b.vx, b.vy);
+      if (d < pocketR && (sp < 1150 || d < pocketR * 0.68)) {
+        b.pocketed = true; b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0; b.wz = 0;
+        events.push({ type: 'pocket', id: b.id });
+        captured = true;
+        break;
+      }
+      // Sucção suave da boca: dentro do raio de influência e indo pra
+      // caçapa, a bola é puxada pro centro (como ao passar da borda).
+      if (d < pocketR + 7 && d > 0.01 && sp > 0) {
+        const toward = (b.vx * dx + b.vy * dy) / (sp * d);
+        if (toward > 0.35) {
+          const pull = 520 * dt;
+          b.vx += (dx / d) * pull; b.vy += (dy / d) * pull;
+        }
+      }
+    }
+    if (captured) continue;
+
+    // Mandíbulas da boca (círculos): raspar nelas desvia a bola.
+    for (const j of JAWS) {
+      const dx = b.x - j.x, dy = b.y - j.y;
+      const min = ballR + POOL_GEOM.jawR;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < min * min && d2 > 0) {
+        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+        b.x = j.x + nx * min; b.y = j.y + ny * min;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          const e = PHYSICS.restitutionJaw;
+          b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+          events.push({ type: 'rail', id: b.id, impact: -vn });
+        }
+      }
+    }
+
+    // Tabelas: só fora das bocas das caçapas (sem parede invisível).
+    const nearSidePocket = Math.abs(b.y - H / 2) < mouth;
+    const nearEndPocketY = b.y < rail + mouth || b.y > H - rail - mouth;
+    const nearEndPocketX = b.x < rail + mouth || b.x > W - rail - mouth;
+    if (b.x < minX && !nearSidePocket && !nearEndPocketY) {
+      b.x = minX; railBounce(b, -1, 0, events);
+    } else if (b.x > maxX && !nearSidePocket && !nearEndPocketY) {
+      b.x = maxX; railBounce(b, 1, 0, events);
+    }
+    if (b.y < minY && !nearEndPocketX) {
+      b.y = minY; railBounce(b, 0, -1, events);
+    } else if (b.y > maxY && !nearEndPocketX) {
+      b.y = maxY; railBounce(b, 0, 1, events);
+    }
+    // Segurança absoluta: nunca escapar da mesa pelas bocas.
+    if (b.x < rail - 6) { b.x = rail - 6; if (b.vx < 0) b.vx = -b.vx * 0.5; }
+    if (b.x > W - rail + 6) { b.x = W - rail + 6; if (b.vx > 0) b.vx = -b.vx * 0.5; }
+    if (b.y < rail - 6) { b.y = rail - 6; if (b.vy < 0) b.vy = -b.vy * 0.5; }
+    if (b.y > H - rail + 6) { b.y = H - rail + 6; if (b.vy > 0) b.vy = -b.vy * 0.5; }
+  }
+
+  // Colisões bola-bola (impulso, massas iguais).
+  const min = ballR * 2;
+  for (let i = 0; i < balls.length; i++) {
+    const a = balls[i]; if (a.pocketed) continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const b = balls[j]; if (b.pocketed) continue;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min) continue;
+      let d = Math.sqrt(d2), nx, ny;
+      if (d < 1e-9) {
+        // Sobreposição exata: normal pela velocidade relativa (ou +x).
+        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+        const rm = Math.hypot(rvx, rvy);
+        if (rm > 0) { nx = rvx / rm; ny = rvy / rm; } else { nx = 1; ny = 0; }
+        d = 0;
+      } else { nx = dx / d; ny = dy / d; }
+      const overlap = (min - d) / 2;
+      a.x -= nx * overlap; a.y -= ny * overlap;
+      b.x += nx * overlap; b.y += ny * overlap;
+      const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+      const vn = rvx * nx + rvy * ny;
+      const relSpeed = Math.hypot(rvx, rvy);
+      if (vn < 0) {
+        const e = PHYSICS.restitutionBall;
+        const imp = (-(1 + e) * vn) / 2; // impulso por unidade de massa
+        a.vx -= imp * nx; a.vy -= imp * ny;
+        b.vx += imp * nx; b.vy += imp * ny;
+        applyThrow(a, b, nx, ny, imp);
+        events.push({ type: 'hit', a: a.id, b: b.id, impact: -vn });
+      } else if (relSpeed > 25 && overlap > 0.05) {
+        // Contato raspante: as bolas se tocaram e se empurraram mesmo sem
+        // aproximação normal neste subpasso — registra o contato (senão
+        // vira falta injusta de "não acertou nenhuma bola").
+        events.push({ type: 'hit', a: a.id, b: b.id, impact: Math.max(0, -vn) });
+      }
+    }
+  }
+}
+
+// Atrito com o feltro: deslizamento -> rolamento -> parada completa.
+function integrateFriction(b, dt) {
+  const R = BALL_R;
+  // Deslizamento do ponto de contato: u = v - ω×(contato) no plano.
+  // Rolamento puro: wx = -vy/R, wy = vx/R  =>  u = (vx - R·wy, vy + R·wx).
+  const ux = b.vx - R * b.wy, uy = b.vy + R * b.wx;
+  const slip = Math.hypot(ux, uy);
+  const speed = Math.hypot(b.vx, b.vy);
+  if (slip > 1.5) {
+    // Atrito cinético oposto ao deslizamento; o deslizamento decai a
+    // 3,5×a (translação + rotação), com teto pra não passar do rolamento.
+    const a = PHYSICS.slideAccel;
+    const scale = Math.min(1, slip / (3.5 * a * dt));
+    const ax = -a * (ux / slip) * scale, ay = -a * (uy / slip) * scale;
+    b.vx += ax * dt; b.vy += ay * dt;
+    b.wx += (2.5 / R) * ay * dt;
+    b.wy -= (2.5 / R) * ax * dt;
+  } else if (speed > 0) {
+    // Rolamento: desaceleração progressiva até parar de vez.
+    const dec = (PHYSICS.rollDecel + PHYSICS.rollViscous * speed) * dt;
+    const ns = speed - dec;
+    if (ns < PHYSICS.stopSpeed) {
+      b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+    } else {
+      const k = ns / speed;
+      b.vx *= k; b.vy *= k;
+      b.wx = -b.vy / R; b.wy = b.vx / R; // mantém rolamento puro
+    }
+  } else {
+    b.wx = 0; b.wy = 0;
+  }
+  // Giro lateral decai por atrito próprio e morre em tempo finito.
+  if (b.wz !== 0) {
+    b.wz *= Math.exp(-dt / PHYSICS.spinDecayTau);
+    if (Math.abs(b.wz) < 0.6) b.wz = 0;
+  }
+}
+
+// Throw: atrito tangencial entre bolas (pequeno, limitado, conserva momento).
+function applyThrow(a, b, nx, ny, normalImpulse) {
+  const R = BALL_R;
+  const tx = -ny, ty = nx; // tangente
+  // Velocidade superficial relativa no contato (inclui giro lateral).
+  const surfA = (a.vx * tx + a.vy * ty) - R * a.wz;
+  const surfB = (b.vx * tx + b.vy * ty) + R * b.wz;
+  const rel = surfB - surfA;
+  if (Math.abs(rel) < 1) return;
+  const maxThrow = PHYSICS.ballFriction * normalImpulse * 2;
+  const jt = Math.max(-maxThrow, Math.min(maxThrow, -rel * 0.18));
+  a.vx -= jt * tx; a.vy -= jt * ty;
+  b.vx += jt * tx; b.vy += jt * ty;
+  a.wz -= (2.5 / R) * jt;
+  b.wz -= (2.5 / R) * jt;
+}
+
+// Rebote na tabela: restituição + atrito tangencial + efeito do giro lateral.
+// (nx,ny) = normal externa (pra onde a bola estava indo).
+function railBounce(b, nx, ny, events) {
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn <= 0) return;
+  const e = PHYSICS.restitutionRail;
+  const tx = -ny, ty = nx;
+  const vt = b.vx * tx + b.vy * ty;
+  // Deslizamento tangencial do ponto de contato com a tabela.
+  const slipT = vt - BALL_R * b.wz;
+  const maxFriction = PHYSICS.railFriction * (1 + e) * vn;
+  let dvt = -Math.sign(slipT) * Math.min(maxFriction, Math.abs(slipT) * 0.55);
+  if (!Number.isFinite(dvt)) dvt = 0;
+  const vnOut = -e * vn;
+  b.vx = nx * vnOut + tx * (vt + dvt);
+  b.vy = ny * vnOut + ty * (vt + dvt);
+  b.wz -= (2.5 / BALL_R) * dvt;
+  events.push({ type: 'rail', id: b.id, impact: vn });
+}
+
 /**
- * Avalia a tacada (porte da Etapa 1).
+ * Guia de mira honesto: raio da branca até o primeiro contato (bola ou
+ * limite físico da mesa). Devolve a bola fantasma NO ponto de contato, a
+ * direção inicial da bola alvo e a tangente da branca. Não prevê efeito
+ * (spin) nem rebotes — é a previsão inicial, declarada na ajuda.
+ */
+export function aimGuide(balls, angle) {
+  const cue = balls.find((b) => b.id === 0);
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const minX = RAIL + BALL_R, maxX = TABLE_W - RAIL - BALL_R;
+  const minY = RAIL + BALL_R, maxY = TABLE_H - RAIL - BALL_R;
+  let tRail = Infinity;
+  if (dx > 1e-9) tRail = Math.min(tRail, (maxX - cue.x) / dx);
+  if (dx < -1e-9) tRail = Math.min(tRail, (minX - cue.x) / dx);
+  if (dy > 1e-9) tRail = Math.min(tRail, (maxY - cue.y) / dy);
+  if (dy < -1e-9) tRail = Math.min(tRail, (minY - cue.y) / dy);
+  let best = null;
+  for (const b of balls) {
+    if (b.pocketed || b.id === 0) continue;
+    const ox = b.x - cue.x, oy = b.y - cue.y;
+    const proj = ox * dx + oy * dy;
+    if (proj <= 0) continue;
+    const perp2 = ox * ox + oy * oy - proj * proj;
+    const min = BALL_R * 2;
+    if (perp2 >= min * min) continue;
+    const t = proj - Math.sqrt(min * min - perp2);
+    if (t > 0 && (!best || t < best.t)) best = { t, ball: b };
+  }
+  if (best && best.t <= tRail) {
+    const gx = cue.x + dx * best.t, gy = cue.y + dy * best.t;
+    let tx = best.ball.x - gx, ty = best.ball.y - gy;
+    const tm = Math.hypot(tx, ty) || 1; tx /= tm; ty /= tm;
+    // Tangente da branca (perpendicular à direção do alvo, lado da mira).
+    let px = -ty, py = tx;
+    if (px * dx + py * dy < 0) { px = -px; py = -py; }
+    return {
+      end: { x: gx, y: gy }, ghost: { x: gx, y: gy },
+      targetId: best.ball.id,
+      targetDir: { x: tx, y: ty }, tangentDir: { x: px, y: py },
+      hitRail: false, distance: best.t,
+    };
+  }
+  const t = Math.max(0, tRail);
+  return {
+    end: { x: cue.x + dx * t, y: cue.y + dy * t }, ghost: null,
+    targetId: null, targetDir: null, tangentDir: null,
+    hitRail: true, distance: t,
+  };
+}
+
+/**
+ * Posição válida pra bola na mão: dentro dos limites, sem sobrepor outra
+ * bola e fora da boca de qualquer caçapa.
+ */
+export function validCuePlacement(balls, x, y) {
+  if (x < RAIL + BALL_R || x > TABLE_W - RAIL - BALL_R) return false;
+  if (y < RAIL + BALL_R || y > TABLE_H - RAIL - BALL_R) return false;
+  for (const p of POCKETS)
+    if (Math.hypot(x - p.x, y - p.y) < POCKET_R + 2) return false;
+  for (const b of balls) {
+    if (b.pocketed || b.id === 0) continue;
+    if (Math.hypot(x - b.x, y - b.y) < BALL_R * 2 + 0.5) return false;
+  }
+  return true;
+}
+
+/** Acha uma posição válida perto do ponto pedido (busca em espiral). */
+export function findCuePlacement(balls, x, y) {
+  const cx = Math.max(RAIL + BALL_R, Math.min(TABLE_W - RAIL - BALL_R, x));
+  const cy = Math.max(RAIL + BALL_R, Math.min(TABLE_H - RAIL - BALL_R, y));
+  if (validCuePlacement(balls, cx, cy)) return { x: cx, y: cy };
+  for (let r = 4; r <= 220; r += 4) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+      if (validCuePlacement(balls, px, py)) return { x: px, y: py };
+    }
+  }
+  return { x: TABLE_W / 2, y: TABLE_H * 0.72 };
+}
+
+/**
+ * Avalia a tacada (regras inalteradas).
  * state: {groups:[g0,g1]|null, turn, clearedBefore}
  * shot: {firstContact:id|null, pocketed:[ids sem a branca], scratch:bool}
  * -> {foul, reason, assign, continueTurn, winner:0|1|null, pocketedOwn, eightDown}
@@ -152,7 +499,9 @@ export function evaluateShot(state, shot) {
   }
 
   if (eightDown) {
-    const legalEight = !open && state.clearedBefore && !shot.scratch;
+    // Bola 8 só vence limpa: grupo limpo antes, sem falta de qualquer tipo
+    // (contato errado, sem contato, mesa aberta) e sem encaçapar a branca.
+    const legalEight = !open && state.clearedBefore && !foul;
     return { foul, reason, assign: null, continueTurn: false,
       winner: legalEight ? turn : other, pocketedOwn: 0, eightDown: true };
   }
@@ -180,66 +529,113 @@ export function clearedGroup(state, playerIdx) {
 }
 
 /**
- * Simula a tacada inteira no estado (física em passos fixos até parar),
- * aplica as regras e atualiza turno/grupos/bola na mão/vencedor.
- * opts.cuePos {x,y}: onde recolocar a branca se houver bola na mão.
- * -> {ok, events, pocketed, foul, reason, winner, continueTurn, firstContact, scratch}
+ * Sessão de tacada compartilhada entre o jogo real (animação) e os testes:
+ * um único stepper com acumulador de timestep fixo. `advance(frameDt)`
+ * avança a física pelo tempo de um quadro de renderização (com teto
+ * anti-espiral) e devolve os eventos; `done` quando tudo para; `finish()`
+ * aplica as regras uma única vez e devolve o resultado.
+ * opts: {spin:{a,b}, cuePos:{x,y}, training:bool}
  */
-export function simulateShot(state, angle, power, opts = {}) {
-  if (state.phase !== 'jogando') return { ok: false, error: 'partida encerrada', events: [] };
+export function createShot(state, angle, power, opts = {}) {
   const cue = state.balls.find((b) => b.id === 0);
   if (state.ballInHand && opts.cuePos) {
-    cue.x = Math.max(RAIL + BALL_R, Math.min(TABLE_W - RAIL - BALL_R, opts.cuePos.x));
-    cue.y = Math.max(RAIL + BALL_R, Math.min(TABLE_H - RAIL - BALL_R, opts.cuePos.y));
-    cue.pocketed = false;
+    const pos = findCuePlacement(state.balls, opts.cuePos.x, opts.cuePos.y);
+    cue.x = pos.x; cue.y = pos.y; cue.pocketed = false;
   }
-  if (cue.pocketed) { cue.pocketed = false; cue.x = TABLE_W / 2; cue.y = TABLE_H * 0.72; }
+  if (cue.pocketed) {
+    const pos = findCuePlacement(state.balls, TABLE_W / 2, TABLE_H * 0.72);
+    cue.pocketed = false; cue.x = pos.x; cue.y = pos.y;
+  }
+  for (const b of state.balls) ensureSpin(b);
   const clearedBefore = clearedGroup(state, state.turn);
-  const speed = 150 + Math.max(0, Math.min(1, power)) * 950;
-  cue.vx = Math.cos(angle) * speed;
-  cue.vy = Math.sin(angle) * speed;
+  strikeCue(cue, angle, power, opts.spin || null);
 
-  const events = [];
-  let firstContact = null;
-  const pocketed = [];
-  let scratch = false;
-  const dt = 1 / 240;
-  for (let step = 0; step < 240 * 30 && ballsMoving(state.balls); step++) {
-    for (const ev of stepPhysics(state.balls, dt)) {
-      events.push(ev);
-      if (ev.type === 'hit' && firstContact === null && (ev.a === 0 || ev.b === 0))
-        firstContact = ev.a === 0 ? ev.b : ev.a;
-      if (ev.type === 'pocket') {
-        if (ev.id === 0) scratch = true;
-        else pocketed.push(ev.id);
+  let acc = 0, elapsed = 0, finished = false;
+  const session = {
+    events: [], firstContact: null, pocketed: [], scratch: false,
+    get done() { return finished || !ballsMoving(state.balls) || elapsed > 30; },
+    advance(frameDt) {
+      const out = [];
+      if (session.done) return out;
+      acc += Math.min(0.05, Math.max(0, frameDt)); // teto anti-espiral
+      while (acc >= PHYSICS.dt - 1e-12) {
+        acc -= PHYSICS.dt;
+        elapsed += PHYSICS.dt;
+        for (const ev of stepPhysics(state.balls, PHYSICS.dt)) {
+          out.push(ev); session.events.push(ev);
+          if (ev.type === 'hit' && session.firstContact === null && (ev.a === 0 || ev.b === 0))
+            session.firstContact = ev.a === 0 ? ev.b : ev.a;
+          if (ev.type === 'pocket') {
+            if (ev.id === 0) session.scratch = true;
+            else session.pocketed.push(ev.id);
+          }
+        }
+        if (!ballsMoving(state.balls)) break;
       }
-    }
-  }
-  for (const b of state.balls) { b.vx = 0; b.vy = 0; }
-
-  const result = evaluateShot(
-    { groups: state.groups, turn: state.turn, clearedBefore },
-    { firstContact, pocketed, scratch });
-  state.shotCount++;
-  if (result.assign) state.groups = result.assign;
-  state.ballInHand = result.foul && result.winner === null;
-  if (result.winner !== null) {
-    state.winner = result.winner;
-    state.phase = 'fim';
-  } else if (!result.continueTurn) {
-    state.turn = 1 - state.turn;
-  }
-  if (scratch) { // branca volta pra mesa (bola na mão do próximo)
-    cue.pocketed = false; cue.x = TABLE_W / 2; cue.y = TABLE_H * 0.72; cue.vx = 0; cue.vy = 0;
-  }
-  state.log.push({ type: 'shot', pocketed, foul: result.foul, reason: result.reason });
-  return { ok: true, events, pocketed, firstContact, scratch, ...result };
+      return out;
+    },
+    finish() {
+      if (finished) return session.result;
+      finished = true;
+      for (const b of state.balls) { b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0; b.wz = 0; }
+      if (opts.training) {
+        if (session.scratch) {
+          const pos = findCuePlacement(state.balls, TABLE_W / 2, TABLE_H * 0.72);
+          cue.pocketed = false; cue.x = pos.x; cue.y = pos.y;
+        }
+        session.result = {
+          ok: true, training: true, pocketed: session.pocketed,
+          firstContact: session.firstContact, scratch: session.scratch,
+          foul: false, reason: '', winner: null, continueTurn: true,
+        };
+        return session.result;
+      }
+      const result = evaluateShot(
+        { groups: state.groups, turn: state.turn, clearedBefore },
+        { firstContact: session.firstContact, pocketed: session.pocketed, scratch: session.scratch });
+      state.shotCount++;
+      if (result.assign) state.groups = result.assign;
+      state.ballInHand = result.foul && result.winner === null;
+      if (result.winner !== null) {
+        state.winner = result.winner;
+        state.phase = 'fim';
+      } else if (!result.continueTurn) {
+        state.turn = 1 - state.turn;
+      }
+      if (session.scratch) {
+        const pos = findCuePlacement(state.balls, TABLE_W / 2, TABLE_H * 0.72);
+        cue.pocketed = false; cue.x = pos.x; cue.y = pos.y;
+        cue.vx = 0; cue.vy = 0; cue.wx = 0; cue.wy = 0; cue.wz = 0;
+      }
+      state.log.push({ type: 'shot', pocketed: session.pocketed, foul: result.foul, reason: result.reason });
+      session.result = {
+        ok: true, events: session.events, pocketed: session.pocketed,
+        firstContact: session.firstContact, scratch: session.scratch, ...result,
+      };
+      return session.result;
+    },
+  };
+  return session;
 }
 
 /**
- * Mira do bot: escolhe bola legal + caçapa pelo método da bola fantasma
- * (ghost ball), com erro de ângulo conforme a skill (0..1).
- * -> {angle, power, targetId, pocketIndex}
+ * Simula a tacada inteira de uma vez (mesma sessão do jogo real, avançando
+ * em quadros de opts.frameDt — padrão 1/60). Resultado idêntico a qualquer
+ * taxa de quadros.
+ */
+export function simulateShot(state, angle, power, opts = {}) {
+  if (state.phase !== 'jogando') return { ok: false, error: 'partida encerrada', events: [] };
+  const session = createShot(state, angle, power, opts);
+  const frameDt = opts.frameDt || 1 / 60;
+  let guard = 0;
+  while (!session.done && guard++ < 60 * 60) session.advance(frameDt);
+  return session.finish();
+}
+
+/**
+ * Mira do bot: bola fantasma com erro conforme a skill, penalizando caminho
+ * bloqueado (branca->fantasma e alvo->caçapa). Sem efeito (spin) por desenho.
+ * -> {angle, power, targetId, pocketIndex, spin:null}
  */
 export function botAim(state, skill = 0.5, rng) {
   const cue = state.balls.find((b) => b.id === 0);
@@ -251,19 +647,32 @@ export function botAim(state, skill = 0.5, rng) {
   else targets = targets.filter((b) => b.id !== 8);
   if (!targets.length) targets = state.balls.filter((b) => !b.pocketed && b.id !== 0);
 
+  const blocked = (x1, y1, x2, y2, ignoreId) => {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    if (len2 === 0) return false;
+    for (const b of state.balls) {
+      if (b.pocketed || b.id === 0 || b.id === ignoreId) continue;
+      const t = Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.y - y1) * dy) / len2));
+      const px = x1 + dx * t, py = y1 + dy * t;
+      if (Math.hypot(b.x - px, b.y - py) < BALL_R * 2 - 1) return true;
+    }
+    return false;
+  };
+
   let best = null;
   for (const t of targets) {
     pockets().forEach((p, pocketIndex) => {
       const dx = p.x - t.x, dy = p.y - t.y;
       const distTP = Math.hypot(dx, dy);
-      // Bola fantasma: onde a branca deve estar no contato.
       const gx = t.x - (dx / distTP) * BALL_R * 2;
       const gy = t.y - (dy / distTP) * BALL_R * 2;
       const distCG = Math.hypot(gx - cue.x, gy - cue.y);
-      // Ângulo de corte: quanto mais reto, melhor.
       const cut = Math.abs(Math.atan2(gy - cue.y, gx - cue.x) - Math.atan2(dy, dx));
       const cutPenalty = Math.min(cut, Math.PI * 2 - cut);
-      const score = distCG + distTP * 0.7 + cutPenalty * 260;
+      let score = distCG + distTP * 0.7 + cutPenalty * 260;
+      if (blocked(cue.x, cue.y, gx, gy, t.id)) score += 900;
+      if (blocked(t.x, t.y, p.x, p.y, t.id)) score += 700;
       if (!best || score < best.score)
         best = { score, target: t, pocketIndex, gx, gy, dist: distCG + distTP };
     });
@@ -272,6 +681,83 @@ export function botAim(state, skill = 0.5, rng) {
   const errScale = (1 - Math.max(0, Math.min(1, skill))) * 0.055;
   const gauss = (nextRandom(null, rng) + nextRandom(null, rng) + nextRandom(null, rng) - 1.5) / 1.5;
   angle += gauss * errScale;
-  const power = Math.max(0.22, Math.min(0.9, 0.25 + best.dist / 900));
-  return { angle, power, targetId: best.target.id, pocketIndex: best.pocketIndex };
+  const power = Math.max(0.18, Math.min(0.85, 0.16 + best.dist / 1100));
+  return { angle, power, targetId: best.target.id, pocketIndex: best.pocketIndex, spin: null };
+}
+
+/**
+ * Previsão de mira com O MESMO modelo físico da partida: clona as bolas,
+ * aplica a tacada (força + efeito) e roda o mesmo stepper fixo.
+ * Comprimento declarado: até o primeiro contato + trajetórias pós-colisão
+ * até o primeiro rebote/caçapa de branca ou alvo, ou 1,0 s após o contato
+ * (o que vier primeiro); sem contato, até a branca rebater/parar ou 2,5 s.
+ * Não finge prever a tacada inteira.
+ * -> {cuePath, targetPath, targetId, ghost, contactAngle, pocketed,
+ *     cuePocketed, steps, simSeconds}
+ */
+export function predictShot(balls, angle, power, spin = null) {
+  const sim = balls.map((b) => ({ ...b, wx: b.wx || 0, wy: b.wy || 0, wz: b.wz || 0 }));
+  const cue = sim.find((b) => b.id === 0);
+  strikeCue(cue, angle, power, spin);
+  const cuePath = [{ x: cue.x, y: cue.y }];
+  let targetPath = [];
+  let targetId = null, ghost = null, contactAngle = null;
+  let contactStep = -1, steps = 0;
+  const pocketed = [];
+  let cuePocketed = false;
+  const maxSteps = PHYSICS.dt ? Math.round(3.2 / PHYSICS.dt) : 1536;
+  let lastCue = { x: cue.x, y: cue.y }, lastTarget = null;
+  while (steps < maxSteps && ballsMoving(sim)) {
+    const evs = stepPhysics(sim, PHYSICS.dt);
+    steps++;
+    let stop = false;
+    for (const ev of evs) {
+      if (ev.type === 'hit' && targetId === null && (ev.a === 0 || ev.b === 0)) {
+        targetId = ev.a === 0 ? ev.b : ev.a;
+        ghost = { x: cue.x, y: cue.y };
+        const t = sim.find((b) => b.id === targetId);
+        contactAngle = Math.atan2(t.y - cue.y, t.x - cue.x);
+        contactStep = steps;
+        targetPath = [{ x: t.x, y: t.y }];
+        lastTarget = { x: t.x, y: t.y };
+      }
+      if (ev.type === 'pocket') {
+        if (ev.id === 0) cuePocketed = true;
+        else if (!pocketed.includes(ev.id)) pocketed.push(ev.id);
+        if (contactStep >= 0 && (ev.id === 0 || ev.id === targetId)) stop = true;
+      }
+      if (ev.type === 'rail' && contactStep >= 0 &&
+          (ev.id === 0 || ev.id === targetId) && steps > contactStep + 4) stop = true;
+      if (ev.type === 'rail' && contactStep < 0 && ev.id === 0) stop = true;
+    }
+    if (Math.hypot(cue.x - lastCue.x, cue.y - lastCue.y) >= 5) {
+      cuePath.push({ x: cue.x, y: cue.y });
+      lastCue = { x: cue.x, y: cue.y };
+    }
+    if (targetId !== null && lastTarget) {
+      const t = sim.find((b) => b.id === targetId);
+      if (Math.hypot(t.x - lastTarget.x, t.y - lastTarget.y) >= 5) {
+        targetPath.push({ x: t.x, y: t.y });
+        lastTarget = { x: t.x, y: t.y };
+      }
+    }
+    if (stop) break;
+    if (contactStep >= 0 && steps - contactStep > Math.round(1.0 / PHYSICS.dt)) break;
+    if (contactStep >= 0 && steps > contactStep + 24) {
+      const t = sim.find((b) => b.id === targetId);
+      const cueSp = Math.hypot(cue.vx, cue.vy);
+      const tgtSp = t && !t.pocketed ? Math.hypot(t.vx, t.vy) : 0;
+      if (cueSp < 55 && tgtSp < 55) break;
+    }
+    if (contactStep < 0 && steps > Math.round(2.5 / PHYSICS.dt)) break;
+  }
+  cuePath.push({ x: cue.x, y: cue.y });
+  if (targetId !== null) {
+    const t = sim.find((b) => b.id === targetId);
+    targetPath.push({ x: t.x, y: t.y });
+  }
+  return {
+    cuePath, targetPath, targetId, ghost, contactAngle, pocketed,
+    cuePocketed, steps, simSeconds: steps * PHYSICS.dt,
+  };
 }
