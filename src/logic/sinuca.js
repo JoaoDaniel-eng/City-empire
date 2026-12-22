@@ -392,52 +392,115 @@ function railBounce(b, nx, ny, events) {
 }
 
 /**
- * Guia de mira honesto: raio da branca até o primeiro contato (bola ou
- * limite físico da mesa). Devolve a bola fantasma NO ponto de contato, a
- * direção inicial da bola alvo e a tangente da branca. Não prevê efeito
- * (spin) nem rebotes — é a previsão inicial, declarada na ajuda.
+ * Raio analítico da mira com a MESMA geometria da física (raio das bolas,
+ * faces das tabelas, bocas e mandíbulas das caçapas): primeiro obstáculo
+ * no caminho de um centro de bola saindo de (x,y) na direção (dx,dy).
+ * É a camada instantânea da mira (responde no mesmo frame do arrasto);
+ * a previsão completa (predictShot) roda o stepper e refina pós-colisão.
+ * -> {t, type:'ball'|'rail'|'pocket'|'jaw', ball?, pocket?, end:{x,y}}
  */
-export function aimGuide(balls, angle) {
-  const cue = balls.find((b) => b.id === 0);
-  const dx = Math.cos(angle), dy = Math.sin(angle);
+export function aimRay(balls, x, y, dx, dy, ignoreId = 0) {
   const minX = RAIL + BALL_R, maxX = TABLE_W - RAIL - BALL_R;
   const minY = RAIL + BALL_R, maxY = TABLE_H - RAIL - BALL_R;
-  let tRail = Infinity;
-  if (dx > 1e-9) tRail = Math.min(tRail, (maxX - cue.x) / dx);
-  if (dx < -1e-9) tRail = Math.min(tRail, (minX - cue.x) / dx);
-  if (dy > 1e-9) tRail = Math.min(tRail, (maxY - cue.y) / dy);
-  if (dy < -1e-9) tRail = Math.min(tRail, (minY - cue.y) / dy);
+  const mouth = POOL_GEOM.mouthHalf;
   let best = null;
+  const consider = (t, type, extra = {}) => {
+    if (Number.isFinite(t) && t > 0.01 && (!best || t < best.t))
+      best = { t, type, ...extra };
+  };
+  // Bolas: contato quando os centros ficam a 2R.
   for (const b of balls) {
-    if (b.pocketed || b.id === 0) continue;
-    const ox = b.x - cue.x, oy = b.y - cue.y;
+    if (b.pocketed || b.id === ignoreId) continue;
+    const ox = b.x - x, oy = b.y - y;
     const proj = ox * dx + oy * dy;
     if (proj <= 0) continue;
     const perp2 = ox * ox + oy * oy - proj * proj;
     const min = BALL_R * 2;
     if (perp2 >= min * min) continue;
-    const t = proj - Math.sqrt(min * min - perp2);
-    if (t > 0 && (!best || t < best.t)) best = { t, ball: b };
+    consider(proj - Math.sqrt(min * min - perp2), 'ball', { ball: b });
   }
-  if (best && best.t <= tRail) {
-    const gx = cue.x + dx * best.t, gy = cue.y + dy * best.t;
-    let tx = best.ball.x - gx, ty = best.ball.y - gy;
+  // Mandíbulas das bocas: círculos de raio jawR, contato a R+jawR.
+  for (const j of JAWS) {
+    const ox = j.x - x, oy = j.y - y;
+    const proj = ox * dx + oy * dy;
+    if (proj <= 0) continue;
+    const perp2 = ox * ox + oy * oy - proj * proj;
+    const min = BALL_R + POOL_GEOM.jawR;
+    if (perp2 >= min * min) continue;
+    consider(proj - Math.sqrt(min * min - perp2), 'jaw', { jaw: j });
+  }
+  // Caçapas: se o centro passa perto o bastante do centro da caçapa, a
+  // física captura — a linha termina dentro da caçapa, não na tabela.
+  POCKETS.forEach((pk, pocketIndex) => {
+    const ox = pk.x - x, oy = pk.y - y;
+    const proj = ox * dx + oy * dy;
+    if (proj <= 0) return;
+    const perp2 = ox * ox + oy * oy - proj * proj;
+    const cap = POCKET_R * 0.92;
+    if (perp2 >= cap * cap) return;
+    consider(proj - Math.sqrt(cap * cap - perp2), 'pocket', { pocket: pk, pocketIndex });
+  });
+  // Tabelas: face física, exceto nas bocas (aí quem para é caçapa/mandíbula
+  // ou o limite de segurança da física, RAIL-6).
+  const railHit = (t, cross, pocketsOnRail) => {
+    if (!Number.isFinite(t) || t <= 0.01) return;
+    const inMouth = pocketsOnRail.some((c) => Math.abs(cross - c) < mouth);
+    if (!inMouth) consider(t, 'rail');
+  };
+  if (dx > 1e-9) railHit((maxX - x) / dx, y + dy * ((maxX - x) / dx), [RAIL, TABLE_H / 2, TABLE_H - RAIL]);
+  if (dx < -1e-9) railHit((minX - x) / dx, y + dy * ((minX - x) / dx), [RAIL, TABLE_H / 2, TABLE_H - RAIL]);
+  if (dy > 1e-9) railHit((maxY - y) / dy, x + dx * ((maxY - y) / dy), [RAIL, TABLE_W - RAIL]);
+  if (dy < -1e-9) railHit((minY - y) / dy, x + dx * ((minY - y) / dy), [RAIL, TABLE_W - RAIL]);
+  if (!best) {
+    // Saindo pela boca sem capturar: limite de segurança da física.
+    let t = Infinity;
+    if (dx > 1e-9) t = Math.min(t, (TABLE_W - RAIL + 6 - x) / dx);
+    if (dx < -1e-9) t = Math.min(t, (RAIL - 6 - x) / dx);
+    if (dy > 1e-9) t = Math.min(t, (TABLE_H - RAIL + 6 - y) / dy);
+    if (dy < -1e-9) t = Math.min(t, (RAIL - 6 - y) / dy);
+    best = { t: Math.max(0, t), type: 'rail' };
+  }
+  best.end = best.type === 'pocket'
+    ? { x: best.pocket.x, y: best.pocket.y }
+    : { x: x + dx * best.t, y: y + dy * best.t };
+  return best;
+}
+
+/**
+ * Guia de mira instantâneo: linha da branca até o primeiro contato (bola,
+ * tabela, mandíbula ou caçapa), bola fantasma EXATA no contato (centros a
+ * 2R), ponto de contato, direção inicial do alvo e seta do alvo já
+ * cortada pelo primeiro obstáculo. Mesma geometria da partida.
+ */
+export function aimGuide(balls, angle) {
+  const cue = balls.find((b) => b.id === 0);
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const hit = aimRay(balls, cue.x, cue.y, dx, dy, 0);
+  if (hit.type === 'ball') {
+    const gx = hit.end.x, gy = hit.end.y;
+    let tx = hit.ball.x - gx, ty = hit.ball.y - gy;
     const tm = Math.hypot(tx, ty) || 1; tx /= tm; ty /= tm;
-    // Tangente da branca (perpendicular à direção do alvo, lado da mira).
     let px = -ty, py = tx;
     if (px * dx + py * dy < 0) { px = -px; py = -py; }
+    // Seta do alvo: até 84 un. ou o primeiro obstáculo (sem atravessar nada).
+    const arrow = aimRay(balls, hit.ball.x, hit.ball.y, tx, ty, hit.ball.id);
+    const arrowLen = Math.min(84, arrow.t);
     return {
       end: { x: gx, y: gy }, ghost: { x: gx, y: gy },
-      targetId: best.ball.id,
+      contactPoint: { x: (gx + hit.ball.x) / 2, y: (gy + hit.ball.y) / 2 },
+      targetId: hit.ball.id, targetPos: { x: hit.ball.x, y: hit.ball.y },
       targetDir: { x: tx, y: ty }, tangentDir: { x: px, y: py },
-      hitRail: false, distance: best.t,
+      targetArrowEnd: { x: hit.ball.x + tx * arrowLen, y: hit.ball.y + ty * arrowLen },
+      targetArrowType: arrow.type,
+      endType: 'ball', hitRail: false, distance: hit.t,
     };
   }
-  const t = Math.max(0, tRail);
   return {
-    end: { x: cue.x + dx * t, y: cue.y + dy * t }, ghost: null,
-    targetId: null, targetDir: null, tangentDir: null,
-    hitRail: true, distance: t,
+    end: hit.end, ghost: null, contactPoint: null,
+    targetId: null, targetPos: null, targetDir: null, tangentDir: null,
+    targetArrowEnd: null, targetArrowType: null,
+    endType: hit.type, pocketIndex: hit.pocketIndex ?? null,
+    hitRail: hit.type === 'rail' || hit.type === 'jaw', distance: hit.t,
   };
 }
 
@@ -688,76 +751,152 @@ export function botAim(state, skill = 0.5, rng) {
 /**
  * Previsão de mira com O MESMO modelo físico da partida: clona as bolas,
  * aplica a tacada (força + efeito) e roda o mesmo stepper fixo.
- * Comprimento declarado: até o primeiro contato + trajetórias pós-colisão
- * até o primeiro rebote/caçapa de branca ou alvo, ou 1,0 s após o contato
- * (o que vier primeiro); sem contato, até a branca rebater/parar ou 2,5 s.
- * Não finge prever a tacada inteira.
- * -> {cuePath, targetPath, targetId, ghost, contactAngle, pocketed,
- *     cuePocketed, steps, simSeconds}
+ * Caminhos segmentados pra mira desenhar cada trecho com sua cor:
+ *   cuePrePath      branca até o 1º contato (bola/tabela/caçapa)
+ *   cuePostPath     branca depois do contato, até a tabela
+ *   cueReboundPath  branca depois de rebater na tabela
+ *   targetMainPath  bola alvo depois do contato, até a tabela/caçapa
+ *   targetReboundPath alvo depois de rebater
+ * Comprimento declarado: até 1,25 s após o contato (ou os trechos de
+ * rebote se completarem antes); sem contato, até rebote + trecho pós-tabela
+ * ou 2,5 s. Não finge prever a tacada inteira.
+ * cuePath/targetPath = concatenação (compatibilidade).
+ * -> {cuePath, cuePrePath, cuePostPath, cueReboundPath, targetPath,
+ *     targetMainPath, targetReboundPath, targetId, targetPos, ghost,
+ *     contactPoint, contactAngle, targetDir, pocketed, cuePocketed,
+ *     endType, steps, simSeconds}
  */
 export function predictShot(balls, angle, power, spin = null) {
   const sim = balls.map((b) => ({ ...b, wx: b.wx || 0, wy: b.wy || 0, wz: b.wz || 0 }));
   const cue = sim.find((b) => b.id === 0);
   strikeCue(cue, angle, power, spin);
-  const cuePath = [{ x: cue.x, y: cue.y }];
-  let targetPath = [];
-  let targetId = null, ghost = null, contactAngle = null;
+  const paths = {
+    cuePre: [{ x: cue.x, y: cue.y }], cuePost: [], cueRebound: [],
+    targetMain: [], targetRebound: [],
+  };
+  const last = { cuePre: paths.cuePre[0], cuePost: null, cueRebound: null,
+    targetMain: null, targetRebound: null };
+  let targetId = null, targetPos = null, ghost = null, contactPoint = null;
+  let contactAngle = null, targetDir = null, endType = null;
   let contactStep = -1, steps = 0;
+  let cuePhase = 'cuePre', targetPhase = null;
+  let cueReboundDist = 0, targetReboundDist = 0;
   const pocketed = [];
   let cuePocketed = false;
-  const maxSteps = PHYSICS.dt ? Math.round(3.2 / PHYSICS.dt) : 1536;
-  let lastCue = { x: cue.x, y: cue.y }, lastTarget = null;
+  const maxSteps = Math.round(3.6 / PHYSICS.dt);
+  const prevPos = sim.map((b) => ({ x: b.x, y: b.y }));
+  const push = (key, x, y, force = false) => {
+    const l = last[key];
+    if (!l || force || Math.hypot(x - l.x, y - l.y) >= 4) {
+      paths[key].push({ x, y });
+      last[key] = paths[key][paths[key].length - 1];
+      return true;
+    }
+    return false;
+  };
   while (steps < maxSteps && ballsMoving(sim)) {
+    sim.forEach((b, i) => { prevPos[i].x = b.x; prevPos[i].y = b.y; });
     const evs = stepPhysics(sim, PHYSICS.dt);
     steps++;
-    let stop = false;
     for (const ev of evs) {
       if (ev.type === 'hit' && targetId === null && (ev.a === 0 || ev.b === 0)) {
         targetId = ev.a === 0 ? ev.b : ev.a;
-        ghost = { x: cue.x, y: cue.y };
         const t = sim.find((b) => b.id === targetId);
-        contactAngle = Math.atan2(t.y - cue.y, t.x - cue.x);
+        // Fantasma exata no instante do contato: alvo onde estava ANTES do
+        // subpasso (em tacada forte ele já andou depois do impacto) e
+        // centro da branca a 2R dele, na direção do contato.
+        const tp = prevPos[sim.indexOf(t)];
+        let nx = tp.x - cue.x, ny = tp.y - cue.y;
+        const nm = Math.hypot(nx, ny) || 1; nx /= nm; ny /= nm;
+        ghost = { x: tp.x - nx * BALL_R * 2, y: tp.y - ny * BALL_R * 2 };
+        contactPoint = { x: tp.x - nx * BALL_R, y: tp.y - ny * BALL_R };
+        targetPos = { x: tp.x, y: tp.y };
+        contactAngle = Math.atan2(ny, nx);
+        const tsp = Math.hypot(t.vx, t.vy);
+        targetDir = tsp > 1 ? { x: t.vx / tsp, y: t.vy / tsp } : { x: nx, y: ny };
         contactStep = steps;
-        targetPath = [{ x: t.x, y: t.y }];
-        lastTarget = { x: t.x, y: t.y };
+        endType = 'ball';
+        push('cuePre', ghost.x, ghost.y, true);
+        cuePhase = 'cuePost';
+        push('cuePost', cue.x, cue.y, true);
+        targetPhase = 'targetMain';
+        push('targetMain', t.x, t.y, true);
+      }
+      if (ev.type === 'rail') {
+        if (ev.id === 0 && cuePhase !== 'cueRebound') {
+          if (contactStep < 0 && !endType) endType = 'rail';
+          push(cuePhase, cue.x, cue.y, true);
+          cuePhase = 'cueRebound';
+          push('cueRebound', cue.x, cue.y, true);
+        }
+        if (targetId !== null && ev.id === targetId && targetPhase === 'targetMain') {
+          const t = sim.find((b) => b.id === targetId);
+          push('targetMain', t.x, t.y, true);
+          targetPhase = 'targetRebound';
+          push('targetRebound', t.x, t.y, true);
+        }
       }
       if (ev.type === 'pocket') {
-        if (ev.id === 0) cuePocketed = true;
-        else if (!pocketed.includes(ev.id)) pocketed.push(ev.id);
-        if (contactStep >= 0 && (ev.id === 0 || ev.id === targetId)) stop = true;
-      }
-      if (ev.type === 'rail' && contactStep >= 0 &&
-          (ev.id === 0 || ev.id === targetId) && steps > contactStep + 4) stop = true;
-      if (ev.type === 'rail' && contactStep < 0 && ev.id === 0) stop = true;
-    }
-    if (Math.hypot(cue.x - lastCue.x, cue.y - lastCue.y) >= 5) {
-      cuePath.push({ x: cue.x, y: cue.y });
-      lastCue = { x: cue.x, y: cue.y };
-    }
-    if (targetId !== null && lastTarget) {
-      const t = sim.find((b) => b.id === targetId);
-      if (Math.hypot(t.x - lastTarget.x, t.y - lastTarget.y) >= 5) {
-        targetPath.push({ x: t.x, y: t.y });
-        lastTarget = { x: t.x, y: t.y };
+        if (ev.id === 0) {
+          cuePocketed = true;
+          if (contactStep < 0 && !endType) endType = 'pocket';
+          const pk = POCKETS.reduce((a, b) =>
+            Math.hypot(b.x - cue.x, b.y - cue.y) < Math.hypot(a.x - cue.x, a.y - cue.y) ? b : a);
+          push(cuePhase, pk.x, pk.y, true);
+        } else if (!pocketed.includes(ev.id)) {
+          pocketed.push(ev.id);
+          if (ev.id === targetId && targetPhase) {
+            const t = sim.find((b) => b.id === targetId);
+            const pk = POCKETS.reduce((a, b) =>
+              Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a);
+            push(targetPhase, pk.x, pk.y, true);
+          }
+        }
       }
     }
-    if (stop) break;
-    if (contactStep >= 0 && steps - contactStep > Math.round(1.0 / PHYSICS.dt)) break;
-    if (contactStep >= 0 && steps > contactStep + 24) {
-      const t = sim.find((b) => b.id === targetId);
-      const cueSp = Math.hypot(cue.vx, cue.vy);
-      const tgtSp = t && !t.pocketed ? Math.hypot(t.vx, t.vy) : 0;
-      if (cueSp < 55 && tgtSp < 55) break;
+    // Amostragem dos trechos ativos (a cada ~4 un. de deslocamento).
+    if (!cuePocketed) {
+      const before = last[cuePhase];
+      if (push(cuePhase, cue.x, cue.y) && cuePhase === 'cueRebound' && before)
+        cueReboundDist += Math.hypot(cue.x - before.x, cue.y - before.y);
     }
-    if (contactStep < 0 && steps > Math.round(2.5 / PHYSICS.dt)) break;
+    if (targetId !== null && targetPhase) {
+      const t = sim.find((b) => b.id === targetId);
+      if (!t.pocketed) {
+        const before = last[targetPhase];
+        if (push(targetPhase, t.x, t.y) && targetPhase === 'targetRebound' && before)
+          targetReboundDist += Math.hypot(t.x - before.x, t.y - before.y);
+      }
+    }
+    // Critérios de parada (comprimento declarado no cabeçalho).
+    if (cuePocketed && contactStep < 0) break;
+    if (contactStep >= 0) {
+      if (steps - contactStep > Math.round(1.25 / PHYSICS.dt)) break;
+      const t = sim.find((b) => b.id === targetId);
+      const cueDone = cuePocketed || cueReboundDist > 80 ||
+        Math.hypot(cue.vx, cue.vy) < 45;
+      const tgtDone = !t || t.pocketed || targetReboundDist > 80 ||
+        Math.hypot(t.vx, t.vy) < 45;
+      if (steps > contactStep + 24 && cueDone && tgtDone) break;
+    } else {
+      if (cueReboundDist > 110) break;
+      if (steps > Math.round(2.5 / PHYSICS.dt)) break;
+    }
   }
-  cuePath.push({ x: cue.x, y: cue.y });
-  if (targetId !== null) {
+  if (!cuePocketed) push(cuePhase, cue.x, cue.y, true);
+  if (targetId !== null && targetPhase) {
     const t = sim.find((b) => b.id === targetId);
-    targetPath.push({ x: t.x, y: t.y });
+    if (!t.pocketed) push(targetPhase, t.x, t.y, true);
   }
+  const cuePath = [...paths.cuePre, ...paths.cuePost.slice(1), ...paths.cueRebound.slice(1)];
+  const targetPath = [...paths.targetMain, ...paths.targetRebound.slice(1)];
   return {
-    cuePath, targetPath, targetId, ghost, contactAngle, pocketed,
-    cuePocketed, steps, simSeconds: steps * PHYSICS.dt,
+    cuePath, cuePrePath: paths.cuePre, cuePostPath: paths.cuePost,
+    cueReboundPath: paths.cueRebound,
+    targetPath, targetMainPath: paths.targetMain,
+    targetReboundPath: paths.targetRebound,
+    targetId, targetPos, ghost, contactPoint, contactAngle, targetDir,
+    pocketed, cuePocketed, endType: endType || 'stop',
+    steps, simSeconds: steps * PHYSICS.dt,
   };
 }

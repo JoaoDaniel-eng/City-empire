@@ -323,7 +323,7 @@ function showSettings() {
     ${sw('aimLine', 'Linha da branca')}
     ${sw('aimGhost', 'Bola fantasma')}
     ${sw('aimTarget', 'Direção da bola alvo')}
-    ${sw('aimRebound', 'Previsão de rebotes')}`);
+    ${sw('aimRebound', 'Trajetória após colisão e rebotes')}`);
   hud.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const k = b.dataset.set; let v = b.dataset.val;
     if (['cameraSens', 'aimSens', 'camFov', 'camHeight', 'camDist', 'camSpeed'].includes(k)) v = parseFloat(v);
@@ -373,7 +373,7 @@ function showHelp() {
     <p>Sequência de duelos contra os frequentadores. Peça cartas até chegar perto de <b>21</b> sem estourar (figuras valem 10, Ás vale 1 ou 11). Entre duelos, escolha <b>1 de 3 itens</b> com poderes reais. Você tem 3 vidas: perdeu o duelo, perde uma. Vença todos pra fechar a noite!</p>
     <h3>🎱 Sinuca (bola 8 simplificada)</h3>
     <p>Mesa aberta até encaçapar a primeira bola (define lisas × listradas). Encaçapou do seu grupo sem falta, continua. Falta (branca na caçapa, não acertar bola, acertar grupo errado primeiro) passa a vez e dá <b>bola na mão</b> reposicionável. A <b>bola 8</b> só depois de limpar seu grupo — 8 cedo, 8 com falta ou 8 junto com a branca é derrota. Sem regra de tabela após contato e sem anunciar caçapa da 8 (simplificações declaradas).</p>
-    <p><b>Mira:</b> arraste pra girar, ajuste fino nas setas (segurar repete; no PC, setas do teclado). A linha amarela é a trajetória prevista da branca, a verde a da bola alvo e a bola fantasma marca o contato — a previsão usa a mesma física da partida, até o primeiro contato, trajetórias seguintes e primeiro rebote. Dá pra desligar cada ajuda nos Ajustes.</p>
+    <p><b>Mira:</b> arraste pra girar (no PC, mover o mouse na horizontal também gira; ajuste fino nas setas, segurar repete). A <b>faixa amarela</b> sai do centro da branca até o primeiro contato, a <b>bola fantasma amarela</b> marca onde a branca encosta, o anel ciano destaca a primeira bola atingida e a <b>faixa ciano</b> mostra pra onde ela vai; laranja é a branca depois do contato e magenta são os rebotes nas tabelas. A previsão usa a mesma física da partida. Dá pra desligar cada ajuda nos Ajustes.</p>
     <p><b>Efeito:</b> toque no círculo da branca pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. <b>Câmera:</b> botão 📷 ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; 🔍 ou scroll/pinça aproxima.</p>
 `);
 }
@@ -1150,25 +1150,36 @@ function startSinuca() {
     if (setup) safe(() => world.poolSetup(state.balls));
     else safe(() => world.poolUpdate(state.balls));
   }
-  let lastPred = null, lastPredAt = 0, predTimer = null;
+  let lastPred = null, lastPredAt = 0, predTimer = null, lastPredKey = '';
   const assists = () => ({
     line: save.settings.aimLine !== false,
     ghost: save.settings.aimGhost !== false,
     target: save.settings.aimTarget !== false,
     rebound: save.settings.aimRebound !== false,
   });
+  // Chave da previsão: se ângulo/força/efeito/bolas mudaram, a previsão
+  // antiga NÃO é desenhada (era a mira atrasada da v1.3.0) — quem responde
+  // no mesmo frame é o guia analítico; o stepper refina em seguida.
+  const predKey = () => [angle.toFixed(4), power.toFixed(3),
+    spin.a.toFixed(3), spin.b.toFixed(3),
+    state.balls.map(b => b.pocketed ? 'x' : `${b.x.toFixed(1)},${b.y.toFixed(1)}`).join(';')].join('|');
   function aim(force = false) {
     if (shooting || finished || (!training && state.turn !== 0)) { safe(() => world.poolHideAim()); return; }
     const now = performance.now();
-    // Previsão com o mesmo stepper da partida, com throttle pra mira
-    // não travar no celular (recalcula no máximo a cada 55 ms).
-    if (force || !lastPred || now - lastPredAt >= 55) {
+    const key = predKey();
+    // Previsão completa com o mesmo stepper da partida, throttle de 55 ms
+    // pra não travar no celular; a linha/fantasma/alvo instantâneos vêm do
+    // guia analítico (mesma geometria) e atualizam a cada movimento.
+    if (lastPredKey !== key && (!lastPred || now - lastPredAt >= 55)) {
       lastPred = L.predictShot(state.balls, angle, power, spin);
       lastPredAt = now;
-    } else if (!predTimer) {
+      lastPredKey = key;
+    } else if (lastPredKey !== key && !predTimer) {
       predTimer = setTimeout(() => { predTimer = null; aim(true); }, 60);
     }
-    safe(() => world.poolAim(cue(), angle, lastPred, power, spin, assists()));
+    const guide = L.aimGuide(state.balls, angle);
+    const freshPred = lastPredKey === key ? lastPred : null;
+    safe(() => world.poolAim(cue(), angle, freshPred, power, spin, assists(), guide));
     safe(() => world.poolAimCamera(cue(), angle));
   }
   // arrastar pra mirar (listeners removidos ao sair da tela)
@@ -1176,7 +1187,22 @@ function startSinuca() {
   const onDown = e => { dragX = e.clientX; dragY = e.clientY; };
   const onMove = e => {
     if (!alive(token)) { cleanupDrag(); return; }
-    if (dragX == null || shooting) return;
+    if (shooting) return;
+    // PC: mover o mouse na horizontal sobre a mesa gira a direção da
+    // tacada (ajuste fino); arrastar com botão apertado também gira.
+    if (dragX == null && e.pointerType === 'mouse' && e.buttons === 0 &&
+        e.target === gl && (training || state.turn === 0) && !finished) {
+      const camMode = save.settings.poolCamera || 'tacada';
+      if (camMode === 'tacada' || camMode === 'terceira' || camMode === 'fixa') {
+        const mx = e.movementX || 0;
+        if (mx) {
+          angle += mx * 0.0016 * (save.settings.aimSens || 1);
+          aim();
+        }
+      }
+      return;
+    }
+    if (dragX == null) return;
     const dx = e.clientX - dragX, dy = e.clientY - dragY;
     dragX = e.clientX; dragY = e.clientY;
     const camMode = save.settings.poolCamera || 'tacada';
@@ -1330,7 +1356,8 @@ function startSinuca() {
       const aimBot = L.botAim(state, 0.55, Math.random);
       // bot mira visível (previsão + taco + presença) antes de tacar
       const pred = L.predictShot(state.balls, aimBot.angle, aimBot.power, null);
-      safe(() => world.poolAim(cue(), aimBot.angle, pred, aimBot.power, null, assists()));
+      const guide = L.aimGuide(state.balls, aimBot.angle);
+      safe(() => world.poolAim(cue(), aimBot.angle, pred, aimBot.power, null, assists(), guide));
       safe(() => world.poolAimCamera(cue(), aimBot.angle));
       safe(() => world.animatePoolOpponent('tacar'));
       later(() => {

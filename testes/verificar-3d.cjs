@@ -162,6 +162,37 @@ async function goHome(page) {
   await page.screenshot({ path: path.join(SHOTS, "07-sinuca.png") });
   check("sinuca 3D abre com botão tacar", await page.evaluate(() => !!document.querySelector("#pool-shoot")));
   check("sinuca tem seletor de efeito", await page.evaluate(() => !!document.querySelector("#pool-spin")));
+  check("mira v1.3.1 visível: faixa, fantasma e anel do alvo", await page.evaluate(() => {
+    const w = window.__capotou.world;
+    return w.aimRibbons.cuePre.visible && w.ghostGroup.visible && w.targetRing.visible;
+  }));
+  // arrastar gira a mira e a fantasma acompanha (some ao errar o rack)
+  const angAntes = await page.evaluate(() => window.__capotou.world._cueState.angle);
+  await page.evaluate(() => {
+    const gl = document.getElementById("gl");
+    const ev = (type, x, y) => gl.dispatchEvent(new PointerEvent(type,
+      { clientX: x, clientY: y, pointerType: "touch", bubbles: true }));
+    ev("pointerdown", 150, 300);
+    for (let i = 1; i <= 10; i++) ev("pointermove", 150 + i * 9, 300);
+    ev("pointerup", 240, 300);
+  });
+  await sleep(500);
+  const miraArrasto = await page.evaluate(() => ({
+    angle: window.__capotou.world._cueState.angle,
+    ghost: window.__capotou.world.ghostGroup.visible,
+    linha: window.__capotou.world.aimRibbons.cuePre.visible,
+  }));
+  check("arrastar muda a direção e a linha acompanha", miraArrasto.angle > angAntes + 0.2 && miraArrasto.linha);
+  await page.screenshot({ path: path.join(SHOTS, "07e-sinuca-mira-arrasto.png") });
+  // slider de força não gira a mira
+  const angSlider = await page.evaluate(() => {
+    const pw = document.getElementById("pool-power");
+    pw.value = "30";
+    pw.dispatchEvent(new Event("input", { bubbles: true }));
+    return { angle: window.__capotou.world._cueState.angle,
+      label: document.getElementById("pool-power-label")?.textContent };
+  });
+  check("força ajusta sem girar a mira", Math.abs(angSlider.angle - miraArrasto.angle) < 1e-9 && angSlider.label === "30%");
   console.log("  draw calls sinuca:", await page.evaluate(() => window.__capotou?.world?.getDrawCalls?.() ?? null));
   // câmera: cicla modos e captura a visão superior da mesma tacada
   const camBtn = await page.$("#pool-cam");
@@ -206,6 +237,17 @@ async function goHome(page) {
   await sleep(2200);
   await page2.screenshot({ path: path.join(SHOTS, "10-desktop-menu.png") });
   check("desktop abre menu", true);
+  // desktop: sinuca + mouse horizontal gira a mira sem clicar
+  await page2.click("#m-sinuca"); await sleep(700);
+  await page2.click("#pool-start"); await sleep(2600);
+  check("desktop sinuca com mira visível", await page2.evaluate(() =>
+    window.__capotou.world.aimRibbons.cuePre.visible && window.__capotou.world.ghostGroup.visible));
+  await page2.mouse.move(420, 380); await sleep(500);
+  const angMouse0 = await page2.evaluate(() => window.__capotou.world._cueState.angle);
+  await page2.mouse.move(760, 380, { steps: 14 }); await sleep(600);
+  const angMouse1 = await page2.evaluate(() => window.__capotou.world._cueState.angle);
+  check("mouse horizontal gira a direção da tacada", angMouse1 > angMouse0 + 0.15);
+  await page2.screenshot({ path: path.join(SHOTS, "10b-desktop-sinuca-mira.png") });
 
   check("sem erros de console/página", errors.length === 0);
   if (errors.length) console.log("  erros:", errors.slice(0, 10));

@@ -62,8 +62,14 @@ momento, restituição bola-bola 0,96 e tabela 0,75, atrito em dois regimes
 (deslizamento → rolamento), efeito completo (follow/draw/english pelo
 ponto de contato no seletor da branca), throw, efeito de tabela e
 caçapas com boca — mesa física e visual alinhadas numa escala única.
-Mira com previsão do mesmo modelo físico (trajetória da branca e do alvo,
-bola fantasma no contato, assistências desligáveis), câmera de tacada
+Mira 3D completa (v1.3.1): faixa amarela com espessura real do centro da
+branca até o primeiro contato, bola fantasma translúcida do tamanho real
+com anel e marcador de contato, anel ciano na primeira bola atingida,
+faixa ciano da direção do alvo, laranja pós-colisão e magenta nos rebotes
+— guia analítico instantâneo (mesma geometria da física) respondendo no
+frame do arrasto/mouse e previsão pelo mesmo stepper refinando
+pós-colisão/rebote, assistências desligáveis uma a uma nos Ajustes
+(ligadas por padrão). Câmera de tacada
 atrás da branca + 1ª/3ª pessoa, superior, livre e fixa, taco detalhado
 sincronizado (a física começa no contato visual) e Seu Nestor presente
 na mesa mirando visível. Regras declaradas: mesa aberta define
@@ -126,17 +132,22 @@ node testes/online.test.js           # 2 clientes reais, 1 mão inteira
 node testes/verificar-3d.cjs         # interface real mobile+desktop
 npm run build                        # regenera capotou-3d.html
 ```
-Resultados (2026-12-21, física nova + Fase 1 + etapas visuais/mira/
-câmera/áudio, tudo local aguardando ok pra publicar; `capotou-3d.html`
-com ~776 KB): testes de lógica/física/Fase 1/mira **77/77**
-(`npm test` inclui simulações bot×bot **400/400**), online local
-**25/25**, interface real mobile+desktop **16/16** (menu, loja, Capote,
-Truco, 21, sinuca com seletor de efeito e ciclo de câmeras, desktop,
-zero erros de console; draw calls medidos: lobby 217, sinuca 180 em
-qualidade Baixa headless, 285 em Média). FPS headless ~2 (SwiftShader,
-sem GPU — não é previsão pro celular). Capturas em `capturas-3d/`.
-Verificação headless — **sem teste em aparelho físico ainda**: playtest
-no Galaxy A55 do Joao e ok dele pra publicar são os próximos passos.
+Resultados (2026-12-21): v1.3.0 publicada no endereço acima (física nova,
+Fase 1, visual, mira, câmera e áudio). Depois do playtest, o Joao apontou
+que a mira não funcionava como funcionalidade real — diagnóstico: linhas
+WebGL de 1px tracejadas, alvo verde sobre feltro verde, fantasma wireframe
+quase invisível, previsão com throttle desenhando o ângulo anterior e
+rebote que parava na tabela. A **v1.3.1 local** (aguardando ok pra
+publicar) refaz a mira com faixas de espessura real, fantasma com anel,
+destaque do alvo, guia instantâneo sem atraso e rebote desenhado.
+Testes de lógica/física/Fase 1/mira **85/85** (`npm test` inclui
+simulações bot×bot **400/400** e os 8 cenários obrigatórios da mira),
+online local **25/25**, interface real mobile+desktop **21/21** (incl.
+arrasto girando a mira, slider sem girar, mouse horizontal no desktop).
+FPS headless ~2 (SwiftShader, sem GPU — não é previsão pro celular).
+Capturas em `capturas-3d/`. **Sem teste em aparelho físico da v1.3.1
+ainda**: playtest no Galaxy A55 e ok dele pra publicar são os próximos
+passos.
 
 ## Limitações honestas
 - Bots com habilidade fixa por personalidade (sem seletor de dificuldade).

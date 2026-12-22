@@ -80,12 +80,13 @@ test('mira: caçapa prevista quando a tacada encaçapa', () => {
 
 test('mira: custo da previsão medido (orçamento da mira)', () => {
   const s = L.createPoolState();
+  for (let i = 0; i < 6; i++) L.predictShot(s.balls, -Math.PI / 2 + i * 0.01, 0.65, null); // aquece o JIT
   const t0 = performance.now();
   const N = 10;
   for (let i = 0; i < N; i++)
     L.predictShot(s.balls, -Math.PI / 2 + i * 0.002, 0.65, { a: 0.2, b: 0.3 });
   const perCall = (performance.now() - t0) / N;
-  console.log(`  previsão da quebra: ${perCall.toFixed(1)} ms/chamada (headless, com throttle de 55 ms na UI)`);
+  console.log(`  previsão da quebra: ${perCall.toFixed(1)} ms/chamada (headless; guia instantâneo responde no frame, previsão refina com throttle de 55 ms)`);
   assert.ok(perCall < 40, 'previsão dentro do orçamento');
 });
 
@@ -109,4 +110,111 @@ test('câmera: clamp nunca deixa entrar na mesa nem sair da sala', () => {
       Math.abs(clamped.z - 0.15) < 2.28 / 2 + 0.22;
     if (insideTable) assert.ok(clamped.y >= 0.84 + 0.34, 'acima da mesa');
   }
+});
+
+// ---- v1.3.1: os 8 cenários obrigatórios da mira (guia instantâneo +
+// previsão segmentada pelo mesmo stepper) ----
+test('mira v1.3.1 cenário 1: sem obstáculos, linha para na tabela e rebote aparece', () => {
+  const balls = [ball(0, 180, 480), ball(8, 90, 150)];
+  const angle = -Math.PI / 2 + 0.62;
+  const g = L.aimGuide(balls, angle);
+  assert.equal(g.targetId, null);
+  assert.ok(['rail', 'jaw', 'pocket'].includes(g.endType), `fim em ${g.endType}`);
+  const pred = L.predictShot(balls, angle, 0.6, { a: -0.3, b: 0 });
+  assert.ok(pred.cuePrePath.length > 2, 'trecho até a tabela');
+  assert.ok(pred.cueReboundPath.length > 1, 'trecho de rebote desenhado');
+  for (const p of [...pred.cuePrePath, ...pred.cueReboundPath]) {
+    assert.ok(p.x >= L.RAIL - 6.5 && p.x <= L.TABLE_W - L.RAIL + 6.5);
+    assert.ok(p.y >= L.RAIL - 6.5 && p.y <= L.TABLE_H - L.RAIL + 6.5);
+  }
+});
+
+test('mira v1.3.1 cenário 2: direto em outra bola, fantasma exata a 2R', () => {
+  const balls = [ball(0, 180, 430), ball(1, 180, 300)];
+  const g = L.aimGuide(balls, -Math.PI / 2);
+  assert.equal(g.targetId, 1);
+  assert.ok(Math.abs(Math.hypot(g.ghost.x - 180, g.ghost.y - 300) - L.BALL_R * 2) < 1e-6,
+    'fantasma a exatamente 2R do centro do alvo');
+  assert.deepEqual(g.contactPoint, { x: 180, y: 308 });
+  assert.ok(Math.abs(g.targetDir.y + 1) < 1e-9, 'alvo sai pra frente');
+  const pred = L.predictShot(balls, -Math.PI / 2, 0.45, null);
+  assert.ok(Math.hypot(pred.ghost.x - g.ghost.x, pred.ghost.y - g.ghost.y) < 1.5);
+  assert.ok(pred.targetMainPath.length > 2, 'trajetória do alvo');
+});
+
+test('mira v1.3.1 cenário 3: em ângulo, direção do alvo e pós-colisão', () => {
+  const balls = [ball(0, 110, 470), ball(3, 215, 300), ball(11, 90, 200)];
+  const angle = Math.atan2(300 - 470, 215 - 110) + 0.045;
+  const g = L.aimGuide(balls, angle);
+  assert.equal(g.targetId, 3);
+  const pred = L.predictShot(balls, angle, 0.55, { a: 0.25, b: 0.2 });
+  assert.equal(pred.targetId, 3);
+  assert.ok(pred.cuePostPath.length > 1, 'branca pós-colisão desenhada');
+  assert.ok(pred.targetMainPath.length > 1, 'alvo pós-colisão desenhado');
+  const dev = Math.hypot(pred.ghost.x - g.ghost.x, pred.ghost.y - g.ghost.y);
+  assert.ok(dev < 2, `fantasma guia×previsão desvia ${dev.toFixed(2)} un.`);
+});
+
+test('mira v1.3.1 cenário 4: várias alinhadas, primeiro contato é a bloqueadora', () => {
+  const balls = [ball(0, 180, 520), ball(11, 180, 400), ball(3, 180, 300), ball(8, 180, 200)];
+  const g = L.aimGuide(balls, -Math.PI / 2);
+  assert.equal(g.targetId, 11, 'identifica a primeira bola, não a de trás');
+  assert.ok(g.targetArrowEnd.y > 300 + L.BALL_R * 2 - 0.5,
+    'seta do alvo para antes da próxima bola (não atravessa)');
+  const pred = L.predictShot(balls, -Math.PI / 2, 0.6, null);
+  assert.equal(pred.targetId, 11);
+});
+
+test('mira v1.3.1 cenário 5: perto das tabelas, linha respeita o limite físico', () => {
+  const balls = [ball(0, 58, 320), ball(2, 58, 180)];
+  const g = L.aimGuide(balls, -Math.PI / 2);
+  assert.equal(g.targetId, 2, 'mira colada na tabela ainda acha o alvo');
+  const livre = L.aimGuide([ball(0, 58, 260)], Math.PI);
+  assert.equal(livre.endType, 'rail');
+  assert.ok(Math.abs(livre.end.x - (L.RAIL + L.BALL_R)) < 1e-6,
+    'linha para na face da tabela (centro a R dela)');
+  const pred = L.predictShot(balls, -Math.PI / 2, 0.4, null);
+  assert.ok(pred.cuePrePath.every((p) => p.x >= L.RAIL + L.BALL_R - 0.5));
+});
+
+test('mira v1.3.1 cenário 6: perto das caçapas, boca e captura reconhecidas', () => {
+  // branca direto pra caçapa de canto: linha termina dentro da caçapa
+  const gPocket = L.aimGuide([ball(0, 150, 150)], Math.atan2(40 - 150, 40 - 150));
+  assert.equal(gPocket.endType, 'pocket');
+  assert.deepEqual(gPocket.end, { x: L.RAIL, y: L.RAIL });
+  // alvo na boca: seta do alvo aponta pra caçapa e a previsão encaçapa
+  const balls = [ball(0, 155, 155), ball(1, 84, 84), ball(8, 290, 520)];
+  const angle = Math.atan2(84 - 155, 84 - 155);
+  const g = L.aimGuide(balls, angle);
+  assert.equal(g.targetId, 1);
+  assert.equal(g.targetArrowType, 'pocket');
+  const pred = L.predictShot(balls, angle, 0.5, null);
+  assert.ok(pred.pocketed.includes(1), 'previsão mostra a bola caindo');
+  assert.ok(pred.targetMainPath.length > 1);
+});
+
+test('mira v1.3.1 cenário 7: mudar a direção atualiza alvo e fantasma na hora', () => {
+  const balls = [ball(0, 180, 480), ball(1, 120, 300), ball(2, 240, 300)];
+  const left = L.aimGuide(balls, Math.atan2(300 - 480, 120 - 180));
+  const right = L.aimGuide(balls, Math.atan2(300 - 480, 240 - 180));
+  const middle = L.aimGuide(balls, -Math.PI / 2);
+  assert.equal(left.targetId, 1);
+  assert.equal(right.targetId, 2);
+  assert.equal(middle.targetId, null, 'entre as duas, nenhum alvo');
+  assert.ok(Math.hypot(left.ghost.x - right.ghost.x, left.ghost.y - right.ghost.y) > 60,
+    'fantasma acompanha a direção');
+});
+
+test('mira v1.3.1 cenário 8: intensidades diferentes, mesmo contato, alcances distintos', () => {
+  const balls = [ball(0, 180, 380), ball(1, 180, 300)];
+  const ghosts = [0.15, 0.5, 1].map((p) => L.predictShot(balls, -Math.PI / 2, p, null).ghost);
+  for (const gh of ghosts)
+    assert.ok(Math.hypot(gh.x - 180, gh.y - 316) < 1.5, 'contato independe da força');
+  const soft = L.predictShot(balls, -Math.PI / 2, 0.15, null);
+  const strong = L.predictShot(balls, -Math.PI / 2, 0.9, null);
+  const softEnd = soft.targetPath[soft.targetPath.length - 1];
+  const strongEnd = strong.targetPath[strong.targetPath.length - 1];
+  assert.ok(strongEnd.y < softEnd.y - 60,
+    `força maior leva o alvo mais longe (${strongEnd.y.toFixed(0)} vs ${softEnd.y.toFixed(0)})`);
+  assert.ok(L.cueSpeed(0.02) < L.cueSpeed(0.5) && L.cueSpeed(0.5) < L.cueSpeed(1));
 });

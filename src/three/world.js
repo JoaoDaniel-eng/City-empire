@@ -8,8 +8,9 @@
 //   x3d = POOL.x + (x-180) * S    z3d = POOL.z + (y-320) * S
 //   A face visual da tabela coincide com o limite físico e a caçapa
 //   visual fica sobre a caçapa física (sem parede invisível).
-//   poolAim(cue, angle, guide, power, spin): cue/guide em coordenadas da
-//   lógica (guide vem de aimGuide em src/logic/sinuca.js).
+//   poolAim(cue, angle, prediction, power, spin, assists, guide): mira em
+//   fitas com espessura real; guide=aimGuide instantâneo, prediction=
+//   predictShot pelo mesmo stepper (src/logic/sinuca.js).
 //
 // ÍNDICES: seatPlayers(ids) define os assentos 0..n-1 (sentido horário a
 // partir da esquerda do jogador). -1 = jogador (câmera). O adversário do
@@ -450,6 +451,7 @@ export class BotecoWorld {
     this._tickSpeech();
     this._tickParticles(dt);
     this._tickPoolRoll(dt);
+    this._tickAimPulse();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1886,30 +1888,66 @@ export class BotecoWorld {
     tip.rotation.x = Math.PI / 2;
     this.cue.visible = false;
     this.scene.add(this.cue);
-    // previsão de mira: polilinhas com buffers pré-alocados (sem vazar
-    // buffer a cada movimento do dedo)
-    const makeLine = (color, dashed, maxPoints) => {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxPoints * 3), 3));
-      geo.setAttribute('lineDistance', new THREE.BufferAttribute(new Float32Array(maxPoints), 1));
-      geo.setDrawRange(0, 0);
-      const mat = dashed
-        ? new THREE.LineDashedMaterial({ color, dashSize: 0.05, gapSize: 0.035, transparent: true, opacity: 0.95 })
-        : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
-      const line = new THREE.Line(geo, mat);
-      line.visible = false;
-      line.frustumCulled = false;
-      line.userData.maxPoints = maxPoints;
-      this.scene.add(line);
-      return line;
+    // MIRA 3D (v1.3.1): fitas com ESPESSURA REAL sobre o feltro — linha
+    // WebGL tem 1px e some no celular (foi o defeito da v1.3.0). Cada
+    // trecho tem cor própria + contorno escuro pra contrastar em qualquer
+    // feltro: branca=amarelo, pós-colisão=laranja, alvo=ciano, rebote=magenta.
+    this.aimRibbons = {
+      cuePre: this._makeAimRibbon(0xffd21f, 0.021, 160),
+      cuePost: this._makeAimRibbon(0xff8c1a, 0.017, 160),
+      target: this._makeAimRibbon(0x19d7ff, 0.019, 160),
+      cueRebound: this._makeAimRibbon(0xff4fd8, 0.016, 128),
+      targetRebound: this._makeAimRibbon(0xff4fd8, 0.016, 128),
     };
-    this.aimLine = makeLine(0xfff2b8, true, 192);    // trajetória prevista da branca
-    this.targetLine = makeLine(0x7dff9a, false, 128); // trajetória prevista do alvo
-    this.tangentLine = makeLine(0x7dd7ff, true, 8);   // (reservada)
-    this.ghostBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 18, 12),
-      new THREE.MeshBasicMaterial({ color: 0xfff2b8, transparent: true, opacity: 0.35, wireframe: true }));
-    this.ghostBall.visible = false;
-    this.scene.add(this.ghostBall);
+    // Bola fantasma: esfera do tamanho REAL da branca, translúcida, com
+    // anel no feltro — inconfundível mesmo longe, na câmera de tacada.
+    this.ghostGroup = new THREE.Group();
+    const ghostSphere = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.45, depthWrite: false }));
+    ghostSphere.renderOrder = 24;
+    const ghostWire = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.01, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.55, wireframe: true, depthWrite: false }));
+    ghostWire.renderOrder = 25;
+    this.ghostRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.22, 0.0042, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, depthWrite: false }));
+    this.ghostRing.rotation.x = Math.PI / 2;
+    this.ghostRing.position.y = -BALL_R + 0.006;
+    this.ghostRing.renderOrder = 23;
+    this.ghostGroup.add(ghostSphere, ghostWire, this.ghostRing);
+    this.ghostGroup.visible = false;
+    this.scene.add(this.ghostGroup);
+    // Marcador do ponto de contato (entre fantasma e alvo).
+    this.contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+    this.contactMarker.renderOrder = 26;
+    this.contactMarker.visible = false;
+    this.scene.add(this.contactMarker);
+    // Anel de destaque sob a primeira bola atingida.
+    this.targetRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.45, 0.0048, 8, 44),
+      new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }));
+    this.targetRing.rotation.x = Math.PI / 2;
+    this.targetRing.renderOrder = 23;
+    this.targetRing.visible = false;
+    this.scene.add(this.targetRing);
+    // Anel na origem (centro da branca) e no fim da linha (tabela/caçapa).
+    const mkRing = (r, color) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0038, 8, 36),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }));
+      m.rotation.x = Math.PI / 2;
+      m.renderOrder = 23;
+      m.visible = false;
+      this.scene.add(m);
+      return m;
+    };
+    this.cueRing = mkRing(BALL_R * 1.3, 0xffd21f);
+    this.endRing = mkRing(BALL_R * 0.85, 0xffd21f);
+    // Ponta de seta da direção do alvo (cone achatado sobre o feltro).
+    this.targetArrow = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.055, 16),
+      new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }));
+    this.targetArrow.scale.y = 1;
+    this.targetArrow.renderOrder = 24;
+    this.targetArrow.visible = false;
+    this.scene.add(this.targetArrow);
     this._cueState = null;
     this._rollAxis = new THREE.Vector3();
   }
@@ -1939,30 +1977,79 @@ export class BotecoWorld {
       POOL.z + (y - 320) * POOL_SCALE);
     return v;
   }
-  _setGuideLine(line, from, to) {
-    this._setGuidePath(line, [from, to], true);
+  // Fita de mira: faixa triangular pré-alocada sobre o feltro (sem alocar
+  // buffer a cada movimento do dedo), com contorno escuro mais largo embaixo.
+  _makeAimRibbon(color, width, maxPoints) {
+    const mkMesh = (w, col, opacity, y, order) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxPoints * 2 * 3), 3));
+      const idx = [];
+      for (let i = 0; i < maxPoints - 1; i++) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      geo.setIndex(idx);
+      geo.setDrawRange(0, 0);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      mesh.visible = false;
+      mesh.userData = { w, y };
+      this.scene.add(mesh);
+      return mesh;
+    };
+    const outline = mkMesh(width + 0.011, 0x0d2010, 0.6, POOL.topY + 0.004, 20);
+    const main = mkMesh(width, color, 0.96, POOL.topY + 0.0075, 21);
+    return {
+      // points: [{x,y}] em coordenadas lógicas da mesa.
+      set(points) {
+        const pts = (points || []).filter((q, i) => i === 0 ||
+          Math.hypot(q.x - points[i - 1].x, q.y - points[i - 1].y) > 0.6);
+        if (pts.length < 2) { this.hide(); return; }
+        const n = Math.min(pts.length, maxPoints);
+        for (const mesh of [outline, main]) {
+          const pos = mesh.geometry.attributes.position;
+          const half = mesh.userData.w / 2;
+          for (let i = 0; i < n; i++) {
+            const p = pts[i];
+            const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+            let dx = (next.x - prev.x) * POOL_SCALE, dz = (next.y - prev.y) * POOL_SCALE;
+            const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m;
+            const taper = 1 - 0.35 * (i / Math.max(1, n - 1));
+            const hx = -dz * half * taper, hz = dx * half * taper;
+            const cx = POOL.x + (p.x - 180) * POOL_SCALE;
+            const cz = POOL.z + (p.y - 320) * POOL_SCALE;
+            pos.setXYZ(i * 2, cx - hx, mesh.userData.y, cz - hz);
+            pos.setXYZ(i * 2 + 1, cx + hx, mesh.userData.y, cz + hz);
+          }
+          pos.needsUpdate = true;
+          mesh.geometry.setDrawRange(0, (n - 1) * 6);
+          mesh.visible = true;
+        }
+      },
+      hide() { outline.visible = false; main.visible = false; },
+      get visible() { return main.visible; },
+    };
   }
-  // path: pontos em coordenadas lógicas {x,y}; worldPoints=true se já 3D.
-  _setGuidePath(line, path, worldPoints = false) {
-    const max = line.userData.maxPoints || 192;
-    const pts = (path || []).slice(0, max);
-    if (pts.length < 2) { line.visible = false; return; }
-    const pos = line.geometry.attributes.position;
-    const dist = line.geometry.attributes.lineDistance;
-    let acc = 0, prev = null;
-    const v = new THREE.Vector3();
-    pts.forEach((p, i) => {
-      if (worldPoints) v.copy(p); else this._poolTo3D(p.x, p.y, v);
-      v.y = POOL.topY + BALL_R;
-      pos.setXYZ(i, v.x, v.y, v.z);
-      if (prev) acc += v.distanceTo(prev);
-      dist.setX(i, acc);
-      prev = (prev || new THREE.Vector3()).copy(v);
-    });
-    pos.needsUpdate = true;
-    dist.needsUpdate = true;
-    line.geometry.setDrawRange(0, pts.length);
-    line.visible = true;
+  _hideAimVisuals() {
+    if (this.aimRibbons) for (const r of Object.values(this.aimRibbons)) r.hide();
+    if (this.ghostGroup) this.ghostGroup.visible = false;
+    if (this.contactMarker) this.contactMarker.visible = false;
+    if (this.targetRing) this.targetRing.visible = false;
+    if (this.cueRing) this.cueRing.visible = false;
+    if (this.endRing) this.endRing.visible = false;
+    if (this.targetArrow) this.targetArrow.visible = false;
+  }
+  _tickAimPulse() {
+    const k = 1 + Math.sin(this.time * 6) * 0.07;
+    if (this.ghostRing && this.ghostGroup?.visible) this.ghostRing.scale.set(k, k, 1);
+    if (this.targetRing?.visible) this.targetRing.scale.set(k, k, 1);
+    if (this.contactMarker?.visible) {
+      const s2 = 1 + Math.sin(this.time * 6) * 0.25;
+      this.contactMarker.scale.setScalar(s2);
+    }
   }
   poolSetup(balls) {
     for (const entry of this.poolBalls.values()) {
@@ -2025,26 +2112,87 @@ export class BotecoWorld {
       entry.mesh.rotateOnWorldAxis(this._rollAxis, w * dt);
     }
   }
-  poolAim(cue, angle, prediction, power = 0.5, spin = null, assists = null) {
+  // Mira completa: guide = guia analítico instantâneo (aimGuide, responde
+  // no frame do arrasto); prediction = previsão pelo stepper (refina
+  // pós-colisão/rebote). Sem prediction válida, a mira analítica já mostra
+  // linha + fantasma + direção do alvo — nunca linha atrasada/congelada.
+  poolAim(cue, angle, prediction, power = 0.5, spin = null, assists = null, guide = null) {
     const a = assists || { line: true, ghost: true, target: true, rebound: true };
-    const pred = prediction || {};
-    if (a.line && pred.cuePath && pred.cuePath.length > 1) {
-      this._setGuidePath(this.aimLine, pred.cuePath);
-    } else if (a.line) {
-      const dx = Math.cos(angle), dy = Math.sin(angle);
-      this._setGuidePath(this.aimLine, [
-        { x: cue.x + dx * 9, y: cue.y + dy * 9 },
-        { x: cue.x + dx * 90, y: cue.y + dy * 90 },
-      ]);
-    } else this.aimLine.visible = false;
-    if (a.target && pred.targetPath && pred.targetPath.length > 1) {
-      this._setGuidePath(this.targetLine, pred.targetPath);
-    } else this.targetLine.visible = false;
-    this.tangentLine.visible = false;
-    if (a.ghost && pred.ghost) {
-      this.ghostBall.position.copy(this._poolTo3D(pred.ghost.x, pred.ghost.y));
-      this.ghostBall.visible = true;
-    } else this.ghostBall.visible = false;
+    const pred = prediction || null;
+    const g = guide || null;
+    const R = this.aimRibbons;
+    // Linha da branca: do centro dela até o primeiro contato.
+    if (a.line) {
+      const pre = g ? [{ x: cue.x, y: cue.y }, g.end]
+        : (pred?.cuePrePath?.length > 1 ? pred.cuePrePath
+          : [{ x: cue.x, y: cue.y },
+             { x: cue.x + Math.cos(angle) * 90, y: cue.y + Math.sin(angle) * 90 }]);
+      R.cuePre.set(pre);
+      const c3 = this._poolTo3D(cue.x, cue.y);
+      this.cueRing.position.set(c3.x, POOL.topY + 0.006, c3.z);
+      this.cueRing.visible = true;
+      // Fim sem bola (tabela/mandíbula/caçapa): anel marcando onde para.
+      const endType = g ? g.endType : pred?.endType;
+      if (endType && endType !== 'ball') {
+        const e = g ? g.end : pre[pre.length - 1];
+        const e3 = this._poolTo3D(e.x, e.y);
+        this.endRing.position.set(e3.x, POOL.topY + 0.006, e3.z);
+        this.endRing.visible = true;
+      } else this.endRing.visible = false;
+    } else {
+      R.cuePre.hide();
+      this.cueRing.visible = false;
+      this.endRing.visible = false;
+    }
+    // Pós-colisão da branca + rebotes (só da previsão pelo stepper).
+    if (a.rebound && pred?.cuePostPath?.length > 1) R.cuePost.set(pred.cuePostPath);
+    else R.cuePost.hide();
+    if (a.rebound && pred?.cueReboundPath?.length > 1) R.cueRebound.set(pred.cueReboundPath);
+    else R.cueRebound.hide();
+    if (a.rebound && pred?.targetReboundPath?.length > 1) R.targetRebound.set(pred.targetReboundPath);
+    else R.targetRebound.hide();
+    // Direção do alvo: caminho previsto ou seta analítica cortada no obstáculo.
+    const targetPos = g?.targetPos || pred?.targetPos || null;
+    let targetPath = null;
+    if (pred?.targetMainPath?.length > 1) targetPath = pred.targetMainPath;
+    else if (g?.targetArrowEnd && targetPos) targetPath = [targetPos, g.targetArrowEnd];
+    if (a.target && targetPath) {
+      R.target.set(targetPath);
+      const lastP = targetPath[targetPath.length - 1];
+      const prevP = targetPath[targetPath.length - 2];
+      const dx = lastP.x - prevP.x, dy = lastP.y - prevP.y;
+      const m = Math.hypot(dx, dy);
+      if (m > 2) {
+        const e3 = this._poolTo3D(lastP.x, lastP.y);
+        this.targetArrow.position.set(e3.x, POOL.topY + 0.012, e3.z);
+        // Cone aponta +Y por padrão: deita no feltro na direção do alvo.
+        this.targetArrow.rotation.order = 'YXZ';
+        this.targetArrow.rotation.set(Math.PI / 2, Math.atan2(dx, dy), 0);
+        this.targetArrow.visible = true;
+      } else this.targetArrow.visible = false;
+    } else {
+      R.target.hide();
+      this.targetArrow.visible = false;
+    }
+    if (a.target && targetPos) {
+      const t3 = this._poolTo3D(targetPos.x, targetPos.y);
+      this.targetRing.position.set(t3.x, POOL.topY + 0.006, t3.z);
+      this.targetRing.visible = true;
+    } else this.targetRing.visible = false;
+    // Bola fantasma exata + ponto de contato.
+    const ghost = g?.ghost || pred?.ghost || null;
+    if (a.ghost && ghost) {
+      this.ghostGroup.position.copy(this._poolTo3D(ghost.x, ghost.y));
+      this.ghostGroup.visible = true;
+      const cp = g?.contactPoint || pred?.contactPoint || null;
+      if (cp) {
+        this.contactMarker.position.copy(this._poolTo3D(cp.x, cp.y));
+        this.contactMarker.visible = true;
+      } else this.contactMarker.visible = false;
+    } else {
+      this.ghostGroup.visible = false;
+      this.contactMarker.visible = false;
+    }
     this._cueState = { x: cue.x, y: cue.y, angle, power, spin };
     this._cueAimGap = 0.02 + clamp(power, 0, 1) * 0.05;
     this._placeCue(this._cueAimGap);
@@ -2067,10 +2215,7 @@ export class BotecoWorld {
     this.cue.rotateX(0.045); // cabo levemente elevado, ponta na altura do efeito
   }
   poolHideAim() {
-    this.aimLine.visible = false;
-    this.targetLine.visible = false;
-    this.tangentLine.visible = false;
-    this.ghostBall.visible = false;
+    this._hideAimVisuals();
     this.cue.visible = false;
     this._cueState = null;
   }
@@ -2089,10 +2234,7 @@ export class BotecoWorld {
       this._cueState.power = power;
       this._cueState.spin = spin;
     }
-    this.aimLine.visible = false;
-    this.targetLine.visible = false;
-    this.tangentLine.visible = false;
-    this.ghostBall.visible = false;
+    this._hideAimVisuals();
     this.cue.visible = true;
     const startGap = 0.02 + clamp(power, 0, 1) * 0.05;
     const pull = 0.05 + clamp(power, 0, 1) * 0.19;
