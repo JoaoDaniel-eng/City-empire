@@ -45,6 +45,7 @@ async function goHome(page) {
     userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36",
   });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(120000);
   await page.addInitScript(() => {
     try { localStorage.setItem("capotou_save_v3", JSON.stringify({ version: 3, settings: { quality: "baixa", sound: false, music: false, vibrate: false } })); } catch (e) {}
   });
@@ -52,8 +53,8 @@ async function goHome(page) {
   page.on("pageerror", e => errors.push(String(e)));
 
   console.log("MOBILE 390x844");
-  await page.goto(FILE);
-  await page.waitForSelector("#m-capote", { timeout: 20000 });
+  await page.goto(FILE, { timeout: 180000 });
+  await page.waitForSelector("#m-capote", { timeout: 120000 }); // swiftshader: 1ª compilação demora
   await sleep(1800);
   await page.screenshot({ path: path.join(SHOTS, "01-lobby-menu.png") });
   check("menu/lobby abre com os 4 modos + online", await page.evaluate(() =>
@@ -232,8 +233,9 @@ async function goHome(page) {
     try { localStorage.setItem("capotou_save_v3", JSON.stringify({ version: 3, settings: { quality: "baixa", sound: false, music: false, vibrate: false } })); } catch (e) {}
   });
   page2.on("pageerror", e => errors.push("desktop: " + String(e)));
-  await page2.goto(FILE);
-  await page2.waitForSelector("#m-capote", { timeout: 60000, state: "attached" });
+  page2.setDefaultTimeout(120000);
+  await page2.goto(FILE, { timeout: 180000 });
+  await page2.waitForSelector("#m-capote", { timeout: 120000, state: "attached" });
   await sleep(2200);
   await page2.screenshot({ path: path.join(SHOTS, "10-desktop-menu.png") });
   check("desktop abre menu", true);

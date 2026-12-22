@@ -17,13 +17,29 @@
 // 21 (seatOpponent) responde pelo índice n (logo após os assentos da mesa)
 // e também pelo índice 0 quando o modo de câmera é 'vinteum'.
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAST } from './cast.js';
 import {
-  cardFaceTexture, cardBackTexture, faceTexture, floorTexture, tileTexture,
-  wallTexture, neonTexture, chalkboardTexture, posterTexture, skyTexture,
+  cardFaceTexture, cardBackTexture, faceTexture, floorMaps, tileMaps,
+  wallMaps, neonTexture, chalkboardTexture, posterTexture, skyTexture,
   sandTexture, umbrellaTexture, ballTexture, speechTexture, emoteTexture,
-  feltTexture, woodTexture, envCubeTexture,
+  feltMaps, woodMaps, contactShadowTexture, fabricMaps, leatherMaps,
 } from './textures.js';
+
+// Pacote gráfico v1.4.0: pipeline HDR (render target HalfFloat + AgX +
+// gradação + bloom Karis/Unreal leve), environment map procedural via
+// PMREM, sombras suaves de spot apertado sobre as mesas, AO de contato
+// "baked" e materiais PBR procedurais. Técnicas adaptadas do Claude of
+// Duty (Three.js/WebGL2, MIT, tudo procedural) e reimplementadas aqui —
+// nenhum código dele foi copiado. Qualidades escalam de verdade:
+//   Baixa: render direto (MSAA do canvas), sem sombras/pós, DPR 1
+//   Média: composer MSAA 2x + bloom leve + gradação, sombras 1024
+//   Alta:  composer MSAA 4x + bloom + gradação, sombras 2048, DPR até 2
 
 const TABLE = { x: 0, z: 1.0, r: 1.12, topY: 0.80 };          // mesa redonda de cartas
 const VINTEUM = { x: -4.6, z: 3.05, topY: 0.78 };               // mesinha do 21
@@ -47,9 +63,14 @@ export class BotecoWorld {
     this.onFps = onFps || null;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // AgX: destaques (neon, luminárias) rolam suaves sem estourar pra branco
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = 1.16;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft saiu do three; radius suaviza
+    this.renderer.shadowMap.enabled = true;
+    // info acumulada por frame inteiro (sombra + pós), reset manual no loop:
+    // draw calls medidos são os reais, não só o último passe.
+    this.renderer.info.autoReset = false;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1a120c);
@@ -84,6 +105,7 @@ export class BotecoWorld {
     this._faceTexCache = new Map();
     this._disposed = false;
 
+    this._buildEnvironment();
     this._buildLights();
     this.botecoGroup = new THREE.Group(); this.scene.add(this.botecoGroup);
     this.praiaGroup = new THREE.Group(); this.praiaGroup.visible = false; this.scene.add(this.praiaGroup);
@@ -96,6 +118,22 @@ export class BotecoWorld {
     this._buildPoolTable();
     this.handGroup = new THREE.Group();
     this.camera.add(this.handGroup);
+    // cenário estático fundido por material (draw calls sob controle);
+    // fora: ventilador (gira), neon (pisca), mar/espuma/palmeiras (animam)
+    const excludeBoteco = new Set();
+    if (this.fan) { let n = this.fan; while (n.parent && n.parent !== this.botecoGroup) n = n.parent; excludeBoteco.add(n); }
+    this.botecoGroup.traverse((o) => { if (o.material === this.neonMat) excludeBoteco.add(o); });
+    this._mergeStatic(this.botecoGroup, excludeBoteco);
+    const excludePraia = new Set(this.palms || []);
+    this.praiaGroup.traverse((o) => {
+      if (o === this.foam || o.material?.map === this.seaTex) excludePraia.add(o);
+    });
+    this._mergeStatic(this.praiaGroup, excludePraia);
+    if (this.festaGroup) this._mergeStatic(this.festaGroup);
+    this._mergeStatic(this.tableGroup);
+    this._mergeStatic(this.vinteumGroup);
+    this._mergeStatic(this.poolGroup);
+    this._buildPost();
 
     this._applyQualityTier('media');
     this._resize();
@@ -109,7 +147,181 @@ export class BotecoWorld {
 
   // ---------- infra ----------
   _mat(color, rough = 0.85, extra = {}) {
-    return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, ...extra });
+    const key = `${color}|${rough}|${extra.metalness ?? ''}|${extra.envMapIntensity ?? ''}|${extra.flatShading ? 1 : ''}`;
+    if (!this._matCache) this._matCache = new Map();
+    if (Object.keys(extra).every((k) => ['metalness', 'envMapIntensity', 'flatShading'].includes(k))
+        && this._matCache.has(key)) return this._matCache.get(key);
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, ...extra });
+    this._matCache.set(key, m);
+    return m;
+  }
+  // Funde meshes estáticos por material (1 draw call por material em vez
+  // de 1 por pecinha) — é o que mantém o custo viável no celular com o
+  // cenário detalhado. exclude: subárvores animadas (ventilador, neon...).
+  _mergeStatic(root, exclude = new Set()) {
+    root.updateWorldMatrix(true, true);
+    const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const groups = new Map();
+    const toRemove = [];
+    const walk = (obj) => {
+      for (const child of [...obj.children]) {
+        if (exclude.has(child)) continue;
+        if (child.isMesh && !child.isInstancedMesh && child.geometry
+            && !Array.isArray(child.material)) {
+          child.updateWorldMatrix(true, false);
+          const geo = child.geometry.clone();
+          geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, child.matrixWorld));
+          const key = [child.material.uuid, child.castShadow ? 1 : 0,
+            child.receiveShadow ? 1 : 0, child.renderOrder].join('|');
+          if (!groups.has(key)) {
+            groups.set(key, {
+              material: child.material, cast: child.castShadow,
+              receive: child.receiveShadow, order: child.renderOrder, geos: [],
+            });
+          }
+          groups.get(key).geos.push(geo);
+          toRemove.push(child);
+        } else if (child.children && child.children.length) {
+          walk(child);
+        }
+      }
+    };
+    walk(root);
+    for (const child of toRemove) child.parent?.remove(child);
+    for (const g of groups.values()) {
+      if (!g.geos.length) continue;
+      const merged = g.geos.length === 1 ? g.geos[0] : mergeGeometries(g.geos, false);
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, g.material);
+      mesh.castShadow = g.cast;
+      mesh.receiveShadow = g.receive;
+      mesh.renderOrder = g.order;
+      root.add(mesh);
+    }
+  }
+  // Vidro físico barato: transmission é caro no celular; reflexo de
+  // ambiente + opacidade + clearcoat lê como vidro sem passe extra.
+  // Conjuntos PBR são cacheados/compartilhados: pra repetir diferente,
+  // clona as texturas (mesma imagem, repeat próprio).
+  _repeatMaps(set, rx, ry) {
+    const out = {};
+    for (const [k, t] of Object.entries(set)) {
+      const c = t.clone();
+      c.wrapS = c.wrapT = THREE.RepeatWrapping;
+      c.repeat.set(rx, ry);
+      c.needsUpdate = true;
+      out[k] = c;
+    }
+    return out;
+  }
+  _glassMat(color = 0xd8ecf5, opacity = 0.38) {
+    return new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.06, metalness: 0, transparent: true, opacity,
+      clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.5,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
+  }
+  // AO de contato "baked": disco radial sob móveis/bolas/personagens.
+  _contact(parent, x, y, z, rx, rz, opacity = 0.5) {
+    if (!this._contactMat) {
+      this._contactMat = new THREE.MeshBasicMaterial({
+        map: contactShadowTexture(), transparent: true, depthWrite: false,
+        opacity: 1, color: 0x000000,
+      });
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2),
+      this._contactMat.clone());
+    m.material.opacity = opacity;
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y, z);
+    m.renderOrder = 2;
+    parent.add(m);
+    return m;
+  }
+  // Environment map procedural do próprio boteco (PMREM de uma ceninha com
+  // luminárias quentes, neon rosa, janela azul e feltro verde): reflexo
+  // crível em bolas, vidro, metal e verniz sem arquivo externo.
+  _buildEnvironment() {
+    const env = new THREE.Scene();
+    env.background = new THREE.Color(0x2a1a0e);
+    const box = (color, intensity, w, h, d, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity) }));
+      m.position.set(x, y, z); env.add(m);
+    };
+    box(0x1e6e46, 0.5, 14, 0.2, 14, 0, -2.2, 0);        // feltro/chão verde
+    box(0xffd9a0, 7, 3.2, 0.25, 1.1, 0, 4.2, 0);       // luminária da sinuca
+    box(0xffc98a, 5, 1.6, 0.25, 1.6, -3.4, 3.8, 2.4);  // luminária da mesa
+    box(0xff4fa3, 4, 4.5, 1.1, 0.2, -1.5, 2.2, -5);    // neon
+    box(0x7fb0e0, 2.2, 3.4, 2.2, 0.2, 4.6, 2.0, -5);   // janela da noite
+    box(0xbfe8f7, 2.6, 1.0, 2.0, 0.2, 3.2, 1.2, -4.6);// geladeira acesa
+    box(0x6e4525, 0.8, 14, 5, 0.2, 0, 1.2, 6);         // parede quente atrás
+    box(0x37e0c8, 1.6, 4.5, 0.18, 0.2, -1.5, 1.5, -5); // filete do neon
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this._envRT = pmrem.fromScene(env, 0.05);
+    this._envTex = this._envRT.texture;
+    this.scene.environment = this._envTex;
+    this.scene.environmentIntensity = 0.32;
+    pmrem.dispose();
+    env.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  }
+  // Pós-processamento por qualidade (ver cabeçalho). Gradação própria:
+  // vinheta sutil + saturação/contraste leves + calor, em HDR linear
+  // antes do AgX do OutputPass. Bloom só pega o que passa do limiar
+  // (neon/luminárias/geladeira têm cor > 1 de propósito).
+  _buildPost() {
+    const rt = new THREE.WebGLRenderTarget(2, 2, {
+      type: THREE.HalfFloatType, samples: 2,
+    });
+    this.composer = new EffectComposer(this.renderer, rt);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(640, 400), 0.24, 0.45, 1.05);
+    this.composer.addPass(this.bloomPass);
+    this.gradePass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uVignette: { value: 0.32 },
+        uSaturation: { value: 1.09 },
+        uContrast: { value: 1.045 },
+        uWarm: { value: new THREE.Vector3(1.03, 1.0, 0.96) },
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uVignette, uSaturation, uContrast;
+        uniform vec3 uWarm;
+        varying vec2 vUv;
+        void main(){
+          vec4 c = texture2D(tDiffuse, vUv);
+          vec3 col = c.rgb * uWarm;
+          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col = mix(vec3(lum), col, uSaturation);
+          col = (col - 0.18) * uContrast + 0.18;
+          float d = distance(vUv, vec2(0.5, 0.46));
+          col *= 1.0 - uVignette * smoothstep(0.42, 0.92, d);
+          gl_FragColor = vec4(max(col, 0.0), c.a);
+        }`,
+    });
+    this.composer.addPass(this.gradePass);
+    this.composer.addPass(new OutputPass());
+    this._postEnabled = true;
+  }
+  postStats() {
+    return {
+      pos: !!this._postEnabled,
+      bloom: !!(this.bloomPass && this.bloomPass.enabled),
+      msaa: this.composer ? this.composer.renderTarget1.samples : 0,
+      toneMapping: 'AgX',
+    };
+  }
+  // Pré-compila os shaders da cena (e variantes com/sem sombra) pra não
+  // travar compilando no meio da partida ao trocar de modo/qualidade.
+  _precompile() {
+    try {
+      this.renderer.compile(this.scene, this.camera);
+      if (this._postEnabled && this.composer) this.composer.render();
+    } catch (e) { /* segue o jogo */ }
   }
   _box(parent, w, h, d, mat, x, y, z, ry = 0) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -133,6 +345,10 @@ export class BotecoWorld {
     const h = this.canvas.clientHeight || this.canvas.parentElement?.clientHeight || window.innerHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(w, h);
+    }
     this.camera.aspect = w / h;
     // Retrato na mesa/duelo: FOV vertical maior abre o campo horizontal e
     // mantém os oponentes das laterais dentro do enquadramento.
@@ -153,27 +369,74 @@ export class BotecoWorld {
   _applyQualityTier(tier) {
     this._tier = tier;
     const dpr = window.devicePixelRatio || 1;
-    const pr = tier === 'baixa' ? 1 : tier === 'media' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+    // Baixa renderiza a 0,85× (upscale) pra segurar fluidez no A55.
+    const pr = tier === 'baixa' ? 0.85 : tier === 'media' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
     this.renderer.setPixelRatio(pr);
+    // Sombras: spots apertados sobre as mesas (frustum pequeno = sombra
+    // nítida e suave com PCFSoft + contato endurecido pelos discos de AO).
+    // Baixa desliga sombras de verdade (sem passe de sombra).
     const shadows = tier !== 'baixa';
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
-      this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+      this.scene.traverse((o) => {
+        const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+        for (const m of mats) m.needsUpdate = true;
+      });
     }
-    this.sun.castShadow = shadows;
     const size = tier === 'alta' ? 2048 : 1024;
-    if (this.sun.shadow.mapSize.x !== size) {
-      this.sun.shadow.mapSize.set(size, size);
-      if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
+    for (const light of [this.poolLight, this.lampLight, this.sun]) {
+      if (!light) continue;
+      if (light.shadow.mapSize.x !== size) {
+        light.shadow.mapSize.set(size, size);
+        if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; }
+      }
     }
-    // Baixa corta luzes pontuais secundárias e reflexo das bolas;
-    // Média/Alta mantêm o visual completo.
-    if (this.counterLight) this.counterLight.visible = tier !== 'baixa';
-    if (this.festaLight) this.festaLight.visible = tier !== 'baixa';
-    this._envIntensity = tier === 'baixa' ? 0 : tier === 'media' ? 0.55 : 0.85;
+    this._applyShadowCasters();
+    // Pós: Baixa renderiza direto (MSAA do canvas, sem custo de composer);
+    // Média/Alta usam composer HDR com MSAA 2x/4x + bloom + gradação.
+    this._postEnabled = tier !== 'baixa' && !!this.composer;
+    if (this.composer) {
+      const samples = tier === 'alta' ? 4 : 2;
+      for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+        if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
+      }
+      this.bloomPass.enabled = true;
+      this.bloomPass.strength = tier === 'alta' ? 0.28 : 0.2;
+      this.gradePass.uniforms.uVignette.value = tier === 'alta' ? 0.34 : 0.28;
+    }
+    // Luzes práticas secundárias e reflexo de ambiente escalam junto.
+    this._applyLightVisibility();
+    // Baixa sem IBL (custo por fragmento); reflexo de ambiente é Média/Alta.
+    this.scene.environment = tier === 'baixa' ? null : (this._envTex || null);
+    this.scene.environmentIntensity = tier === 'media' ? 0.32 : 0.45;
+    this._envIntensity = tier === 'baixa' ? 0.4 : tier === 'media' ? 0.7 : 0.95;
     for (const entry of this.poolBalls.values())
       entry.mesh.material.envMapIntensity = this._envIntensity;
     this._resize();
+    this._precompile();
+  }
+  // Luz prática só existe no shader quando está acesa naquele cenário/
+  // qualidade (intensidade 0 com visible=true custaria igual).
+  _applyLightVisibility() {
+    const tier = this._tier || 'media';
+    const praia = this.scenario === 'praia';
+    const festa = this.scenario === 'festa';
+    if (this.counterLight) this.counterLight.visible = !praia && tier !== 'baixa';
+    if (this.neonLight) this.neonLight.visible = !praia;
+    if (this.fridgeLight) this.fridgeLight.visible = !praia && tier === 'alta';
+    if (this.windowLight) this.windowLight.visible = !praia && tier === 'alta';
+    if (this.festaLight) this.festaLight.visible = festa && tier !== 'baixa';
+    if (this.lampLight) this.lampLight.visible = !praia;
+    if (this.poolLight) this.poolLight.visible = !praia;
+  }
+  // Quem projeta sombra depende do cenário: no boteco os spots das mesas;
+  // na praia o sol. Baixa: ninguém (shadowMap desligado).
+  _applyShadowCasters() {
+    const shadows = this._tier !== 'baixa';
+    const praia = this.scenario === 'praia';
+    if (this.poolLight) this.poolLight.castShadow = shadows && !praia;
+    if (this.lampLight) this.lampLight.castShadow = shadows && !praia;
+    if (this.sun) this.sun.castShadow = shadows && praia;
   }
   _autoQuality(dt) {
     if (this.quality !== 'auto') return;
@@ -206,41 +469,73 @@ export class BotecoWorld {
     this.vinteumGroup.visible = !praia || this.mode === 'vinteum';
     this.scene.background = new THREE.Color(praia ? 0x87c8ee : festa ? 0x241031 : 0x1a120c);
     this.scene.fog = praia ? new THREE.Fog(0xcdeffd, 26, 70) : null;
-    this.hemi.intensity = praia ? 1.05 : festa ? 0.7 : 0.55;
-    this.sun.intensity = praia ? 2.4 : 1.5;
+    this.hemi.intensity = praia ? 0.95 : festa ? 0.42 : 0.34;
+    this.hemi.color.set(praia ? 0xeaf6ff : 0xffe6c4);
+    this.hemi.groundColor.set(praia ? 0xe8d9a4 : 0x4a3421);
+    // No boteco o "sol" é só preenchimento quente vindo da janela;
+    // na praia ele vira o sol de verdade (com sombra).
+    this.sun.intensity = praia ? 2.6 : 0.5;
     this.sun.color.set(praia ? 0xfff2d8 : 0xffd9a8);
-    this.lampLight.intensity = praia ? 0 : festa ? 18 : 14;
-    this.poolLight.intensity = praia ? 0 : 10;
-    if (this.festaLight) this.festaLight.intensity = festa ? 16 : 0;
+    this.lampLight.intensity = praia ? 0 : festa ? 11 : 9;
+    this.poolLight.intensity = praia ? 0 : 10.5;
+    if (this.neonLight) this.neonLight.intensity = praia ? 0 : 5;
+    if (this.counterLight) this.counterLight.intensity = praia ? 0 : 6;
+    if (this.fridgeLight) this.fridgeLight.intensity = praia ? 0 : 3.2;
+    if (this.windowLight) this.windowLight.intensity = praia ? 0 : 4.5;
+    if (this.festaLight) this.festaLight.intensity = festa ? 18 : 0;
+    this.scene.environmentIntensity =
+      (this._tier === 'baixa' ? 0.18 : this._tier === 'alta' ? 0.45 : 0.32)
+      * (praia ? 1.25 : 1);
+    this._applyShadowCasters();
+    this._applyLightVisibility();
+    this._precompile();
   }
 
   // Geladeira de bebidas, relógio, prateleira de copos e quadros extras.
   _buildBotecoExtras() {
     const g = this.botecoGroup;
-    const woodDark = this._mat(0x4a2e18, 0.85);
+    const woodDark = this._woodDarkMat || this._mat(0x4a2e18, 0.85);
     // geladeira expositora ao lado do balcão
     const fridge = new THREE.Group();
     fridge.position.set(2.6, 0, -5.55);
     g.add(fridge);
-    this._box(fridge, 0.95, 2.0, 0.72, this._mat(0xb02030, 0.45, { metalness: 0.25 }), 0, 1.0, 0).castShadow = true;
-    this._box(fridge, 0.8, 1.55, 0.04,
-      new THREE.MeshStandardMaterial({ color: 0xbfe8f7, roughness: 0.08, transparent: true, opacity: 0.35 }),
-      0, 1.12, 0.37);
+    const fridgeBody = new THREE.MeshPhysicalMaterial({
+      color: 0xb02030, roughness: 0.32, metalness: 0.15,
+      clearcoat: 0.8, clearcoatRoughness: 0.25, envMapIntensity: 1.0,
+    });
+    this._box(fridge, 0.95, 2.0, 0.72, fridgeBody, 0, 1.0, 0).castShadow = true;
+    // interior aceso atrás do vidro (fundo claro emissivo = expositora)
+    const fridgeIn = new THREE.MeshStandardMaterial({
+      color: 0xdceef7, roughness: 0.6, emissive: 0xbfe8f7, emissiveIntensity: 0.42 });
+    this._box(fridge, 0.8, 1.55, 0.03, fridgeIn, 0, 1.12, -0.18);
+    this._box(fridge, 0.8, 1.55, 0.03, this._glassMat(0xd8f4ff, 0.2), 0, 1.12, 0.37);
+    this._box(fridge, 0.86, 0.07, 0.05, fridgeBody, 0, 1.93, 0.37);
+    this._box(fridge, 0.86, 0.07, 0.05, fridgeBody, 0, 0.32, 0.37);
+    this._box(fridge, 0.07, 1.62, 0.05, fridgeBody, -0.43, 1.12, 0.37);
+    this._box(fridge, 0.07, 1.62, 0.05, fridgeBody, 0.43, 1.12, 0.37);
     const glow = new THREE.MeshBasicMaterial({ color: 0xd8f4ff });
+    glow.color.multiplyScalar(1.8); // HDR: entra no bloom
     this._box(fridge, 0.72, 0.05, 0.02, glow, 0, 1.82, 0.35);
+    // letreiro da geladeira
+    const signMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+    signMat.color.multiplyScalar(1.35);
+    this._box(fridge, 0.7, 0.13, 0.02, signMat, 0, 2.02, 0.37);
+    this._contact(g, 2.6, 0.012, -5.3, 0.75, 0.62, 0.6);
     const canCols = [0xe84a5f, 0xf4c542, 0x37c8b4, 0x2470c9, 0xff8c42, 0x2e7d4f];
     for (let shelf = 0; shelf < 4; shelf++) {
       this._box(fridge, 0.76, 0.03, 0.5, this._mat(0xd8d2c4, 0.6), 0, 0.48 + shelf * 0.38, 0.08);
       for (let i = 0; i < 6; i++) {
         this._cyl(fridge, 0.045, 0.045, 0.15,
-          this._mat(canCols[(i + shelf * 2) % canCols.length], 0.35, { metalness: 0.5 }),
-          -0.3 + i * 0.12, 0.575 + shelf * 0.38, 0.12, 10);
+          this._mat(canCols[(i + shelf * 2) % canCols.length], 0.25,
+            { metalness: 0.75, envMapIntensity: 1.2 }),
+          -0.3 + i * 0.12, 0.575 + shelf * 0.38, 0.12, 12);
       }
     }
     this._box(fridge, 0.05, 0.7, 0.05, this._mat(0x8a8f96, 0.35, { metalness: 0.7 }), 0.42, 1.1, 0.4);
     // relógio de parede
     const clock = new THREE.Group();
-    clock.position.set(4.6, 3.05, -5.95);
+    clock.position.set(-7.94, 3.05, 0.6);
+    clock.rotation.y = Math.PI / 2;
     g.add(clock);
     this._cyl(clock, 0.34, 0.34, 0.05, this._mat(0x2a2e35, 0.5), 0, 0, 0, 24).rotation.x = Math.PI / 2;
     this._cyl(clock, 0.30, 0.30, 0.055, this._mat(0xfff6e0, 0.6), 0, 0, 0.004, 24).rotation.x = Math.PI / 2;
@@ -253,8 +548,7 @@ export class BotecoWorld {
     shelfG.position.set(7.85, 0, 1.8);
     shelfG.rotation.y = -Math.PI / 2;
     g.add(shelfG);
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.45 });
+    const glassMat = this._glassMat();
     for (let shelf = 0; shelf < 3; shelf++) {
       this._box(shelfG, 1.7, 0.05, 0.3, woodDark, 0, 1.15 + shelf * 0.45, 0);
       for (let i = 0; i < 7; i++)
@@ -268,8 +562,10 @@ export class BotecoWorld {
       f.rotation.y = -Math.PI / 2;
       g.add(f);
       this._box(f, 0.95, 0.72, 0.05, woodDark, 0, 0, 0);
-      this._box(f, 0.82, 0.59, 0.055, this._mat(frameCols[i], 0.85), 0, 0, 0.004);
-      this._sph(f, 0.13, this._mat(0xfff6e0, 0.8), 0, 0.05, 0.04, 12).scale.z = 0.25;
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.59),
+        new THREE.MeshStandardMaterial({ map: posterTexture(i + 1), roughness: 0.85 }));
+      art.position.z = 0.03; f.add(art);
+      void frameCols;
     }
   }
 
@@ -321,8 +617,8 @@ export class BotecoWorld {
       const lamp = this._sph(g, 0.21,
         new THREE.MeshStandardMaterial({
           color: lanternCols[i % lanternCols.length], roughness: 0.7,
-          emissive: lanternCols[i % lanternCols.length], emissiveIntensity: 0.55,
-        }), lx, 3.35, lz, 14);
+          emissive: lanternCols[i % lanternCols.length], emissiveIntensity: 1.05,
+        }), lx, 3.35, lz, 16);
       lamp.scale.y = 0.82;
     }
     this.festaLight = new THREE.PointLight(0xff9d5c, 0, 12, 1.6);
@@ -382,26 +678,54 @@ export class BotecoWorld {
   }
 
   _buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xffe6c4, 0x4a3421, 0.55);
+    this.hemi = new THREE.HemisphereLight(0xffe6c4, 0x4a3421, 0.34);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffd9a8, 1.5);
-    this.sun.position.set(4.5, 7.5, 4.5);
+    this.sun = new THREE.DirectionalLight(0xffd9a8, 0.5);
+    this.sun.position.set(6.5, 7.5, -3.5);
     this.sun.shadow.camera.left = -9; this.sun.shadow.camera.right = 9;
     this.sun.shadow.camera.top = 9; this.sun.shadow.camera.bottom = -9;
-    this.sun.shadow.camera.far = 26;
-    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.camera.far = 30;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 4;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
-    this.lampLight = new THREE.PointLight(0xffb45e, 14, 9, 1.8);
-    this.lampLight.position.set(TABLE.x, 2.45, TABLE.z);
-    this.scene.add(this.lampLight);
-    this.poolLight = new THREE.PointLight(0xffc98a, 10, 8, 1.8);
-    this.poolLight.position.set(POOL.x, 2.3, POOL.z);
-    this.scene.add(this.poolLight);
-    const counter = new THREE.PointLight(0xff9d5c, 8, 8, 1.8);
-    counter.position.set(-2.4, 2.6, -4.4);
+    // Luz principal da mesa de cartas: spot quente da luminária, com
+    // sombra suave (penumbra) e frustum apertado.
+    this.lampLight = new THREE.SpotLight(0xffb45e, 9, 10, 1.02, 0.62, 1.7);
+    this.lampLight.position.set(TABLE.x, 2.78, TABLE.z);
+    this.lampLight.target.position.set(TABLE.x, TABLE.topY, TABLE.z);
+    this.lampLight.shadow.camera.near = 0.6;
+    this.lampLight.shadow.camera.far = 6;
+    this.lampLight.shadow.bias = -0.0002;
+    this.lampLight.shadow.normalBias = 0.02;
+    this.lampLight.shadow.radius = 5;
+    this.scene.add(this.lampLight, this.lampLight.target);
+    // Luz principal da sinuca: spot da luminária de 3 cúpulas cobrindo a
+    // mesa inteira — é ela que desenha a sombra das bolas no feltro.
+    this.poolLight = new THREE.SpotLight(0xffd9a8, 10.5, 9, 0.82, 0.48, 1.65);
+    this.poolLight.position.set(POOL.x, 2.32, POOL.z);
+    this.poolLight.target.position.set(POOL.x, POOL.topY, POOL.z);
+    this.poolLight.shadow.camera.near = 0.5;
+    this.poolLight.shadow.camera.far = 5;
+    this.poolLight.shadow.bias = -0.00015;
+    this.poolLight.shadow.normalBias = 0.012;
+    this.poolLight.shadow.radius = 4;
+    this.scene.add(this.poolLight, this.poolLight.target);
+    // Luzes práticas (cor/intensidade críveis, sem sombra):
+    const counter = new THREE.PointLight(0xff9d5c, 6, 9, 1.8);
+    counter.position.set(-2.4, 2.6, -4.3);
     this.scene.add(counter);
     this.counterLight = counter;
+    this.neonLight = new THREE.PointLight(0xff4fa3, 5, 8, 1.9);
+    this.neonLight.position.set(-2.2, 3.45, -5.1);
+    this.scene.add(this.neonLight);
+    this.fridgeLight = new THREE.PointLight(0xbfe8f7, 3.2, 4.5, 1.8);
+    this.fridgeLight.position.set(2.6, 1.35, -4.9);
+    this.scene.add(this.fridgeLight);
+    this.windowLight = new THREE.PointLight(0x6f9fd8, 4.5, 7, 1.8);
+    this.windowLight.position.set(4.9, 2.4, -5.3);
+    this.scene.add(this.windowLight);
   }
 
   _loop() {
@@ -452,27 +776,45 @@ export class BotecoWorld {
     this._tickParticles(dt);
     this._tickPoolRoll(dt);
     this._tickAimPulse();
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    if (this._postEnabled && this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   // ---------- cenário: boteco ----------
   _buildBoteco() {
     const g = this.botecoGroup;
-    const wood = this._mat(0x6e4525, 0.8);
-    const woodDark = this._mat(0x4a2e18, 0.85);
-    // piso
+    const woodMapsShared = woodMaps('#7a4e28', '#4a2e16');
+    const wood = new THREE.MeshStandardMaterial({
+      ...woodMapsShared, color: 0xb98a5e, roughness: 1, envMapIntensity: 0.7,
+    });
+    const woodDark = new THREE.MeshStandardMaterial({
+      ...woodMapsShared, color: 0x7a5636, roughness: 1, envMapIntensity: 0.6,
+    });
+    this._woodMat = wood; this._woodDarkMat = woodDark;
+    // piso de tábuas com relevo e verniz gasto (reflexo das luminárias)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 12.9),
-      new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.75 }));
+      new THREE.MeshPhysicalMaterial({
+        ...floorMaps(), roughness: 1, clearcoat: 0.22,
+        clearcoatRoughness: 0.6, envMapIntensity: 0.55,
+      }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.25);
     floor.receiveShadow = true; g.add(floor);
-    // teto
-    const ceil = this._box(g, 16.4, 0.15, 12.9, this._mat(0x8a6f4d, 0.95), 0, 4.32, 0.25);
+    // teto com vigas de madeira
+    const ceil = this._box(g, 16.4, 0.15, 12.9, this._mat(0x9a7c55, 0.95), 0, 4.32, 0.25);
     ceil.receiveShadow = true;
-    for (let i = 0; i < 5; i++) this._box(g, 16.4, 0.16, 0.22, woodDark, 0, 4.18, -5 + i * 2.6);
-    // paredes: parte alta reboco + lambril de azulejo
-    const wallMat = new THREE.MeshStandardMaterial({ map: wallTexture(), roughness: 0.95 });
-    const tileTex = tileTexture(); tileTex.repeat.set(10, 1);
-    const tileMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.35 });
+    for (let i = 0; i < 5; i++) {
+      const beam = this._box(g, 16.4, 0.18, 0.24, woodDark, 0, 4.16, -5 + i * 2.6);
+      beam.castShadow = false;
+    }
+    // paredes: parte alta reboco + lambril de azulejo esmaltado
+    const wallMat = new THREE.MeshStandardMaterial({ ...wallMaps(), roughness: 1 });
+    const tileSet = tileMaps();
+    for (const t of Object.values(tileSet)) t.repeat.set(12, 1);
+    const tileMat = new THREE.MeshPhysicalMaterial({
+      ...tileSet, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.22,
+      envMapIntensity: 0.9,
+    });
     const walls = [
       // [w,h,d,x,y,z] fundo, frente (atrás da câmera), esquerda, direita
       [16.4, 4.3, 0.2, 0, 2.15, -6.1], [16.4, 4.3, 0.2, 0, 2.15, 6.6],
@@ -486,18 +828,43 @@ export class BotecoWorld {
       [16.4, 1.25, 0.06, 0, 0.625, -5.97], [0.06, 1.25, 12.9, -7.97, 0.625, 0.25],
       [0.06, 1.25, 12.9, 7.97, 0.625, 0.25],
     ];
-    for (const [w, h, d, x, y, z] of tiles) this._box(g, w, h, d, tileMat, x, y, z);
-    // faixa pintada
-    this._box(g, 16.4, 0.14, 0.05, this._mat(0xb8432f), 0, 3.55, -5.98);
+    for (const [w, h, d, x, y, z] of tiles) {
+      const t = this._box(g, w, h, d, tileMat, x, y, z);
+      t.receiveShadow = true;
+    }
+    // faixa pintada + rodapé escuro (transição parede/piso crível)
+    this._box(g, 16.4, 0.14, 0.05, this._mat(0xb8432f, 0.7), 0, 3.55, -5.98);
+    this._box(g, 16.4, 0.09, 0.07, woodDark, 0, 1.29, -5.96);
+    this._box(g, 0.07, 0.09, 12.9, woodDark, -7.96, 1.29, 0.25);
+    this._box(g, 0.07, 0.09, 12.9, woodDark, 7.96, 1.29, 0.25);
 
     // ----- balcão -----
     const counter = new THREE.Group(); counter.position.set(-2.4, 0, -5.35); g.add(counter);
     this._box(counter, 8.2, 1.08, 0.85, wood, 0, 0.54, 0).castShadow = true;
-    this._box(counter, 8.5, 0.09, 1.05, this._mat(0x8a5a34, 0.45), 0, 1.12, 0);
-    for (let i = 0; i < 6; i++) this._box(counter, 1.05, 0.8, 0.05, woodDark, -3.4 + i * 1.36, 0.52, 0.45);
+    // tampo de madeira nobre envernizada (reflexo de neon/garrafas)
+    const counterTop = new THREE.MeshPhysicalMaterial({
+      ...woodMaps('#8a5a34', '#5f3c20'), color: 0xc79a68, roughness: 1,
+      clearcoat: 0.85, clearcoatRoughness: 0.28, envMapIntensity: 1.0,
+    });
+    const topMesh = this._box(counter, 8.5, 0.09, 1.05, counterTop, 0, 1.12, 0);
+    topMesh.castShadow = true; topMesh.receiveShadow = true;
+    this._box(counter, 8.5, 0.05, 1.09, woodDark, 0, 1.05, 0); // friso sob o tampo
+    for (let i = 0; i < 6; i++) {
+      const panel = this._box(counter, 1.05, 0.8, 0.05, woodDark, -3.4 + i * 1.36, 0.52, 0.45);
+      panel.receiveShadow = true;
+      this._box(counter, 0.9, 0.65, 0.02, wood, -3.4 + i * 1.36, 0.52, 0.485);
+    }
+    // barra de apoio pros pés (metal) + AO de contato no chão
+    const footBar = this._cyl(counter, 0.028, 0.028, 8.0,
+      this._mat(0xb8bcc2, 0.28, { metalness: 0.9, envMapIntensity: 1.3 }), 0, 0.22, 0.62, 12);
+    footBar.rotation.z = Math.PI / 2;
+    this._contact(g, -2.4, 0.012, -5.1, 4.6, 0.95, 0.55);
     // prateleiras com garrafas (instanced)
-    const bottleGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.3, 8);
-    const bottleMat = new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.1 });
+    const bottleGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.3, 10);
+    const bottleMat = new THREE.MeshPhysicalMaterial({
+      roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
+      envMapIntensity: 1.4,
+    });
     const bottleCols = [0x1f5c40, 0x7a2a20, 0xa87a24, 0x1f4a6e, 0x4a2a5e, 0x9c5a20, 0x27685a];
     const bottles = new THREE.InstancedMesh(bottleGeo, bottleMat, 84);
     const dummy = new THREE.Object3D(); const col = new THREE.Color();
@@ -515,6 +882,27 @@ export class BotecoWorld {
       }
     }
     bottles.count = bi; g.add(bottles);
+    // rótulos claros nas garrafas (instanciados, mesmo transform)
+    const labelGeo = new THREE.CylinderGeometry(0.0515, 0.0525, 0.11, 10, 1, true);
+    const labelMat = new THREE.MeshStandardMaterial({
+      color: 0xf2e3c6, roughness: 0.85, side: THREE.DoubleSide });
+    const labels = new THREE.InstancedMesh(labelGeo, labelMat, 84);
+    let li = 0;
+    for (let shelf = 0; shelf < 3; shelf++) {
+      const sy = 1.85 + shelf * 0.52;
+      for (let i = 0; i < 28 && li < 84; i++) {
+        dummy.position.set(-6.0 + i * 0.27 + ((i * 37 + shelf * 13) % 5) * 0.012, sy - 0.02, -5.78);
+        dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        labels.setMatrixAt(li++, dummy.matrix);
+      }
+    }
+    labels.count = li; g.add(labels);
+    // espelho fumê atrás das prateleiras (profundidade + reflexo do neon)
+    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 1.85),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x8a97a3, roughness: 0.05, metalness: 0.92, envMapIntensity: 1.6,
+      }));
+    mirror.position.set(-2.4, 2.32, -5.96); g.add(mirror);
     const neckGeo = new THREE.CylinderGeometry(0.016, 0.038, 0.13, 8);
     const necks = new THREE.InstancedMesh(neckGeo, bottleMat, 84);
     let ni = 0;
@@ -532,32 +920,37 @@ export class BotecoWorld {
     }
     necks.count = ni; g.add(necks);
     // copos no balcão + garrafa aberta
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.45,
-    });
+    const glassMat = this._glassMat();
     for (let i = 0; i < 7; i++) {
       this._cyl(counter, 0.04, 0.032, 0.11, glassMat, -3.4 + i * 1.05, 1.22, 0.22, 10);
     }
     this._makeBottle(counter, 1.8, 1.17, -0.1, 0x2e7d5b);
     this._makeBottle(counter, -1.2, 1.17, 0.05, 0xb8432f);
-    // banquinhos do balcão
+    // banquinhos do balcão: assento de couro vermelho, pé de metal
+    const stoolLeather = new THREE.MeshPhysicalMaterial({
+      ...leatherMaps(), color: 0xb03a30, roughness: 1,
+      clearcoat: 0.4, clearcoatRoughness: 0.5, envMapIntensity: 0.7,
+    });
+    const stoolMetal = this._mat(0x9aa0a8, 0.32, { metalness: 0.88, envMapIntensity: 1.2 });
     for (let i = 0; i < 5; i++) {
       const sx = -5.6 + i * 1.6;
-      this._cyl(g, 0.21, 0.21, 0.07, this._mat(0xa83a2e, 0.6), sx, 0.78, -4.35, 16).castShadow = true;
-      this._cyl(g, 0.035, 0.035, 0.75, woodDark, sx, 0.38, -4.35, 8);
-      this._cyl(g, 0.17, 0.19, 0.04, woodDark, sx, 0.03, -4.35, 12);
+      this._cyl(g, 0.22, 0.20, 0.09, stoolLeather, sx, 0.78, -4.35, 18).castShadow = true;
+      this._cyl(g, 0.035, 0.035, 0.72, stoolMetal, sx, 0.38, -4.35, 10);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.016, 8, 22), stoolMetal);
+      ring.rotation.x = Math.PI / 2; ring.position.set(sx, 0.24, -4.35); g.add(ring);
+      this._cyl(g, 0.19, 0.21, 0.035, stoolMetal, sx, 0.025, -4.35, 16);
+      this._contact(g, sx, 0.012, -4.35, 0.34, 0.34, 0.5);
     }
     // neon
     this.neonMat = new THREE.MeshBasicMaterial({
       map: neonTexture(), transparent: true, depthWrite: false,
     });
+    this.neonMat.color.setScalar(1.55); // HDR: é o neon que o bloom pega
     const neonBack = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 1.3),
       new THREE.MeshStandardMaterial({ color: 0x241428, roughness: 0.9 }));
     neonBack.position.set(-1.9, 3.62, -5.97); g.add(neonBack);
     const neon = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), this.neonMat);
     neon.position.set(-1.9, 3.62, -5.94); g.add(neon);
-    const neonGlow = new THREE.PointLight(0xff4fa3, 5, 7, 2);
-    neonGlow.position.set(-2.4, 3.5, -5.2); g.add(neonGlow);
 
     // janela com noite lá fora (parede do fundo, direita)
     const win = new THREE.Group(); win.position.set(4.9, 2.35, -5.96); g.add(win);
@@ -586,9 +979,14 @@ export class BotecoWorld {
     for (let i = 0; i < 16; i++) nctx.fillRect(14 + ((i * 67) % 350), 190 + ((i * 29) % 38), 7, 9);
     const nightTex = new THREE.CanvasTexture(nightCanvas);
     nightTex.colorSpace = THREE.SRGBColorSpace;
-    const night = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.9),
-      new THREE.MeshBasicMaterial({ map: nightTex }));
+    const nightMat = new THREE.MeshBasicMaterial({ map: nightTex });
+    nightMat.color.setScalar(1.15);
+    const night = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.9), nightMat);
     win.add(night);
+    const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.9),
+      this._glassMat(0xcfe4f5, 0.13));
+    winGlass.position.z = 0.045; win.add(winGlass);
+    this._box(win, 3.45, 0.09, 0.22, woodDark, 0, -1.08, 0.1); // peitoril
     this._box(win, 3.3, 0.12, 0.1, woodDark, 0, 1.0, 0.05);
     this._box(win, 3.3, 0.12, 0.1, woodDark, 0, -1.0, 0.05);
     this._box(win, 0.12, 2.1, 0.1, woodDark, -1.62, 0, 0.05);
@@ -621,8 +1019,12 @@ export class BotecoWorld {
     const extraTables = [[-6.3, -2.6], [-6.2, 1.1], [2.6, -3.6], [6.7, 4.9]];
     for (const [tx, tz] of extraTables) {
       const t = new THREE.Group(); t.position.set(tx, 0, tz); g.add(t);
-      this._box(t, 0.95, 0.06, 0.95, this._mat(0x9c6a3d, 0.6), 0, 0.76, 0).castShadow = true;
-      this._box(t, 0.09, 0.74, 0.09, woodDark, 0, 0.38, 0);
+      const tTop = this._box(t, 0.98, 0.055, 0.98, wood, 0, 0.76, 0);
+      tTop.castShadow = true; tTop.receiveShadow = true;
+      this._box(t, 0.9, 0.05, 0.9, woodDark, 0, 0.71, 0);
+      this._cyl(t, 0.05, 0.065, 0.7, woodDark, 0, 0.36, 0, 12);
+      this._cyl(t, 0.3, 0.34, 0.045, woodDark, 0, 0.03, 0, 16);
+      this._contact(g, tx, 0.012, tz, 0.72, 0.72, 0.5);
       this._makeBottle(t, 0.18, 0.79, -0.12, 0xe8b93c);
       this._cyl(t, 0.04, 0.032, 0.11, glassMat, -0.15, 0.85, 0.14, 10);
       this._cyl(t, 0.04, 0.032, 0.11, glassMat, 0.05, 0.85, 0.22, 10);
@@ -634,22 +1036,43 @@ export class BotecoWorld {
       }
     }
 
-    // luminárias penduradas
+    // luminárias penduradas: cúpula de metal esmaltado verde, interior
+    // claro, lâmpada HDR (bloom) e halo suave
+    const shadeOuter = new THREE.MeshPhysicalMaterial({
+      color: 0x0f4a2e, roughness: 0.38, metalness: 0.2,
+      clearcoat: 0.5, clearcoatRoughness: 0.45, envMapIntensity: 0.22,
+      side: THREE.DoubleSide,
+    });
+    const shadeInner = new THREE.MeshStandardMaterial({
+      color: 0xfff2d8, roughness: 0.5, emissive: 0xffd9a0, emissiveIntensity: 0.32,
+      side: THREE.BackSide,
+    });
     for (const [lx, lz] of [[TABLE.x, TABLE.z], [POOL.x, POOL.z], [VINTEUM.x, VINTEUM.z], [-2.4, -4.2]]) {
       const lamp = new THREE.Group(); lamp.position.set(lx, 0, lz); g.add(lamp);
-      this._cyl(lamp, 0.015, 0.015, 1.5, this._mat(0x222222), 0, 3.55, 0, 6);
-      const shade = this._cyl(lamp, 0.08, 0.27, 0.26, this._mat(0x1f6e4a, 0.4, { metalness: 0.35 }), 0, 2.92, 0, 20);
-      shade.castShadow = false;
-      const bulb = this._sph(lamp, 0.065, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), 0, 2.8, 0, 14);
-      bulb.material.color.multiplyScalar(1.0);
+      this._cyl(lamp, 0.014, 0.014, 1.42, this._mat(0x222222, 0.6, { metalness: 0.6 }), 0, 3.58, 0, 6);
+      this._cyl(lamp, 0.05, 0.07, 0.07, this._mat(0xc9a15e, 0.3, { metalness: 0.85, envMapIntensity: 1.3 }), 0, 2.9, 0, 14);
+      const shadeGeo = new THREE.CylinderGeometry(0.085, 0.28, 0.27, 24, 1, true);
+      const shade = new THREE.Mesh(shadeGeo, shadeOuter);
+      shade.position.y = 2.76; lamp.add(shade);
+      const inner = new THREE.Mesh(shadeGeo, shadeInner);
+      inner.position.y = 2.76; inner.scale.setScalar(0.985); lamp.add(inner);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.012, 8, 28),
+        this._mat(0xc9a15e, 0.3, { metalness: 0.85, envMapIntensity: 1.3 }));
+      rim.rotation.x = Math.PI / 2; rim.position.y = 2.63; lamp.add(rim);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+      bulbMat.color.multiplyScalar(2.0); // HDR pro bloom
+      this._sph(lamp, 0.062, bulbMat, 0, 2.66, 0, 16);
     }
     // ventilador de teto girando
     const fanBase = new THREE.Group(); fanBase.position.set(-2.6, 4.24, -0.6); g.add(fanBase);
     this._cyl(fanBase, 0.03, 0.03, 0.42, woodDark, 0, -0.2, 0, 8);
     this.fan = new THREE.Group(); this.fan.position.y = -0.44; fanBase.add(this.fan);
-    this._sph(this.fan, 0.13, this._mat(0x8a8f96, 0.4, { metalness: 0.5 }), 0, 0, 0, 14);
+    this._sph(this.fan, 0.14, this._mat(0x8a8f96, 0.3, { metalness: 0.85, envMapIntensity: 1.2 }), 0, 0, 0, 16);
+    const fanLightMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+    fanLightMat.color.multiplyScalar(1.8);
+    this._sph(this.fan, 0.09, fanLightMat, 0, -0.13, 0, 14);
     for (let i = 0; i < 4; i++) {
-      const blade = this._box(this.fan, 1.05, 0.025, 0.24, this._mat(0xa8763e, 0.7), 0.62, 0, 0);
+      const blade = this._box(this.fan, 1.05, 0.022, 0.25, wood, 0.64, 0, 0);
       const holder = new THREE.Group(); holder.rotation.y = (i * Math.PI) / 2;
       this.fan.remove(blade); holder.add(blade); blade.rotation.z = 0.16;
       this.fan.add(holder);
@@ -687,7 +1110,9 @@ export class BotecoWorld {
     g.add(flags);
     // plantinha no canto + caixa de som
     const plant = new THREE.Group(); plant.position.set(7.3, 0, -5.2); g.add(plant);
-    this._cyl(plant, 0.3, 0.23, 0.5, this._mat(0xb85a32, 0.9), 0, 0.25, 0, 14);
+    this._cyl(plant, 0.31, 0.24, 0.52, this._mat(0xb85a32, 0.85), 0, 0.26, 0, 16).castShadow = true;
+    this._cyl(plant, 0.33, 0.33, 0.07, this._mat(0x9c4a28, 0.85), 0, 0.52, 0, 16);
+    this._contact(g, 7.3, 0.012, -5.2, 0.5, 0.5, 0.55);
     for (let i = 0; i < 7; i++) {
       const leaf = this._sph(plant, 0.3, this._mat(0x2e7d4f, 0.9, { flatShading: true }),
         Math.cos(i * 2.4) * 0.24, 0.85 + (i % 3) * 0.22, Math.sin(i * 2.4) * 0.24, 8);
@@ -702,22 +1127,46 @@ export class BotecoWorld {
 
   _makeBottle(parent, x, y, z, color) {
     const b = new THREE.Group(); b.position.set(x, y, z); b.scale.setScalar(0.82); parent.add(b);
-    const glass = new THREE.MeshStandardMaterial({ color, roughness: 0.15, metalness: 0.05 });
-    this._cyl(b, 0.05, 0.055, 0.24, glass, 0, 0.12, 0, 12);
-    this._cyl(b, 0.018, 0.045, 0.13, glass, 0, 0.3, 0, 10);
-    this._cyl(b, 0.052, 0.052, 0.09, this._mat(0xf2e3c6, 0.9), 0, 0.12, 0, 12);
+    // vidro colorido translúcido com clearcoat: luz atravessa de leve e o
+    // ambiente reflete no ombro da garrafa
+    const glass = new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.88,
+      clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.5,
+    });
+    const body = this._cyl(b, 0.05, 0.056, 0.24, glass, 0, 0.12, 0, 16);
+    body.castShadow = true;
+    this._cyl(b, 0.017, 0.046, 0.13, glass, 0, 0.3, 0, 14);
+    this._cyl(b, 0.019, 0.019, 0.035, glass, 0, 0.375, 0, 12); // bocal
+    this._cyl(b, 0.02, 0.02, 0.018,
+      this._mat(0xd8b25e, 0.3, { metalness: 0.85, envMapIntensity: 1.3 }), 0, 0.4, 0, 12); // tampa
+    this._cyl(b, 0.0535, 0.0545, 0.1, this._mat(0xf2e3c6, 0.88), 0, 0.12, 0, 16); // rótulo
+    this._cyl(b, 0.0545, 0.055, 0.022, this._mat(0xb8432f, 0.85), 0, 0.185, 0, 16); // faixa
     return b;
   }
 
   _makeChair(color = 0x7a4a28) {
     const ch = new THREE.Group();
-    const mat = this._mat(color, 0.75);
-    this._box(ch, 0.46, 0.06, 0.44, mat, 0, 0.47, 0).castShadow = true;
-    const back = this._box(ch, 0.46, 0.52, 0.055, mat, 0, 0.79, -0.21);
-    back.castShadow = true;
+    const mat = new THREE.MeshStandardMaterial({
+      ...woodMaps('#8a5a34', '#5f3c20'), color: new THREE.Color(color).multiplyScalar(1.55),
+      roughness: 1, envMapIntensity: 0.6,
+    });
+    const seat = this._box(ch, 0.47, 0.055, 0.45, mat, 0, 0.47, 0);
+    seat.castShadow = true; seat.receiveShadow = true;
+    // encosto com ripas (volume de cadeira de boteco, não placa)
     for (const s of [-1, 1]) {
-      this._box(ch, 0.055, 0.47, 0.4, mat, s * 0.19, 0.235, 0);
+      const post = this._box(ch, 0.055, 0.62, 0.055, mat, s * 0.2, 0.79, -0.21);
+      post.castShadow = true;
     }
+    for (const ry of [1.04, 0.88, 0.72]) {
+      const slat = this._box(ch, 0.45, 0.09, 0.04, mat, 0, ry, -0.21);
+      slat.castShadow = true;
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      this._cyl(ch, 0.026, 0.032, 0.47, mat, sx * 0.19, 0.235, sz * 0.18, 10).castShadow = true;
+    }
+    this._box(ch, 0.4, 0.04, 0.04, mat, 0, 0.16, 0.18);  // travessa frontal
+    this._contact(ch, 0, 0.012, 0, 0.42, 0.42, 0.45);
+    this._mergeStatic(ch);
     return ch;
   }
 
@@ -727,8 +1176,9 @@ export class BotecoWorld {
     const sky = new THREE.Mesh(new THREE.SphereGeometry(55, 24, 14),
       new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false }));
     g.add(sky);
-    const sand = new THREE.Mesh(new THREE.CircleGeometry(34, 36),
-      new THREE.MeshStandardMaterial({ map: sandTexture(), roughness: 1 }));
+    const sandTex = sandTexture();
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(34, 40),
+      new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
     sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true; g.add(sand);
     // mar
     const [seaCanvas, sx] = [document.createElement('canvas'), null];
@@ -751,7 +1201,10 @@ export class BotecoWorld {
     this.seaTex.wrapS = this.seaTex.wrapT = THREE.RepeatWrapping;
     this.seaTex.repeat.set(6, 3);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(90, 30),
-      new THREE.MeshStandardMaterial({ map: this.seaTex, roughness: 0.25, metalness: 0.1 }));
+      new THREE.MeshPhysicalMaterial({
+        map: this.seaTex, roughness: 0.12, metalness: 0,
+        clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 1.1,
+      }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.04, -23.5); g.add(sea);
     this.foam = new THREE.Mesh(new THREE.PlaneGeometry(60, 1.1),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }));
@@ -767,7 +1220,9 @@ export class BotecoWorld {
         puff.scale.y = 0.55;
       }
     }
-    const sunBall = this._sph(g, 1.7, new THREE.MeshBasicMaterial({ color: 0xfff0b8, fog: false }), 15, 13, -34, 20);
+    const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, fog: false });
+    sunMat.color.multiplyScalar(2.2); // HDR: halo do sol no bloom
+    const sunBall = this._sph(g, 1.7, sunMat, 15, 13, -34, 20);
     sunBall.material.fog = false;
     // palmeiras
     this.palms = [];
@@ -781,10 +1236,11 @@ export class BotecoWorld {
     const umb = new THREE.Group(); umb.position.set(1.45, 0, -0.25); umb.rotation.z = 0.1; g.add(umb);
     this._cyl(umb, 0.035, 0.035, 2.9, this._mat(0xe8e0cc, 0.6), 0, 1.45, 0, 10);
     const umbTex = umbrellaTexture();
-    const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.62, 18, 1, true),
+    const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.62, 24, 1, true),
       new THREE.MeshStandardMaterial({
         map: umbTex, emissive: 0x8a8a8a, emissiveMap: umbTex,
-        roughness: 0.85, side: THREE.DoubleSide,
+        roughness: 0.9, side: THREE.DoubleSide,
+        normalMap: fabricMaps().normalMap, normalScale: new THREE.Vector2(0.4, 0.4),
       }));
     canopy.position.set(-0.55, 2.82, 0.35); canopy.castShadow = true; umb.add(canopy);
     this._sph(umb, 0.07, this._mat(0xe84a5f), -0.55, 3.18, 0.35, 10);
@@ -848,24 +1304,62 @@ export class BotecoWorld {
   _buildMainTable() {
     const g = new THREE.Group(); g.position.set(TABLE.x, 0, TABLE.z); this.scene.add(g);
     this.tableGroup = g;
-    const woodDark = this._mat(0x4a2e18, 0.8);
-    this.feltMat = new THREE.MeshStandardMaterial({ color: FELTS.verde, roughness: 0.95 });
-    const top = this._cyl(g, TABLE.r, TABLE.r, 0.09, woodDark, 0, TABLE.topY - 0.045, 0, 36);
+    const woodDark = this._woodDarkMat;
+    const feltSet = this._repeatMaps(feltMaps(), 6, 6);
+    this.feltMat = new THREE.MeshPhysicalMaterial({
+      ...feltSet, color: FELTS.verde, roughness: 1,
+      sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x9fd8b8),
+      envMapIntensity: 0.35,
+    });
+    const top = this._cyl(g, TABLE.r, TABLE.r - 0.03, 0.1, woodDark, 0, TABLE.topY - 0.05, 0, 44);
     top.castShadow = true; top.receiveShadow = true;
-    const felt = this._cyl(g, TABLE.r - 0.13, TABLE.r - 0.13, 0.03, this.feltMat, 0, TABLE.topY + 0.005, 0, 36);
+    const felt = this._cyl(g, TABLE.r - 0.13, TABLE.r - 0.13, 0.032, this.feltMat, 0, TABLE.topY + 0.006, 0, 44);
     felt.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE.r - 0.02, 0.045, 10, 40),
-      this._mat(0x8a5a34, 0.55));
-    rim.rotation.x = Math.PI / 2; rim.position.y = TABLE.topY + 0.01; g.add(rim);
-    this._cyl(g, 0.13, 0.17, TABLE.topY - 0.1, woodDark, 0, (TABLE.topY - 0.1) / 2, 0, 14).castShadow = true;
-    this._cyl(g, 0.52, 0.58, 0.07, woodDark, 0, 0.035, 0, 24);
+    // borda acolchoada de couro (mesa de cartas comercial)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(TABLE.r - 0.055, 0.062, 14, 48),
+      new THREE.MeshPhysicalMaterial({
+        ...leatherMaps(), color: 0x6e3b22, roughness: 1,
+        clearcoat: 0.45, clearcoatRoughness: 0.45, envMapIntensity: 0.8,
+      }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = TABLE.topY + 0.015;
+    rim.castShadow = true; rim.receiveShadow = true; g.add(rim);
+    // porta-copos embutidos dourados na borda
+    const holderMat = this._mat(0xc9a15e, 0.3, { metalness: 0.85, envMapIntensity: 1.3 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.26;
+      this._cyl(g, 0.062, 0.062, 0.012, holderMat,
+        Math.cos(a) * (TABLE.r - 0.055), TABLE.topY + 0.045, Math.sin(a) * (TABLE.r - 0.055), 18);
+    }
+    // pedestal torneado (lathe) + base larga
+    const profile = [
+      [0.16, 0], [0.2, 0.06], [0.13, 0.14], [0.11, 0.3], [0.16, 0.42],
+      [0.12, 0.55], [0.17, 0.66], [0.24, 0.72],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const pedestal = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), woodDark);
+    pedestal.castShadow = true; g.add(pedestal);
+    this._cyl(g, 0.54, 0.6, 0.07, woodDark, 0, 0.035, 0, 28).castShadow = true;
+    this._contact(g, 0, 0.012, 0, 1.05, 1.05, 0.55);
     // garrafa + copos decorativos no centro-lado
     this._makeBottle(g, -0.62, TABLE.topY + 0.02, -0.55, 0x2e7d5b);
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.45,
+    const glassMat = this._glassMat();
+    for (const [gx, gz] of [[0.68, -0.42], [-0.78, 0.3]]) {
+      this._cyl(g, 0.042, 0.034, 0.12, glassMat, gx, TABLE.topY + 0.08, gz, 14);
+      this._cyl(g, 0.037, 0.031, 0.075,
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf0a832, roughness: 0.15, transparent: true, opacity: 0.92,
+          clearcoat: 0.6, envMapIntensity: 0.8,
+        }), gx, TABLE.topY + 0.058, gz, 14);
+      this._cyl(g, 0.039, 0.039, 0.022, this._mat(0xfff6e0, 0.95), gx, TABLE.topY + 0.105, gz, 14);
+    }
+    // fichas/tampinhas decorativas empilhadas na mesa
+    const chipCols = [0xc93a4b, 0x2470c9, 0x159a5c, 0xf4c542];
+    chipCols.forEach((col, ci) => {
+      for (let i = 0; i < 4 - (ci % 2); i++) {
+        this._cyl(g, 0.032, 0.032, 0.009,
+          this._mat(col, 0.35, { envMapIntensity: 0.8 }),
+          -0.55 + ci * 0.085, TABLE.topY + 0.028 + i * 0.0095, 0.62, 18);
+      }
     });
-    this._cyl(g, 0.042, 0.034, 0.12, glassMat, 0.68, TABLE.topY + 0.08, -0.42, 10);
-    this._cyl(g, 0.042, 0.034, 0.12, glassMat, -0.78, TABLE.topY + 0.08, 0.3, 10);
     // baralho parado na mesa
     const deck = this._makeCardMesh({ id: 'deck', rank: 'A', suit: 'espadas' }, true);
     deck.position.set(0.62, TABLE.topY + 0.035, 0.48);
@@ -917,14 +1411,31 @@ export class BotecoWorld {
   _buildVinteumTable() {
     const g = new THREE.Group(); g.position.set(VINTEUM.x, 0, VINTEUM.z); this.scene.add(g);
     this.vinteumGroup = g;
-    const woodDark = this._mat(0x4a2e18, 0.8);
-    this.vinteumFeltMat = new THREE.MeshStandardMaterial({ color: FELTS.verde, roughness: 0.95 });
-    this._box(g, 1.3, 0.08, 1.05, woodDark, 0, VINTEUM.topY - 0.04, 0).castShadow = true;
-    const felt = this._box(g, 1.16, 0.03, 0.91, this.vinteumFeltMat, 0, VINTEUM.topY + 0.005, 0);
+    const woodDark = this._woodDarkMat;
+    const feltSet = this._repeatMaps(feltMaps(), 4, 3);
+    this.vinteumFeltMat = new THREE.MeshPhysicalMaterial({
+      ...feltSet, color: FELTS.verde, roughness: 1,
+      sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x9fd8b8),
+      envMapIntensity: 0.35,
+    });
+    const vTop = this._box(g, 1.34, 0.09, 1.09, woodDark, 0, VINTEUM.topY - 0.045, 0);
+    vTop.castShadow = true; vTop.receiveShadow = true;
+    const felt = this._box(g, 1.16, 0.032, 0.91, this.vinteumFeltMat, 0, VINTEUM.topY + 0.006, 0);
     felt.receiveShadow = true;
-    for (const [lx, lz] of [[-0.56, -0.44], [0.56, -0.44], [-0.56, 0.44], [0.56, 0.44]]) {
-      this._box(g, 0.08, VINTEUM.topY - 0.06, 0.08, woodDark, lx, (VINTEUM.topY - 0.06) / 2, lz);
+    // moldura de couro ao redor do feltro
+    const leather = new THREE.MeshPhysicalMaterial({
+      ...leatherMaps(), color: 0x6e3b22, roughness: 1,
+      clearcoat: 0.45, clearcoatRoughness: 0.45, envMapIntensity: 0.8,
+    });
+    for (const sgn of [-1, 1]) {
+      this._box(g, 1.3, 0.045, 0.09, leather, 0, VINTEUM.topY + 0.01, sgn * 0.5);
+      this._box(g, 0.09, 0.045, 0.92, leather, sgn * 0.625, VINTEUM.topY + 0.01, 0);
     }
+    for (const [lx, lz] of [[-0.56, -0.44], [0.56, -0.44], [-0.56, 0.44], [0.56, 0.44]]) {
+      this._cyl(g, 0.045, 0.06, VINTEUM.topY - 0.06, woodDark, lx, (VINTEUM.topY - 0.06) / 2, lz, 12)
+        .castShadow = true;
+    }
+    this._contact(g, 0, 0.012, 0, 0.95, 0.8, 0.55);
     const chOpp = this._makeChair(0x7a4a28);
     chOpp.position.set(0, 0, -0.92); chOpp.rotation.y = 0; g.add(chOpp);
     const chPlayer = this._makeChair(0x8a4a2a);
@@ -935,15 +1446,18 @@ export class BotecoWorld {
   setFelt(colorKey) {
     if (!(colorKey in FELTS)) throw new Error(`feltro desconhecido: ${colorKey}`);
     const c = FELTS[colorKey];
-    this.feltMat.color.setHex(c);
-    this.vinteumFeltMat.color.setHex(c);
-    if (this.poolFeltMat) this.poolFeltMat.color.setHex(c);
+    const sheen = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.55);
+    for (const m of [this.feltMat, this.vinteumFeltMat, this.poolFeltMat]) {
+      if (!m) continue;
+      m.color.setHex(c);
+      if (m.sheenColor) m.sheenColor.copy(sheen);
+    }
   }
   setTableStyle(styleKey) {
     const styles = {
-      classica: { wood: 0x5a3620, dark: 0x3d2413, cush: 0x17603a, rim: 0xc9a15e },
-      rustica: { wood: 0xa8763e, dark: 0x7a5228, cush: 0x2e7d4f, rim: 0x8a8f96 },
-      noite: { wood: 0x23262b, dark: 0x14161a, cush: 0x2a2e35, rim: 0xf4c542 },
+      classica: { wood: 0xc79a68, dark: 0x8a6238, cush: 0x17603a, rim: 0xc9a15e },
+      rustica: { wood: 0xe0b98a, dark: 0xb98a5e, cush: 0x2e7d4f, rim: 0x8a8f96 },
+      noite: { wood: 0x3a3f47, dark: 0x23262b, cush: 0x2a2e35, rim: 0xf4c542 },
     };
     const st = styles[styleKey];
     if (!st) throw new Error(`mesa desconhecida: ${styleKey}`);
@@ -986,84 +1500,235 @@ export class BotecoWorld {
   _member(id) {
     return CAST.find((m) => m.id === id) || CAST[0];
   }
-  _buildCharacter(member) {
-    const skin = this._mat(new THREE.Color(member.skin).getHex(), 0.65);
-    const shirt = this._mat(new THREE.Color(member.shirt).getHex(), 0.9);
-    const pants = this._mat(new THREE.Color(member.pants).getHex(), 0.9);
-    const hairMat = this._mat(new THREE.Color(member.hair.color).getHex(), 0.95);
+  // Personagem com volume e material (v1.4.0): tecido com trama, pele com
+  // brilho suave, cabelo/barba/óculos em 3D, mãos com dedos segurando o
+  // copo. Mesma estrutura de articulações de antes (upper/head/armL/armR)
+  // — animações existentes intactas. standing=true: em pé (Nestor na
+  // sinuca), pernas retas e tronco mais alto.
+  _buildCharacter(member, { standing = false } = {}) {
+    const fabric = fabricMaps();
+    const skin = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(member.skin), roughness: 0.52, envMapIntensity: 0.5,
+    });
+    const shirt = new THREE.MeshStandardMaterial({
+      ...fabric, color: new THREE.Color(member.shirt), roughness: 0.92,
+      envMapIntensity: 0.35,
+    });
+    const pants = new THREE.MeshStandardMaterial({
+      ...fabric, color: new THREE.Color(member.pants), roughness: 0.95,
+      envMapIntensity: 0.3,
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(member.hair.color), roughness: 0.62,
+      envMapIntensity: 0.65,
+    });
     const group = new THREE.Group();
-    // pernas sentado: coxa horizontal, canela vertical, sapato
-    for (const s of [-1, 1]) {
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.3, 4, 10), pants);
-      thigh.position.set(s * 0.16, 0.47, 0.22);
-      thigh.rotation.x = Math.PI / 2 - 0.12;
-      thigh.castShadow = true; group.add(thigh);
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.28, 4, 10), pants);
-      shin.position.set(s * 0.17, 0.24, 0.44);
-      group.add(shin);
-      this._box(group, 0.13, 0.08, 0.27, this._mat(0x2b2118, 0.7), s * 0.17, 0.04, 0.52);
+    const shoeMat = this._mat(0x2b2118, 0.55, { envMapIntensity: 0.6 });
+    const soleMat = this._mat(0xe8e0cc, 0.8);
+    if (standing) {
+      // pernas retas, quadril alto
+      for (const sd of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.62, 4, 12), pants);
+        leg.position.set(sd * 0.14, 0.48, 0);
+        leg.castShadow = true; group.add(leg);
+        const shoe = this._box(group, 0.13, 0.075, 0.28, shoeMat, sd * 0.14, 0.055, 0.05);
+        shoe.castShadow = true;
+        this._box(group, 0.135, 0.03, 0.29, soleMat, sd * 0.14, 0.015, 0.05);
+      }
+    } else {
+      // pernas sentado: coxa horizontal, canela vertical, sapato com sola
+      for (const sd of [-1, 1]) {
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.108, 0.3, 4, 12), pants);
+        thigh.position.set(sd * 0.16, 0.47, 0.22);
+        thigh.rotation.x = Math.PI / 2 - 0.12;
+        thigh.castShadow = true; group.add(thigh);
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.28, 4, 12), pants);
+        shin.position.set(sd * 0.17, 0.24, 0.44);
+        shin.castShadow = true; group.add(shin);
+        const shoe = this._box(group, 0.13, 0.075, 0.27, shoeMat, sd * 0.17, 0.055, 0.52);
+        shoe.castShadow = true;
+        this._box(group, 0.135, 0.03, 0.28, soleMat, sd * 0.17, 0.015, 0.52);
+      }
     }
+    // quadril + cinto
+    const baseUpperY = standing ? 0.92 : 0.5;
+    const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.14, 4, 14), pants);
+    hips.position.y = baseUpperY + 0.02;
+    hips.scale.set(1.12, 0.72, 0.85);
+    hips.castShadow = true; group.add(hips);
     // tronco (upper = pivô no quadril, p/ capotar/comemorar)
-    const upper = new THREE.Group(); upper.position.y = 0.5; group.add(upper);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.285, 0.34, 6, 16), shirt);
+    const upper = new THREE.Group(); upper.position.y = baseUpperY; group.add(upper);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.285, 0.34, 6, 18), shirt);
     torso.position.y = 0.3; torso.scale.set(1.08, 1, 0.8);
-    torso.castShadow = true; upper.add(torso);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 18),
-      this._mat(new THREE.Color(member.shirt).multiplyScalar(0.75).getHex(), 0.9));
+    torso.castShadow = true; torso.receiveShadow = true; upper.add(torso);
+    // barriga/peito com volume (silhueta menos "cápsula")
+    const belly = this._sph(upper, 0.26, shirt, 0, 0.16, 0.05, 18);
+    belly.scale.set(1.05, 0.9, 0.85);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 22),
+      this._mat(0x3a2a1a, 0.6, { envMapIntensity: 0.5 }));
+    belt.rotation.x = Math.PI / 2; belt.position.y = 0.05;
+    belt.scale.set(1.08, 0.82, 1); upper.add(belt);
+    const buckle = this._box(upper, 0.09, 0.06, 0.02,
+      this._mat(0xc9a15e, 0.3, { metalness: 0.85, envMapIntensity: 1.2 }), 0, 0.05, 0.235);
+    void buckle;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 20),
+      new THREE.MeshPhysicalMaterial({
+        ...fabric, color: new THREE.Color(member.shirt).multiplyScalar(0.72),
+        roughness: 0.92, sheen: 0.4, sheenRoughness: 0.65,
+      }));
     collar.position.y = 0.62; collar.rotation.x = Math.PI / 2 - 0.25; upper.add(collar);
-    // cabeça
-    const head = new THREE.Group(); head.position.y = 0.86; upper.add(head);
-    const skull = this._sph(head, 0.215, skin, 0, 0, 0, 22);
+    // botões da camisa
+    for (let i = 0; i < 3; i++) {
+      this._sph(upper, 0.016, this._mat(0xf2e3c6, 0.4), 0, 0.52 - i * 0.13, 0.225 - i * 0.012, 8);
+    }
+    // pescoço + cabeça
+    const neck = this._cyl(upper, 0.085, 0.1, 0.16, skin, 0, 0.66, 0, 14);
+    neck.castShadow = true;
+    const head = new THREE.Group(); head.position.y = 0.88; upper.add(head);
+    const skull = this._sph(head, 0.215, skin, 0, 0, 0, 26);
     skull.scale.set(0.94, 1.05, 0.98); skull.castShadow = true;
+    // queixo/mandíbula e bochechas com volume
+    const jaw = this._sph(head, 0.15, skin, 0, -0.13, 0.045, 18);
+    jaw.scale.set(0.92, 0.75, 0.9);
+    for (const sd of [-1, 1]) {
+      const cheek = this._sph(head, 0.075, skin, sd * 0.125, -0.055, 0.13, 14);
+      cheek.scale.set(1, 0.85, 0.8);
+      // orelhas
+      const ear = this._sph(head, 0.052, skin, sd * 0.2, -0.01, 0, 12);
+      ear.scale.set(0.45, 1, 0.75);
+    }
+    // nariz com volume
+    const nose = this._sph(head, 0.042, skin, 0, -0.035, 0.205, 12);
+    nose.scale.set(0.85, 1.15, 0.9);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.33),
-      new THREE.MeshStandardMaterial({ map: faceTexture(member), transparent: true, roughness: 0.7 }));
+      new THREE.MeshStandardMaterial({ map: faceTexture(member), transparent: true, roughness: 0.65 }));
     // à frente da superfície do crânio, senão o centro do rosto fica escondido
-    face.position.set(0, -0.015, 0.215); head.add(face);
+    face.position.set(0, -0.015, 0.218); head.add(face);
+    // barba em volume (além da pintada no rosto)
+    if (member.beard) {
+      const beard = this._sph(head, 0.185, hairMat, 0, -0.16, 0.075, 20);
+      beard.scale.set(1.02, 1.05, 0.95);
+      const chin = this._sph(head, 0.11, hairMat, 0, -0.27, 0.1, 16);
+      chin.scale.set(0.95, 1.15, 0.9);
+    }
+    // óculos em 3D (armação + lente com reflexo)
+    if (member.glasses) {
+      const frameMat = this._mat(0x2b2b33, 0.35, { metalness: 0.4, envMapIntensity: 0.9 });
+      for (const sd of [-1, 1]) {
+        const lens = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 8, 22), frameMat);
+        lens.position.set(sd * 0.082, 0.015, 0.2);
+        head.add(lens);
+        const glass = new THREE.Mesh(new THREE.CircleGeometry(0.058, 22),
+          this._glassMat(0xd8ecf5, 0.16));
+        glass.position.set(sd * 0.082, 0.015, 0.198);
+        head.add(glass);
+        const temple = this._box(head, 0.014, 0.014, 0.2, frameMat, sd * 0.19, 0.03, 0.1);
+        temple.rotation.y = sd * 0.12;
+      }
+      this._box(head, 0.05, 0.014, 0.014, frameMat, 0, 0.03, 0.2);
+    }
     // cabelo / chapéu (inclinado pra trás, sem cobrir o rosto)
     const style = member.hair.style;
-    if (style === 'curto' || style === 'coque') {
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.228, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.4), hairMat);
-      cap.position.set(0, 0.075, -0.045);
-      cap.rotation.x = 0.3;
-      cap.scale.set(0.96, 1.02, 1);
-      head.add(cap);
+    if (style === 'curto' || style === 'coque' || style === 'careca') {
+      if (style !== 'careca') {
+        const cap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.232, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
+        cap.position.set(0, 0.07, -0.05);
+        cap.rotation.x = 0.32;
+        cap.scale.set(0.97, 1.03, 1);
+        cap.castShadow = true;
+        head.add(cap);
+        // laterais do cabelo
+        for (const sd of [-1, 1]) {
+          const side = this._sph(head, 0.1, hairMat, sd * 0.17, 0.06, -0.06, 14);
+          side.scale.set(0.55, 1.1, 1.15);
+        }
+      } else {
+        // careca com laterais grisalhas (Zé do Balcão)
+        for (const sd of [-1, 1]) {
+          const side = this._sph(head, 0.09, hairMat, sd * 0.175, 0.02, -0.05, 14);
+          side.scale.set(0.5, 0.95, 1.2);
+        }
+      }
     }
-    if (style === 'coque') this._sph(head, 0.11, hairMat, 0, 0.2, -0.17, 14);
+    if (style === 'coque') {
+      const bun = this._sph(head, 0.115, hairMat, 0, 0.22, -0.17, 16);
+      bun.castShadow = true;
+      const pin = this._sph(head, 0.03,
+        this._mat(0xf4c542, 0.3, { metalness: 0.8, envMapIntensity: 1.2 }), 0.07, 0.27, -0.2, 10);
+      void pin;
+    }
     if (style === 'bone') {
-      // boné virado: aba pra trás, rosto livre
-      const brim = this._cyl(head, 0.16, 0.18, 0.03, this._mat(0x27355e, 0.85), 0, 0.13, -0.25, 16);
-      brim.scale.z = 1.25; brim.rotation.x = -0.1;
+      // boné virado: aba pra trás, rosto livre, botão e costuras
+      const capMat = new THREE.MeshPhysicalMaterial({
+        ...fabric, color: 0x27355e, roughness: 0.9, sheen: 0.4, sheenRoughness: 0.6,
+      });
+      const brim = this._cyl(head, 0.16, 0.185, 0.03, capMat, 0, 0.13, -0.26, 18);
+      brim.scale.z = 1.3; brim.rotation.x = -0.12;
       const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.232, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.37),
-        this._mat(0x27355e, 0.85));
-      dome.position.set(0, 0.09, -0.045); dome.rotation.x = 0.3; head.add(dome);
+        new THREE.SphereGeometry(0.238, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.4), capMat);
+      dome.position.set(0, 0.085, -0.045); dome.rotation.x = 0.3;
+      dome.castShadow = true; head.add(dome);
+      this._sph(head, 0.032, this._mat(0xe84a5f, 0.7), 0, 0.3, -0.1, 10);
     }
     if (style === 'chapeu') {
-      this._cyl(head, 0.34, 0.36, 0.035, this._mat(0xc9a15e, 0.9), 0, 0.13, 0, 24);
-      this._cyl(head, 0.185, 0.21, 0.19, this._mat(0xc9a15e, 0.9), 0, 0.23, 0, 20);
-      this._cyl(head, 0.215, 0.215, 0.06, this._mat(0x6e3b2a, 0.85), 0, 0.16, 0, 20);
+      const straw = new THREE.MeshPhysicalMaterial({
+        ...fabric, color: 0xc9a15e, roughness: 0.9, sheen: 0.5, sheenRoughness: 0.6,
+      });
+      const brim = this._cyl(head, 0.35, 0.37, 0.03, straw, 0, 0.14, 0, 28);
+      brim.castShadow = true;
+      brim.rotation.x = 0.06;
+      this._cyl(head, 0.185, 0.215, 0.2, straw, 0, 0.25, 0, 22).castShadow = true;
+      this._cyl(head, 0.22, 0.22, 0.065,
+        new THREE.MeshPhysicalMaterial({
+          ...leatherMaps(), color: 0x6e3b2a, roughness: 1,
+          clearcoat: 0.3, clearcoatRoughness: 0.55,
+        }), 0, 0.175, 0, 22);
     }
     if (style === 'moicano') {
-      const mohawk = this._box(head, 0.07, 0.24, 0.42, hairMat, 0, 0.24, -0.02);
-      mohawk.rotation.x = -0.1;
-      const tip = this._box(head, 0.07, 0.17, 0.2, hairMat, 0, 0.22, 0.16);
-      tip.rotation.x = 0.35;
+      // crista com volume (cones achatados em fileira)
+      for (let i = 0; i < 5; i++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26 - Math.abs(i - 2) * 0.035, 10), hairMat);
+        spike.scale.z = 0.45;
+        spike.position.set(0, 0.27, 0.16 - i * 0.1);
+        spike.rotation.x = -0.25 + i * 0.14;
+        spike.castShadow = true;
+        head.add(spike);
+      }
+      for (const sd of [-1, 1]) {
+        const side = this._sph(head, 0.09, this._mat(0x2b2b33, 0.85), sd * 0.175, 0.05, -0.03, 12);
+        side.scale.set(0.45, 0.95, 1.2);
+      }
     }
-    // braços com ombro/cotovelo articulados
+    // braços com ombro/cotovelo articulados, manga com punho, mão com dedos
     const makeArm = (side) => {
       const shoulder = new THREE.Group();
       shoulder.position.set(side * 0.315, 0.5, 0.02);
       upper.add(shoulder);
-      const sleeve = this._sph(shoulder, 0.125, shirt, 0, -0.02, 0, 14);
-      sleeve.scale.y = 1.15;
-      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.2, 4, 10), skin);
-      upperArm.position.y = -0.19; upperArm.castShadow = true; shoulder.add(upperArm);
-      const elbow = new THREE.Group(); elbow.position.y = -0.34; shoulder.add(elbow);
-      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.18, 4, 10), skin);
-      fore.position.y = -0.15; elbow.add(fore);
-      const hand = this._sph(elbow, 0.082, skin, 0, -0.32, 0, 12);
-      hand.scale.set(0.9, 1.1, 0.9);
+      const sleeve = this._sph(shoulder, 0.13, shirt, 0, -0.03, 0, 16);
+      sleeve.scale.y = 1.2; sleeve.castShadow = true;
+      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.084, 0.2, 4, 12), skin);
+      upperArm.position.y = -0.2; upperArm.castShadow = true; shoulder.add(upperArm);
+      const elbow = new THREE.Group(); elbow.position.y = -0.35; shoulder.add(elbow);
+      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.071, 0.18, 4, 12), skin);
+      fore.position.y = -0.15; fore.castShadow = true; elbow.add(fore);
+      // mão: palma + 4 dedos curvados + polegar (segura copo/carta/taco)
+      const hand = new THREE.Group();
+      hand.position.set(0, -0.33, 0.01);
+      elbow.add(hand);
+      const palm = this._sph(hand, 0.078, skin, 0, 0, 0, 14);
+      palm.scale.set(0.92, 1.12, 0.95);
+      palm.castShadow = true;
+      for (let f = 0; f < 4; f++) {
+        const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.045, 3, 8), skin);
+        finger.position.set(-0.045 + f * 0.03, -0.075, 0.028);
+        finger.rotation.x = 0.85;
+        hand.add(finger);
+      }
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.04, 3, 8), skin);
+      thumb.position.set(side * -0.07, -0.03, 0.035);
+      thumb.rotation.z = side * 0.7; thumb.rotation.x = 0.4;
+      hand.add(thumb);
       shoulder.rotation.x = -0.52;
       shoulder.rotation.z = side * 0.14;
       elbow.rotation.x = -0.55;
@@ -1071,20 +1736,37 @@ export class BotecoWorld {
     };
     const armL = makeArm(-1);
     const armR = makeArm(1);
-    // copinho na mão direita
-    const cup = new THREE.Group(); cup.position.set(0, -0.36, 0.03); armR.elbow.add(cup);
-    this._cyl(cup, 0.045, 0.036, 0.11, new THREE.MeshStandardMaterial({
-      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.5,
-    }), 0, 0.03, 0, 12);
-    this._cyl(cup, 0.04, 0.033, 0.07, this._mat(0xf0a832, 0.3), 0, 0.015, 0, 12);
-    this._cyl(cup, 0.043, 0.043, 0.025, this._mat(0xfff6e0, 0.9), 0, 0.065, 0, 12);
+    // copinho de vidro na mão direita (dose com espuma)
+    const cup = new THREE.Group(); cup.position.set(0, -0.37, 0.045); armR.elbow.add(cup);
+    this._cyl(cup, 0.046, 0.036, 0.115, this._glassMat(0xd8ecf5, 0.32), 0, 0.03, 0, 16);
+    this._cyl(cup, 0.041, 0.033, 0.072,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf0a832, roughness: 0.15, transparent: true, opacity: 0.94,
+        clearcoat: 0.6, envMapIntensity: 0.8,
+      }), 0, 0.016, 0, 16);
+    this._cyl(cup, 0.044, 0.044, 0.026, this._mat(0xfff6e0, 0.95), 0, 0.066, 0, 16);
+    this._contact(group, 0, 0.012, standing ? 0 : 0.18, 0.42, 0.42, 0.45);
 
+    // funde as pecinhas de cada articulação por material (dedos, botões,
+    // orelhas viram 1 draw call por material) sem travar a animação:
+    // os grupos articulados continuam existindo, só os meshes internos fundem.
+    for (const container of [group, upper, head,
+      armL.shoulder, armR.shoulder, armL.elbow, armR.elbow,
+      armL.hand, armR.hand, cup]) {
+      const keep = new Set();
+      container.traverse((o) => {
+        if (o === upper || o === head || o === armL.shoulder || o === armR.shoulder
+            || o === armL.elbow || o === armR.elbow || o === armL.hand || o === armR.hand
+            || o === cup || o === face) keep.add(o);
+      });
+      this._mergeStatic(container, keep);
+    }
     group.scale.setScalar(member.scale || 1);
     return {
       member, group, upper, head, face, armL, armR,
       phase: Math.random() * Math.PI * 2,
       slumped: false, busy: false, blinkT: 2 + Math.random() * 3,
-      zzzT: 0, speechSprite: null, baseUpperX: 0,
+      zzzT: 0, speechSprite: null, baseUpperX: 0, baseUpperY,
     };
   }
   _disposeCharacter(ch) {
@@ -1135,7 +1817,26 @@ export class BotecoWorld {
     this._disposeCharacter(this.poolOpponent);
     this.poolOpponent = null;
     if (!castId) return;
-    const ch = this._buildCharacter(this._member(castId));
+    const ch = this._buildCharacter(this._member(castId), { standing: true });
+    // taco na mão direita, apontado pra mesa (pose de quem espera a vez)
+    const cueG = new THREE.Group();
+    const shaft = this._cyl(cueG, 0.011, 0.017, 1.05,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd9b48f, roughness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.22,
+      }), 0, 0, 0, 12);
+    shaft.rotation.x = Math.PI / 2;
+    const butt = this._cyl(cueG, 0.018, 0.022, 0.42,
+      new THREE.MeshPhysicalMaterial({
+        color: 0x33526e, roughness: 0.38, clearcoat: 0.85, clearcoatRoughness: 0.25,
+      }), 0, 0, -0.72, 12);
+    butt.rotation.x = Math.PI / 2;
+    cueG.position.set(0.34, 1.02, 0.42);
+    cueG.rotation.set(0.32, -0.18, 0.12);
+    ch.group.add(cueG);
+    ch.armR.shoulder.rotation.x = -0.85;
+    ch.armR.elbow.rotation.x = -0.35;
+    ch.armL.shoulder.rotation.x = -0.7;
+    ch.armL.elbow.rotation.x = -0.5;
     ch.group.position.set(POOL.x + 1.35, 0, POOL.z - 1.35);
     ch.group.rotation.y = Math.atan2(POOL.x - (POOL.x + 1.35), POOL.z - (POOL.z - 1.35));
     ch.seatIndex = -3;
@@ -1337,13 +2038,15 @@ export class BotecoWorld {
     for (const ch of all) {
       const t = this.time + ch.phase;
       if (!ch.busy && !ch.slumped) {
-        ch.upper.position.y = 0.5 + Math.sin(t * 1.7) * 0.012;
+        ch.upper.position.y = (ch.baseUpperY ?? 0.5) + Math.sin(t * 1.7) * 0.012;
         ch.head.rotation.y = Math.sin(t * 0.55) * 0.16;
         ch.head.rotation.x = -0.08; // rosto levantado pra câmera/jogador
-        ch.armL.shoulder.rotation.x = -0.52 + Math.sin(t * 1.7) * 0.045;
-        ch.armR.shoulder.rotation.x = -0.52 + Math.cos(t * 1.45) * 0.045;
+        const restL = ch === this.poolOpponent ? -0.7 : -0.52;
+        const restR = ch === this.poolOpponent ? -0.85 : -0.52;
+        ch.armL.shoulder.rotation.x = restL + Math.sin(t * 1.7) * 0.045;
+        ch.armR.shoulder.rotation.x = restR + Math.cos(t * 1.45) * 0.045;
       } else if (ch.slumped) {
-        ch.upper.position.y = 0.5 + Math.sin(t * 0.9) * 0.008; // respiração de sono
+        ch.upper.position.y = (ch.baseUpperY ?? 0.5) + Math.sin(t * 0.9) * 0.008; // respiração de sono
         ch.zzzT -= dt;
         if (ch.zzzT <= 0) {
           ch.zzzT = 1.4;
@@ -1386,7 +2089,7 @@ export class BotecoWorld {
   _showSpeech(entry) {
     const { ch, text } = entry;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: speechTexture(text), transparent: true, depthWrite: false,
+      map: speechTexture(text), transparent: true, depthWrite: false, toneMapped: false,
     }));
     const headPos = new THREE.Vector3();
     ch.head.getWorldPosition(headPos);
@@ -1457,7 +2160,7 @@ export class BotecoWorld {
     if (!this._emoteTex) this._emoteTex = {};
     if (!this._emoteTex[key]) this._emoteTex[key] = emoteTexture(key);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this._emoteTex[key], transparent: true, depthWrite: false,
+      map: this._emoteTex[key], transparent: true, depthWrite: false, toneMapped: false,
     }));
     sprite.position.copy(pos);
     sprite.scale.set(size, size, 1);
@@ -1498,15 +2201,27 @@ export class BotecoWorld {
   // ---------- cartas ----------
   _makeCardMesh(card, faceDown = false) {
     const group = new THREE.Group();
-    const w = 0.155, h = 0.232;
+    const w = 0.155, h = 0.232, th = 0.0048; // espessura real de carta
     const key = `${card.rank}|${card.suit}|${card.special || ''}`;
     if (!this._faceTexCache.has(key)) this._faceTexCache.set(key, cardFaceTexture(card));
+    // miolo (borda do papelão) projeta a sombra; faces laminadas com
+    // clearcoat pegam o reflexo da luminária ao virar
+    const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, th),
+      this._mat(0xf5efdd, 0.85));
+    core.castShadow = true;
+    group.add(core);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-      new THREE.MeshStandardMaterial({ map: this._faceTexCache.get(key), roughness: 0.55 }));
-    face.position.z = 0.0016;
+      new THREE.MeshPhysicalMaterial({
+        map: this._faceTexCache.get(key), roughness: 0.42,
+        clearcoat: 0.4, clearcoatRoughness: 0.35, envMapIntensity: 0.7,
+      }));
+    face.position.z = th / 2 + 0.0004;
     const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-      new THREE.MeshStandardMaterial({ map: this._backTex, roughness: 0.55 }));
-    back.position.z = -0.0016;
+      new THREE.MeshPhysicalMaterial({
+        map: this._backTex, roughness: 0.42,
+        clearcoat: 0.4, clearcoatRoughness: 0.35, envMapIntensity: 0.7,
+      }));
+    back.position.z = -th / 2 - 0.0004;
     back.rotation.y = Math.PI;
     back.userData.isCardBack = true;
     group.add(face, back);
@@ -1757,9 +2472,7 @@ export class BotecoWorld {
     }
     group.position.copy(base);
     group.rotation.y = yaw;
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xd8ecf5, roughness: 0.1, transparent: true, opacity: 0.45,
-    });
+    const glassMat = this._glassMat(0xd8ecf5, 0.34);
     for (let i = 0; i < count; i++) {
       const row = Math.floor(i / 4), colI = i % 4;
       const cx = (colI - Math.min(count, 4) / 2 + 0.5) * 0.105;
@@ -1767,8 +2480,12 @@ export class BotecoWorld {
       const cup = new THREE.Group();
       cup.position.set(cx, 0, cz);
       group.add(cup);
-      this._cyl(cup, 0.04, 0.032, 0.1, glassMat, 0, 0.05, 0, 12);
-      const liquid = this._cyl(cup, 0.035, 0.029, 0.062, this._mat(0xf0a832, 0.25), 0, 0.036, 0, 12);
+      this._cyl(cup, 0.04, 0.032, 0.1, glassMat, 0, 0.05, 0, 16);
+      const liquid = this._cyl(cup, 0.035, 0.029, 0.062,
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf0a832, roughness: 0.15, transparent: true, opacity: 0.94,
+          clearcoat: 0.6, envMapIntensity: 0.8,
+        }), 0, 0.036, 0, 16);
       liquid.scale.y = 0.01;
       this._cyl(cup, 0.038, 0.038, 0.02, this._mat(0xfff6e0, 0.9), 0, 0.072, 0, 12).visible = false;
       const foam = cup.children[2];
@@ -1789,37 +2506,73 @@ export class BotecoWorld {
   _buildPoolTable() {
     const g = new THREE.Group(); g.position.set(POOL.x, 0, POOL.z); this.scene.add(g);
     this.poolGroup = g;
-    const woodTex = woodTexture('#8a5a34', '#5f3c20');
-    woodTex.repeat.set(3, 1);
-    const wood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb98a5e, roughness: 0.55 });
-    const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6e4a2a, roughness: 0.65 });
+    // Madeira nobre envernizada (veios + normal + roughness do verniz
+    // gasto + clearcoat): é o reflexo da luminária correndo na tabela.
+    const poolWoodSet = this._repeatMaps(woodMaps('#8a5a34', '#5f3c20'), 3, 1);
+    const wood = new THREE.MeshPhysicalMaterial({
+      ...poolWoodSet, color: 0xc79a68, roughness: 1,
+      clearcoat: 0.9, clearcoatRoughness: 0.24, envMapIntensity: 1.05,
+    });
+    const woodDark = new THREE.MeshPhysicalMaterial({
+      ...poolWoodSet, color: 0x8a6238, roughness: 1,
+      clearcoat: 0.7, clearcoatRoughness: 0.32, envMapIntensity: 0.9,
+    });
     this.poolWoodMat = wood; this.poolWoodDarkMat = woodDark;
-    const feltTex = feltTexture();
-    feltTex.repeat.set(5, 10);
-    this.poolFeltMat = new THREE.MeshStandardMaterial({
-      map: feltTex, color: 0x1e7a4a, roughness: 0.98 });
+    const feltSet = this._repeatMaps(feltMaps(), 5, 10);
+    this.poolFeltMat = new THREE.MeshPhysicalMaterial({
+      ...feltSet, color: 0x17603a, roughness: 1,
+      sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xa8e0c0),
+      envMapIntensity: 0.3,
+    });
     // corpo + pernas
     this._box(g, POOL.w + 0.34, 0.24, POOL.l + 0.34, wood, 0, POOL.topY - 0.16, 0).castShadow = true;
     // avental com friso + gaveta de bolas
     this._box(g, POOL.w + 0.38, 0.045, POOL.l + 0.38, woodDark, 0, POOL.topY - 0.30, 0);
     this._box(g, 0.52, 0.13, 0.03, woodDark, 0, POOL.topY - 0.17, POOL.l / 2 + 0.185);
     this._sph(g, 0.022, this._mat(0xc9a15e, 0.35, { metalness: 0.6 }), 0, POOL.topY - 0.17, POOL.l / 2 + 0.21, 10);
+    // pernas torneadas (lathe) com pé e colar
+    const legProfile = [
+      [0.085, 0], [0.11, 0.03], [0.075, 0.09], [0.062, 0.22], [0.085, 0.32],
+      [0.065, 0.42], [0.1, 0.5], [0.11, 0.54],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const legGeo = new THREE.LatheGeometry(legProfile, 20);
     for (const [lx, lz] of [[-0.55, -1.05], [0.55, -1.05], [-0.55, 1.05], [0.55, 1.05]]) {
-      const leg = this._cyl(g, 0.085, 0.065, POOL.topY - 0.30, woodDark, lx, (POOL.topY - 0.30) / 2 + 0.03, lz, 12);
-      leg.castShadow = true;
-      this._cyl(g, 0.11, 0.13, 0.06, wood, lx, 0.03, lz, 12); // pé
-      this._cyl(g, 0.105, 0.105, 0.05, wood, lx, POOL.topY - 0.34, lz, 12); // colar
+      const leg = new THREE.Mesh(legGeo, woodDark);
+      leg.position.set(lx, 0, lz);
+      leg.castShadow = true; leg.receiveShadow = true;
+      g.add(leg);
     }
+    this._contact(g, 0, 0.012, 0, 1.15, 1.65, 0.6);
     // travessas inferiores
     this._box(g, 0.07, 0.09, 2.1, woodDark, -0.55, 0.16, 0);
     this._box(g, 0.07, 0.09, 2.1, woodDark, 0.55, 0.16, 0);
     const felt = this._box(g, POOL.w, 0.05, POOL.l, this.poolFeltMat, 0, POOL.topY - 0.025, 0);
     felt.receiveShadow = true;
+    // marcações clássicas: linha de saída (head string), D e ponto do rack
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: 0xf2f7ee, transparent: true, opacity: 0.34, depthWrite: false });
+    const headLine = new THREE.Mesh(new THREE.PlaneGeometry(POOL.w, 0.006), lineMat);
+    headLine.rotation.x = -Math.PI / 2;
+    headLine.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
+    headLine.renderOrder = 3; g.add(headLine);
+    const dArc = new THREE.Mesh(new THREE.RingGeometry(0.155, 0.161, 40, 1, 0, Math.PI), lineMat);
+    dArc.rotation.x = -Math.PI / 2; dArc.rotation.z = Math.PI;
+    dArc.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
+    dArc.renderOrder = 3; g.add(dArc);
+    for (const [mx, mz] of [[0, -POOL.l * 0.25], [0, 0], [0, POOL.l * 0.25]]) {
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.008, 16), lineMat);
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.set(mx, POOL.topY + 0.0016, mz);
+      dot.renderOrder = 3; g.add(dot);
+    }
     // tabelas (cushions) em segmentos com bocas abertas nas caçapas:
     // a face interna fica exatamente na borda do feltro = limite físico.
-    const cushTex = feltTexture();
-    cushTex.repeat.set(8, 1);
-    const cushMat = new THREE.MeshStandardMaterial({ map: cushTex, color: 0x17603a, roughness: 0.95 });
+    const cushSet = this._repeatMaps(feltMaps(), 8, 1);
+    const cushMat = new THREE.MeshPhysicalMaterial({
+      ...cushSet, color: 0x14532f, roughness: 1,
+      sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xa8e0c0),
+      envMapIntensity: 0.35,
+    });
     this.poolCushMat = cushMat;
     const cw = 0.075, ch = 0.075, S = POOL_SCALE;
     const mouth = 23 * S; // meia-boca da caçapa em metros (23 un. lógicas)
@@ -1837,48 +2590,107 @@ export class BotecoWorld {
       this._box(g, 0.17, 0.1, POOL.l + 0.34, wood, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.01, 0);
       this._box(g, POOL.w + 0.43, 0.1, 0.17, wood, 0, POOL.topY + 0.01, sgn * (POOL.l / 2 + 0.13));
     }
-    // caçapas sobre os centros físicos (cantos e meios do feltro)
-    const pocketMat = this._mat(0x0d0d10, 0.9);
-    const rimMat = this._mat(0xc9a15e, 0.35, { metalness: 0.6 });
+    // caçapas sobre os centros físicos (cantos e meios do feltro):
+    // boca de couro, rede afunilando e aro metálico com brilho
+    const pocketLeather = new THREE.MeshPhysicalMaterial({
+      ...leatherMaps(), color: 0x2a180a, roughness: 1,
+      clearcoat: 0.15, clearcoatRoughness: 0.6, envMapIntensity: 0.3,
+      side: THREE.DoubleSide,
+    });
+    const pocketMat = this._mat(0x0d0d10, 0.95);
+    const rimMat = this._mat(0xc9a15e, 0.26, { metalness: 0.88, envMapIntensity: 1.35 });
     this.poolRimMat = rimMat;
+    const netMat = new THREE.MeshBasicMaterial({
+      color: 0xd8cdb4, wireframe: true, transparent: true, opacity: 0.5 });
     for (const [px, pz] of [
       [-POOL.w / 2, -POOL.l / 2], [POOL.w / 2, -POOL.l / 2],
       [-POOL.w / 2, 0], [POOL.w / 2, 0],
       [-POOL.w / 2, POOL.l / 2], [POOL.w / 2, POOL.l / 2],
     ]) {
-      this._cyl(g, 0.062, 0.04, 0.16, pocketMat, px, POOL.topY - 0.05, pz, 18);
-      const inner = this._cyl(g, 0.052, 0.052, 0.012, this._mat(0x050505, 1), px, POOL.topY - 0.115, pz, 18);
+      // garganta escura profunda
+      const throat = this._cyl(g, 0.06, 0.038, 0.17, pocketMat, px, POOL.topY - 0.055, pz, 20);
+      throat.material = pocketMat;
+      const inner = this._cyl(g, 0.04, 0.04, 0.012, this._mat(0x030303, 1), px, POOL.topY - 0.135, pz, 18);
       inner.receiveShadow = false;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 8, 22), rimMat);
+      // rede visível dentro da garganta
+      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.032, 0.13, 9, 4, true), netMat);
+      net.position.set(px, POOL.topY - 0.06, pz);
+      g.add(net);
+      // lábio de couro ao redor da boca
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.015, 10, 24), pocketLeather);
+      lip.rotation.x = Math.PI / 2;
+      lip.position.set(px, POOL.topY + 0.018, pz);
+      lip.castShadow = true; lip.receiveShadow = true;
+      g.add(lip);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.008, 8, 26), rimMat);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(px, POOL.topY + 0.028, pz);
+      rim.position.set(px, POOL.topY + 0.032, pz);
       g.add(rim);
     }
-    // luminária principal sobre a mesa (3 cúpulas)
-    const shadeMat = this._mat(0x1f6e4a, 0.4, { metalness: 0.35 });
-    this._cyl(g, 0.014, 0.014, 1.0, this._mat(0x222222), 0, POOL.topY + 1.85, 0, 6);
-    this._box(g, 0.05, 0.04, 1.5, this._mat(0x2a2e35, 0.5), 0, POOL.topY + 1.38, 0);
+    // luminária principal sobre a mesa (3 cúpulas de metal esmaltado)
+    const shadeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f4a2e, roughness: 0.36, metalness: 0.2,
+      clearcoat: 0.55, clearcoatRoughness: 0.42, envMapIntensity: 0.25,
+      side: THREE.DoubleSide,
+    });
+    const shadeInMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2d8, roughness: 0.5, emissive: 0xffd9a0, emissiveIntensity: 0.4,
+      side: THREE.BackSide,
+    });
+    const brassMat = this._mat(0xc9a15e, 0.28, { metalness: 0.88, envMapIntensity: 1.35 });
+    this._cyl(g, 0.014, 0.014, 1.0, this._mat(0x222222, 0.6, { metalness: 0.6 }), 0, POOL.topY + 1.85, 0, 6);
+    this._box(g, 0.05, 0.04, 1.5, brassMat, 0, POOL.topY + 1.38, 0);
     for (const lz of [-0.68, 0, 0.68]) {
-      this._cyl(g, 0.012, 0.012, 0.14, this._mat(0x222222), 0, POOL.topY + 1.31, lz, 6);
-      this._cyl(g, 0.045, 0.155, 0.15, shadeMat, 0, POOL.topY + 1.18, lz, 20);
-      this._sph(g, 0.038, new THREE.MeshBasicMaterial({ color: 0xffe2b0 }), 0, POOL.topY + 1.11, lz, 12);
+      this._cyl(g, 0.011, 0.011, 0.14, brassMat, 0, POOL.topY + 1.31, lz, 8);
+      const shadeGeo = new THREE.CylinderGeometry(0.045, 0.16, 0.16, 26, 1, true);
+      const shade = new THREE.Mesh(shadeGeo, shadeMat);
+      shade.position.set(0, POOL.topY + 1.18, lz); g.add(shade);
+      const shadeIn = new THREE.Mesh(shadeGeo, shadeInMat);
+      shadeIn.position.copy(shade.position); shadeIn.scale.setScalar(0.98); g.add(shadeIn);
+      const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.009, 8, 30), brassMat);
+      rimT.rotation.x = Math.PI / 2;
+      rimT.position.set(0, POOL.topY + 1.1, lz); g.add(rimT);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+      bulbMat.color.multiplyScalar(2.0);
+      this._sph(g, 0.04, bulbMat, 0, POOL.topY + 1.12, lz, 16);
     }
-    // marcadores (diamantes) nas tabelas
-    const sightMat = new THREE.MeshBasicMaterial({ color: 0xf2e3c6 });
+    // marcadores (diamantes de madrepérola) embutidos nas tabelas
+    const sightMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf6ecd8, roughness: 0.18, metalness: 0.1,
+      clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.0,
+      emissive: 0x443a22, emissiveIntensity: 0.12,
+    });
     for (let i = 1; i <= 3; i++) {
       for (const sgn of [-1, 1]) {
         const z = -POOL.l / 2 + (i * POOL.l) / 4;
-        const d1 = this._box(g, 0.035, 0.012, 0.035, sightMat, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.065, z);
+        const d1 = this._box(g, 0.04, 0.014, 0.04, sightMat, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.065, z);
         d1.rotation.y = Math.PI / 4;
+      }
+      for (const sgn of [-1, 1]) {
+        const x = -POOL.w / 2 + (i * POOL.w) / 4;
+        const d2 = this._box(g, 0.04, 0.014, 0.04, sightMat, x, POOL.topY + 0.065, sgn * (POOL.l / 2 + 0.13));
+        d2.rotation.y = Math.PI / 4;
       }
     }
     // taco (cue): ponta na origem local, eixo +z = direção da tacada
     this.cue = new THREE.Group();
-    const cueMat = this._mat(0xd9b48f, 0.5);
+    const cueMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd9b48f, roughness: 0.32, clearcoat: 0.9,
+      clearcoatRoughness: 0.22, envMapIntensity: 1.0,
+    });
     this.cueShaftMat = cueMat;
     const shaft = this._cyl(this.cue, 0.0105, 0.016, 1.03, cueMat, 0, 0, -0.545, 10);
     shaft.rotation.x = Math.PI / 2;
-    this.cueButtMat = this._mat(0x4a2e5e, 0.6);
+    this.cueButtMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4a2e5e, roughness: 0.38, clearcoat: 0.85,
+      clearcoatRoughness: 0.25, envMapIntensity: 1.0,
+    });
+    // anéis decorativos do cabo
+    for (const rz of [-1.08, -1.44]) {
+      const ring = this._cyl(this.cue, 0.0195, 0.0195, 0.016,
+        this._mat(0xc9a15e, 0.28, { metalness: 0.85, envMapIntensity: 1.3 }), 0, 0, rz, 14);
+      ring.rotation.x = Math.PI / 2;
+    }
     const butt = this._cyl(this.cue, 0.017, 0.021, 0.4, this.cueButtMat, 0, 0, -1.26, 10);
     butt.rotation.x = Math.PI / 2;
     const ferrule = this._cyl(this.cue, 0.0105, 0.0105, 0.022, this._mat(0xf2ead8, 0.4), 0, 0, -0.018, 10);
@@ -1902,14 +2714,16 @@ export class BotecoWorld {
     // Bola fantasma: esfera do tamanho REAL da branca, translúcida, com
     // anel no feltro — inconfundível mesmo longe, na câmera de tacada.
     this.ghostGroup = new THREE.Group();
-    const ghostSphere = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.45, depthWrite: false }));
+    const ghostMat = new THREE.MeshBasicMaterial({
+      color: 0xffe14d, transparent: true, opacity: 0.45, depthWrite: false });
+    ghostMat.color.multiplyScalar(1.3);
+    const ghostSphere = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), ghostMat);
     ghostSphere.renderOrder = 24;
     const ghostWire = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.01, 12, 8),
       new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.55, wireframe: true, depthWrite: false }));
     ghostWire.renderOrder = 25;
     this.ghostRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.22, 0.0042, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, depthWrite: false }));
+      (() => { const m = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.ghostRing.rotation.x = Math.PI / 2;
     this.ghostRing.position.y = -BALL_R + 0.006;
     this.ghostRing.renderOrder = 23;
@@ -1924,15 +2738,17 @@ export class BotecoWorld {
     this.scene.add(this.contactMarker);
     // Anel de destaque sob a primeira bola atingida.
     this.targetRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.45, 0.0048, 8, 44),
-      new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }));
+      (() => { const m = new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.targetRing.rotation.x = Math.PI / 2;
     this.targetRing.renderOrder = 23;
     this.targetRing.visible = false;
     this.scene.add(this.targetRing);
     // Anel na origem (centro da branca) e no fim da linha (tabela/caçapa).
     const mkRing = (r, color) => {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0038, 8, 36),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }));
+      const ringMat = new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 0.9, depthWrite: false });
+      ringMat.color.multiplyScalar(1.3);
+      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0038, 8, 36), ringMat);
       m.rotation.x = Math.PI / 2;
       m.renderOrder = 23;
       m.visible = false;
@@ -1943,7 +2759,7 @@ export class BotecoWorld {
     this.endRing = mkRing(BALL_R * 0.85, 0xffd21f);
     // Ponta de seta da direção do alvo (cone achatado sobre o feltro).
     this.targetArrow = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.055, 16),
-      new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }));
+      (() => { const m = new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.targetArrow.scale.y = 1;
     this.targetArrow.renderOrder = 24;
     this.targetArrow.visible = false;
@@ -1990,9 +2806,11 @@ export class BotecoWorld {
       }
       geo.setIndex(idx);
       geo.setDrawRange(0, 0);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      const mat = new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
-      }));
+      });
+      if (order > 20) mat.color.multiplyScalar(1.3); // faixa principal em HDR
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
       mesh.visible = false;
@@ -2054,25 +2872,36 @@ export class BotecoWorld {
   poolSetup(balls) {
     for (const entry of this.poolBalls.values()) {
       this.scene.remove(entry.mesh);
+      if (entry.contact) {
+        this.scene.remove(entry.contact);
+        entry.contact.geometry.dispose();
+        entry.contact.material.dispose();
+      }
       entry.mesh.geometry.dispose();
       if (entry.mesh.material.map) entry.mesh.material.map.dispose();
       entry.mesh.material.dispose();
     }
     this.poolBalls.clear();
     for (const ball of balls || []) {
-      if (!this._envTex) this._envTex = envCubeTexture();
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20),
+      // resina fenólica polida: clearcoat alto reflete luminária/ambiente
+      // (environment map procedural da cena), numeração nítida 512px
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 36, 24),
         new THREE.MeshPhysicalMaterial({
-          map: ballTexture(ball.id), roughness: 0.12, metalness: 0.0,
-          clearcoat: 0.65, clearcoatRoughness: 0.18,
-          envMap: this._envTex, envMapIntensity: this._envIntensity ?? 0.55,
+          map: ballTexture(ball.id), roughness: 0.09, metalness: 0.0,
+          clearcoat: 1, clearcoatRoughness: 0.07,
+          envMapIntensity: this._envIntensity ?? 0.95,
         }));
       mesh.castShadow = true;
       mesh.position.copy(this._poolTo3D(ball.x, ball.y));
       mesh.visible = !ball.pocketed;
       this.scene.add(mesh);
+      // sombra de contato suave que acompanha a bola (endurece o contato
+      // mesmo com a sombra do spot macia; some na caçapa)
+      const contact = this._contact(this.scene, mesh.position.x, POOL.topY + 0.002,
+        mesh.position.z, BALL_R * 1.45, BALL_R * 1.45, 0.52);
+      contact.visible = !ball.pocketed;
       this.poolBalls.set(ball.id, {
-        mesh, vx: ball.vx || 0, vy: ball.vy || 0,
+        mesh, contact, vx: ball.vx || 0, vy: ball.vy || 0,
         wx: ball.wx || 0, wy: ball.wy || 0, wz: ball.wz || 0,
         pocketed: !!ball.pocketed,
       });
@@ -2087,6 +2916,7 @@ export class BotecoWorld {
       entry.wx = ball.wx || 0; entry.wy = ball.wy || 0; entry.wz = ball.wz || 0;
       if (ball.pocketed && !entry.pocketed) {
         entry.pocketed = true;
+        if (entry.contact) entry.contact.visible = false;
         const mesh = entry.mesh;
         const y0 = mesh.position.y;
         this._tween(0.4, (k) => {
@@ -2098,6 +2928,11 @@ export class BotecoWorld {
         entry.mesh.visible = true;
         entry.mesh.scale.setScalar(1);
         entry.mesh.position.copy(this._poolTo3D(ball.x, ball.y));
+        if (entry.contact) {
+          entry.contact.visible = true;
+          entry.contact.position.x = entry.mesh.position.x;
+          entry.contact.position.z = entry.mesh.position.z;
+        }
       }
     }
   }
@@ -2262,6 +3097,12 @@ export class BotecoWorld {
         for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
       }
     });
+    if (this.composer) {
+      for (const pass of this.composer.passes) pass.dispose?.();
+      this.composer.renderTarget1.dispose();
+      this.composer.renderTarget2.dispose();
+    }
+    if (this._envRT) this._envRT.dispose();
     this.renderer.dispose();
   }
 }

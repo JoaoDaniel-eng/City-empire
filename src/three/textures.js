@@ -1,5 +1,8 @@
 // Texturas desenhadas por canvas — nenhum arquivo externo.
 // Identidade visual própria do Capotou! (nada de outro jogo).
+// v1.4.0 (pacote gráfico): conjuntos PBR procedurais (cor + normal +
+// roughness) gerados em código — técnica adaptada do Claude of Duty
+// (tudo procedural, MIT), reimplementada aqui sem copiar código dele.
 import * as THREE from 'three';
 
 function canvas(w, h) {
@@ -10,8 +13,110 @@ function canvas(w, h) {
 function tex(c, { srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
+}
+// Ruído determinístico (mesma textura a cada abertura, sem Math.random).
+function hashNoise(x, y, seed = 0) {
+  let h = (x * 374761393 + y * 668265263 + seed * 974634211) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+// Normal map procedural a partir de uma função de altura h(u,v)->0..1
+// (Sobel com wrap, pra repetir sem emenda).
+export function normalFromHeight(size, heightFn, strength = 2.2) {
+  const [c, x] = canvas(size, size);
+  const img = x.createImageData(size, size);
+  const hAt = (i, j) => heightFn(((i % size) + size) % size / size, ((j % size) + size) % size / size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const dx = (hAt(i + 1, j) - hAt(i - 1, j)) * strength;
+    const dy = (hAt(i, j + 1) - hAt(i, j - 1)) * strength;
+    const inv = 1 / Math.hypot(dx, dy, 1);
+    const o = (j * size + i) * 4;
+    img.data[o] = (-dx * inv * 0.5 + 0.5) * 255;
+    img.data[o + 1] = (dy * inv * 0.5 + 0.5) * 255;
+    img.data[o + 2] = (inv * 0.5 + 0.5) * 255;
+    img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = tex(c, { srgb: false });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// Roughness map procedural (cinza: claro = áspero, escuro = brilhante).
+export function roughnessFromFn(size, fn) {
+  const [c, x] = canvas(size, size);
+  const img = x.createImageData(size, size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const v = Math.max(0, Math.min(1, fn(i / size, j / size))) * 255;
+    const o = (j * size + i) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = v;
+    img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = tex(c, { srgb: false });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// Sombra de contato suave (disco radial) — AO "baked" barato sob mesa,
+// bolas, cadeiras e balcão, em todas as qualidades.
+let _contactTex = null;
+export function contactShadowTexture() {
+  if (_contactTex) return _contactTex;
+  const [c, x] = canvas(128, 128);
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,0.85)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  _contactTex = tex(c, { srgb: false });
+  return _contactTex;
+}
+// Tecido genérico (camisa/calça): trama fina em cinza, tingido pela cor
+// do material. Normal leve pra luz rasante revelar a trama.
+let _fabricTex = null, _fabricNormal = null;
+export function fabricMaps() {
+  if (!_fabricTex) {
+    const [c, x] = canvas(128, 128);
+    x.fillStyle = '#e8e8e8'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 128; i += 2) {
+      x.fillStyle = i % 4 === 0 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.10)';
+      x.fillRect(i, 0, 1, 128); x.fillRect(0, i, 128, 1);
+    }
+    for (let i = 0; i < 500; i++) {
+      x.fillStyle = i % 2 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)';
+      x.fillRect((i * 37) % 128, (i * 61) % 128, 3, 1);
+    }
+    _fabricTex = tex(c);
+    _fabricTex.wrapS = _fabricTex.wrapT = THREE.RepeatWrapping;
+    _fabricTex.repeat.set(3, 3);
+    _fabricNormal = normalFromHeight(128,
+      (u, v) => 0.5 + 0.5 * Math.sin(u * Math.PI * 64) * Math.sin(v * Math.PI * 64), 0.7);
+    _fabricNormal.repeat.set(3, 3);
+  }
+  return { map: _fabricTex, normalMap: _fabricNormal };
+}
+// Couro (caçapas, banquinhos): grão irregular + brilho gasto nas bordas.
+let _leatherMaps = null;
+export function leatherMaps() {
+  if (!_leatherMaps) {
+    const [c, x] = canvas(256, 256);
+    x.fillStyle = '#f0e6da'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      const px = (i * 73) % 256, py = (i * 149) % 256, r = 2 + (i % 4);
+      x.fillStyle = i % 3 ? 'rgba(90,60,35,0.13)' : 'rgba(255,255,255,0.16)';
+      x.beginPath(); x.ellipse(px, py, r * 1.5, r, (i % 7) * 0.4, 0, 7); x.fill();
+    }
+    const map = tex(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const normalMap = normalFromHeight(128,
+      (u, v) => hashNoise(Math.floor(u * 42), Math.floor(v * 42), 7) * 0.6
+        + hashNoise(Math.floor(u * 110), Math.floor(v * 110), 3) * 0.4, 1.1);
+    const roughnessMap = roughnessFromFn(128,
+      (u, v) => 0.55 + hashNoise(Math.floor(u * 30), Math.floor(v * 30), 11) * 0.35);
+    _leatherMaps = { map, normalMap, roughnessMap };
+  }
+  return _leatherMaps;
 }
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -59,7 +164,13 @@ export function cardFaceTexture(card) {
   const special = card.special ? String(card.special).toLowerCase() : null;
   // fundo
   x.fillStyle = '#fffdf5'; roundRect(x, 2, 2, 252, 380, 22); x.fill();
+  for (let i = 0; i < 700; i++) {
+    x.fillStyle = i % 2 ? 'rgba(150,130,90,0.05)' : 'rgba(255,255,255,0.5)';
+    x.fillRect((i * 37) % 256, (i * 61) % 384, 2, 1);
+  }
   x.strokeStyle = '#d8d2c2'; x.lineWidth = 3; roundRect(x, 4, 4, 248, 376, 20); x.stroke();
+  x.strokeStyle = 'rgba(180,150,90,0.55)'; x.lineWidth = 2;
+  roundRect(x, 13, 13, 230, 358, 15); x.stroke();
 
   if (special) {
     const art = SPECIAL_ART[special] || { label: special.toUpperCase(), color: '#5a3d99', accent: '#f4c542' };
@@ -238,9 +349,15 @@ export function cardBackTexture(style = 'classico') {
       x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 192, 384); x.stroke();
       x.beginPath(); x.moveTo(i * 32 + 192, 0); x.lineTo(i * 32, 384); x.stroke();
     }
-    x.fillStyle = '#fff6e0'; x.beginPath(); x.arc(128, 192, 52, 0, 7); x.fill();
-    x.fillStyle = '#a81f2d'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center';
-    x.fillText('C!', 128, 204);
+    x.strokeStyle = '#f4c542'; x.lineWidth = 4;
+    roundRect(x, 24, 24, 208, 336, 12); x.stroke();
+    x.fillStyle = '#fff6e0'; x.beginPath(); x.arc(128, 192, 54, 0, 7); x.fill();
+    x.strokeStyle = '#f4c542'; x.lineWidth = 4;
+    x.beginPath(); x.arc(128, 192, 54, 0, 7); x.stroke();
+    x.fillStyle = '#a81f2d'; x.font = '900 34px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText('C!', 128, 196);
+    x.font = '800 15px system-ui, sans-serif';
+    x.fillText('BOTECO', 128, 222);
   } else {
     throw new Error(`verso de carta desconhecido: ${style}`);
   }
@@ -249,7 +366,10 @@ export function cardBackTexture(style = 'classico') {
 }
 
 // ---------- Rosto ----------
+const _faceCache = new Map();
 export function faceTexture(member) {
+  const faceKey = member.id || member.name;
+  if (_faceCache.has(faceKey)) return _faceCache.get(faceKey);
   const [c, x] = canvas(256, 256);
   x.clearRect(0, 0, 256, 256);
   const ink = '#26201c';
@@ -299,62 +419,147 @@ export function faceTexture(member) {
     x.beginPath(); x.moveTo(48, 108); x.lineTo(22, 100); x.stroke();
     x.beginPath(); x.moveTo(208, 108); x.lineTo(234, 100); x.stroke();
   }
+  // sardas/manchinhas próprias de cada frequentador (determinístico pelo id)
+  const seed = [...String(member.id || member.name || 'x')].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  x.fillStyle = 'rgba(120,70,40,0.4)';
+  for (let i = 0; i < 14; i++) {
+    const fx = 78 + ((seed * (i + 3) * 37) % 100);
+    const fy = 142 + ((seed * (i + 5) * 23) % 26);
+    x.beginPath(); x.arc(fx, fy, 1.8, 0, 7); x.fill();
+  }
+  if (member.glasses) {
+    x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 5; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(62, 140); x.lineTo(92, 104); x.stroke();
+    x.beginPath(); x.moveTo(150, 140); x.lineTo(180, 104); x.stroke();
+  }
   const t = tex(c);
+  _faceCache.set(faceKey, t);
   return t;
 }
 
 // ---------- Ambiente ----------
-export function floorTexture() {
+export function floorMaps() {
   const [c, x] = canvas(512, 512);
   x.fillStyle = '#8a5a34'; x.fillRect(0, 0, 512, 512);
   const rows = 6;
   for (let r = 0; r < rows; r++) {
     const y = (r * 512) / rows;
-    const tone = ['#96653c', '#7e512c', '#8f5f36', '#85562f'][r % 4];
-    x.fillStyle = tone; x.fillRect(0, y, 512, 512 / rows - 3);
-    x.strokeStyle = 'rgba(60,35,15,0.16)'; x.lineWidth = 2;
-    for (let i = 0; i < 7; i++) {
-      const gy = y + 10 + ((r * 37 + i * 53) % 60);
+    const tone = ['#9c6a3e', '#7e512c', '#96653c', '#85562f'][r % 4];
+    const grad = x.createLinearGradient(0, y, 0, y + 512 / rows);
+    grad.addColorStop(0, tone); grad.addColorStop(1, '#6e4525');
+    x.fillStyle = grad; x.fillRect(0, y, 512, 512 / rows - 3);
+    // veios longos com variação e nós ocasionais
+    for (let i = 0; i < 16; i++) {
+      const gy = y + 4 + ((r * 37 + i * 29) % 76);
+      x.strokeStyle = i % 4 === 0 ? 'rgba(46,26,10,0.4)' : 'rgba(60,35,15,0.18)';
+      x.lineWidth = i % 4 === 0 ? 2.4 : 1.3;
       x.beginPath(); x.moveTo(0, gy);
-      x.bezierCurveTo(150, gy + 4, 340, gy - 4, 512, gy + 2); x.stroke();
+      x.bezierCurveTo(150, gy + 5, 340, gy - 5, 512, gy + 2); x.stroke();
     }
-    x.fillStyle = 'rgba(40,22,8,0.8)';
+    if (r % 2 === 0) {
+      const kx = (r * 197 + 90) % 512, ky = y + 42;
+      x.strokeStyle = 'rgba(46,26,10,0.55)';
+      for (let rr = 3; rr < 14; rr += 3) {
+        x.beginPath(); x.ellipse(kx, ky, rr * 1.7, rr, 0.2, 0, 7); x.stroke();
+      }
+    }
+    // desgaste: manchas claras de uso + junta escura entre tábuas
+    for (let i = 0; i < 26; i++) {
+      x.fillStyle = 'rgba(255,226,180,0.05)';
+      x.beginPath();
+      x.ellipse((i * 83 + r * 41) % 512, y + ((i * 31) % 78), 26, 5, 0, 0, 7); x.fill();
+    }
+    x.fillStyle = 'rgba(30,17,6,0.9)';
     x.fillRect((r * 197) % 512, y, 4, 512 / rows - 3);
+    x.fillRect(0, y + 512 / rows - 3, 512, 3);
   }
-  const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 3);
-  return t;
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(4, 3);
+  const normalMap = normalFromHeight(256, (u, v) => {
+    const row = Math.floor(v * 6);
+    const grain = Math.sin((v * 512 + Math.sin(u * 22 + row * 3) * 3) * 0.55) * 0.12;
+    const joint = (v * 6) % 1 > 0.965 ? -0.9 : 0;
+    return 0.5 + grain + joint + hashNoise(Math.floor(u * 90), Math.floor(v * 90), 5) * 0.08;
+  }, 1.6);
+  normalMap.repeat.set(4, 3);
+  const roughnessMap = roughnessFromFn(256, (u, v) =>
+    0.42 + hashNoise(Math.floor(u * 24), Math.floor(v * 24), 9) * 0.3
+    + (((v * 6) % 1) > 0.96 ? 0.3 : 0));
+  roughnessMap.repeat.set(4, 3);
+  return { map, normalMap, roughnessMap };
 }
+export function floorTexture() { return floorMaps().map; }
 
-export function tileTexture() {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = '#e9f0e8'; x.fillRect(0, 0, 256, 256);
-  const n = 4, s = 256 / n;
+export function tileMaps() {
+  const [c, x] = canvas(512, 512);
+  x.fillStyle = '#cfd8cc'; x.fillRect(0, 0, 512, 512); // rejunte
+  const n = 4, s = 512 / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const cx = i * s + s / 2, cy = j * s + s / 2;
-    x.strokeStyle = '#b9c8ba'; x.lineWidth = 3;
-    x.strokeRect(i * s + 2, j * s + 2, s - 4, s - 4);
-    x.fillStyle = (i + j) % 2 ? '#2e7d5b' : '#2a6ea8';
+    // azulejo esmaltado com leve variação de tom e brilho diagonal
+    const base = (i + j) % 2 ? '#eef4ea' : '#e4efe6';
+    const grad = x.createLinearGradient(i * s, j * s, (i + 1) * s, (j + 1) * s);
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.35, base); grad.addColorStop(1, '#c9d8c8');
+    x.fillStyle = grad;
+    roundRect(x, i * s + 3, j * s + 3, s - 6, s - 6, 7); x.fill();
+    x.strokeStyle = 'rgba(90,120,100,0.35)'; x.lineWidth = 2;
+    roundRect(x, i * s + 12, j * s + 12, s - 24, s - 24, 5); x.stroke();
+    x.fillStyle = (i + j) % 2 ? '#1f7a4d' : '#1d5f9e';
     x.save(); x.translate(cx, cy); x.rotate(Math.PI / 4);
-    x.fillRect(-13, -13, 26, 26); x.restore();
-    x.fillStyle = '#e9f0e8'; x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill();
+    x.fillRect(-24, -24, 48, 48); x.restore();
+    x.fillStyle = '#f4f8f2'; x.beginPath(); x.arc(cx, cy, 11, 0, 7); x.fill();
+    x.fillStyle = (i + j) % 2 ? '#1d5f9e' : '#1f7a4d';
+    x.beginPath(); x.arc(cx, cy, 5.5, 0, 7); x.fill();
+    // cantinhos pintados
+    x.fillStyle = 'rgba(31,122,77,0.75)';
+    for (const [dx, dy] of [[-44, -44], [44, -44], [-44, 44], [44, 44]]) {
+      x.save(); x.translate(cx + dx, cy + dy); x.rotate(Math.PI / 4);
+      x.fillRect(-6, -6, 12, 12); x.restore();
+    }
   }
-  const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const normalMap = normalFromHeight(256, (u, v) => {
+    const gu = (u * 4) % 1, gv = (v * 4) % 1;
+    const grout = (gu < 0.035 || gu > 0.965 || gv < 0.035 || gv > 0.965) ? -1 : 0;
+    return 0.55 + grout + Math.sin(u * 40) * Math.sin(v * 40) * 0.02;
+  }, 2.4);
+  const roughnessMap = roughnessFromFn(128, (u, v) => {
+    const gu = (u * 4) % 1, gv = (v * 4) % 1;
+    return (gu < 0.04 || gu > 0.96 || gv < 0.04 || gv > 0.96) ? 0.95 : 0.16;
+  });
+  return { map, normalMap, roughnessMap };
 }
+export function tileTexture() { return tileMaps().map; }
 
-export function wallTexture() {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = '#e8d9b8'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
-    x.fillStyle = `rgba(${150 + (i * 37) % 60},${115 + (i * 53) % 45},70,0.05)`;
-    x.fillRect((i * 97) % 256, (i * 61) % 256, 5, 5);
+export function wallMaps() {
+  const [c, x] = canvas(512, 512);
+  const grad = x.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#efdfba'); grad.addColorStop(1, '#e0c99c');
+  x.fillStyle = grad; x.fillRect(0, 0, 512, 512);
+  // reboco: manchas grandes suaves + grão fino + marcas de uso perto do chão
+  for (let i = 0; i < 90; i++) {
+    x.fillStyle = `rgba(${168 + (i * 37) % 50},${128 + (i * 53) % 40},78,0.055)`;
+    x.beginPath();
+    x.ellipse((i * 97) % 512, (i * 61) % 512, 30 + (i % 5) * 16, 18 + (i % 4) * 10, i * 0.7, 0, 7);
+    x.fill();
   }
-  const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 2);
-  return t;
+  for (let i = 0; i < 5200; i++) {
+    x.fillStyle = i % 2 ? 'rgba(120,90,50,0.07)' : 'rgba(255,248,225,0.09)';
+    x.fillRect((i * 73) % 512, (i * 149) % 512, 3, 2);
+  }
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(6, 2);
+  const normalMap = normalFromHeight(256, (u, v) =>
+    hashNoise(Math.floor(u * 70), Math.floor(v * 70), 13) * 0.5
+    + hashNoise(Math.floor(u * 18), Math.floor(v * 18), 17) * 0.5, 0.9);
+  normalMap.repeat.set(6, 2);
+  const roughnessMap = roughnessFromFn(128, (u, v) =>
+    0.88 + hashNoise(Math.floor(u * 20), Math.floor(v * 20), 19) * 0.12);
+  roughnessMap.repeat.set(6, 2);
+  return { map, normalMap, roughnessMap };
 }
+export function wallTexture() { return wallMaps().map; }
 
 export function neonTexture() {
   const [c, x] = canvas(1024, 256);
@@ -442,14 +647,27 @@ export function skyTexture() {
 }
 
 export function sandTexture() {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = '#eed9a4'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1600; i++) {
-    x.fillStyle = i % 3 ? 'rgba(190,150,80,0.35)' : 'rgba(255,250,230,0.5)';
-    x.fillRect((i * 71) % 256, (i * 113) % 256, 3, 3);
+  const [c, x] = canvas(512, 512);
+  const grad = x.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, '#f0dcab'); grad.addColorStop(1, '#e6cc92');
+  x.fillStyle = grad; x.fillRect(0, 0, 512, 512);
+  // ondulações suaves da areia + grão fino (sem padrão quadriculado)
+  for (let i = 0; i < 46; i++) {
+    x.strokeStyle = i % 2 ? 'rgba(196,158,92,0.20)' : 'rgba(255,246,220,0.22)';
+    x.lineWidth = 5 + (i % 4) * 2;
+    x.beginPath();
+    for (let px = 0; px <= 512; px += 16) {
+      const py = (i * 47) % 512 + Math.sin(px / 60 + i * 1.3) * 9;
+      if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  for (let i = 0; i < 9000; i++) {
+    x.fillStyle = i % 3 ? 'rgba(190,150,80,0.28)' : 'rgba(255,250,230,0.42)';
+    x.fillRect((i * 71) % 512, (i * 113) % 512, 2, 2);
   }
   const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9);
   return t;
 }
 
@@ -471,24 +689,41 @@ export const BALL_COLORS = [
   '#8b2f2f', '#1c1c22', '#f4c542', '#2a5fa8', '#d23b3b', '#6b3fa0', '#ef7d2a',
   '#1f7a4d', '#8b2f2f',
 ];
+const _ballCache = new Map();
 export function ballTexture(id) {
-  const [c, x] = canvas(256, 128);
+  if (_ballCache.has(id)) return _ballCache.get(id);
+  const [c, x] = canvas(512, 256);
   const col = BALL_COLORS[id] || '#cccccc';
-  x.fillStyle = '#fdfdf8'; x.fillRect(0, 0, 256, 128);
-  if (id > 8) { x.fillStyle = col; x.fillRect(0, 34, 256, 60); }
-  else if (id > 0) { x.fillStyle = col; x.fillRect(0, 0, 256, 128); }
+  x.fillStyle = '#fdfdf8'; x.fillRect(0, 0, 512, 256);
+  if (id > 8) {
+    x.fillStyle = col; x.fillRect(0, 68, 512, 120);
+    x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, 68, 512, 5); x.fillRect(0, 183, 512, 5);
+  } else if (id > 0) {
+    const grad = x.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, col); grad.addColorStop(0.5, col); grad.addColorStop(1, 'rgba(0,0,0,0.22)');
+    x.fillStyle = col; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = grad; x.fillRect(0, 0, 512, 256);
+  }
   if (id > 0) {
-    for (const cx of [64, 192]) {
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(cx, 64, 27, 0, 7); x.fill();
-      x.fillStyle = '#1c1c22'; x.font = '900 34px system-ui, sans-serif';
+    for (const cx of [128, 384]) {
+      x.fillStyle = '#ffffff';
+      x.beginPath(); x.arc(cx, 128, 54, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.18)'; x.lineWidth = 3;
+      x.beginPath(); x.arc(cx, 128, 54, 0, 7); x.stroke();
+      x.fillStyle = '#14141a';
+      x.font = `900 ${id > 9 ? 62 : 72}px system-ui, sans-serif`;
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(String(id), cx, 66);
+      x.fillText(String(id), cx, 132);
     }
   } else {
     x.fillStyle = '#d23b3b';
-    for (const cx of [64, 192]) { x.beginPath(); x.arc(cx, 64, 7, 0, 7); x.fill(); }
+    for (const cx of [128, 384]) { x.beginPath(); x.arc(cx, 128, 13, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(210,59,59,0.5)';
+    for (const cx of [0, 256, 512]) { x.beginPath(); x.arc(cx, 128, 8, 0, 7); x.fill(); }
   }
-  return tex(c);
+  const t = tex(c);
+  _ballCache.set(id, t);
+  return t;
 }
 
 // ---------- Balão de fala ----------
@@ -640,50 +875,90 @@ export function emoteTexture(key) {
 }
 
 // ---------- Feltro de sinuca (tecido) ----------
-export function feltTexture() {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 256, 256);
-  // trama do tecido: linhas finas cruzadas + ruído de fibras
-  for (let i = 0; i < 256; i += 2) {
-    x.fillStyle = `rgba(0,0,0,${0.05 + (i % 4 === 0 ? 0.05 : 0)})`;
-    x.fillRect(i, 0, 1, 256);
-    x.fillRect(0, i, 256, 1);
+let _feltCache = null;
+export function feltMaps() {
+  if (_feltCache) return _feltCache;
+  const [c, x] = canvas(512, 512);
+  x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 512, 512);
+  // trama do tecido: fios cruzados + fibras + desgaste sutil em manchas
+  for (let i = 0; i < 512; i += 2) {
+    x.fillStyle = `rgba(0,0,0,${0.045 + (i % 4 === 0 ? 0.05 : 0)})`;
+    x.fillRect(i, 0, 1, 512);
+    x.fillRect(0, i, 512, 1);
   }
-  for (let i = 0; i < 2600; i++) {
-    const px = (i * 73) % 256, py = (i * 149) % 256;
-    x.fillStyle = i % 2 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)';
-    x.fillRect(px, py, 2, 1);
+  for (let i = 0; i < 9000; i++) {
+    const px = (i * 73) % 512, py = (i * 149) % 512;
+    x.fillStyle = i % 2 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.09)';
+    x.fillRect(px, py, 3, 1);
   }
-  const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  for (let i = 0; i < 34; i++) {
+    x.fillStyle = 'rgba(255,255,255,0.045)';
+    x.beginPath();
+    x.ellipse((i * 113) % 512, (i * 167) % 512, 42 + (i % 4) * 20, 16 + (i % 3) * 9, i * 0.9, 0, 7);
+    x.fill();
+  }
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const normalMap = normalFromHeight(256, (u, v) =>
+    0.5 + 0.32 * Math.sin(u * Math.PI * 128) * Math.sin(v * Math.PI * 128)
+    + hashNoise(Math.floor(u * 160), Math.floor(v * 160), 23) * 0.18, 0.85);
+  const roughnessMap = roughnessFromFn(128, (u, v) =>
+    0.94 + hashNoise(Math.floor(u * 26), Math.floor(v * 26), 29) * 0.06);
+  _feltCache = { map, normalMap, roughnessMap };
+  return _feltCache;
 }
+export function feltTexture() { return feltMaps().map; }
 
 // ---------- Madeira com veios ----------
-export function woodTexture(base = '#8a5a34', dark = '#5f3c20') {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = base; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 46; i++) {
-    const y0 = (i * 37) % 256;
-    x.strokeStyle = i % 3 ? 'rgba(60,36,16,0.35)' : dark;
-    x.lineWidth = 1 + (i % 4);
+const _woodCache = new Map();
+export function woodMaps(base = '#8a5a34', dark = '#5f3c20') {
+  const cacheKey = base + '|' + dark;
+  if (_woodCache.has(cacheKey)) return _woodCache.get(cacheKey);
+  const [c, x] = canvas(512, 512);
+  const grad = x.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0, base); grad.addColorStop(0.5, '#9c6a3e'); grad.addColorStop(1, base);
+  x.fillStyle = grad; x.fillRect(0, 0, 512, 512);
+  // veios: faixas onduladas de tons + linhas finas escuras + poros
+  for (let i = 0; i < 90; i++) {
+    const y0 = (i * 37) % 512;
+    x.strokeStyle = i % 3 ? 'rgba(60,36,16,0.30)' : dark;
+    x.lineWidth = 1 + (i % 4) * 0.9;
     x.beginPath();
-    for (let px = 0; px <= 256; px += 8) {
-      const py = y0 + Math.sin(px / 34 + i * 1.7) * 3.2;
+    for (let px = 0; px <= 512; px += 8) {
+      const py = y0 + Math.sin(px / 46 + i * 1.7) * 4.5 + Math.sin(px / 13 + i) * 1.2;
       if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
     }
     x.stroke();
   }
-  for (let i = 0; i < 5; i++) {
-    const kx = (i * 61 + 30) % 256, ky = (i * 97 + 40) % 256;
-    x.strokeStyle = 'rgba(50,30,12,0.6)';
-    for (let r = 3; r < 13; r += 3) {
-      x.beginPath(); x.ellipse(kx, ky, r * 1.6, r, 0.3, 0, 7); x.stroke();
-    }
+  for (let i = 0; i < 40; i++) {
+    x.fillStyle = 'rgba(255,214,160,0.06)';
+    x.beginPath();
+    x.ellipse((i * 97) % 512, (i * 61) % 512, 60, 4, 0, 0, 7); x.fill();
   }
-  const t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  for (let i = 0; i < 7; i++) {
+    const kx = (i * 61 + 30) % 512, ky = (i * 97 + 40) % 512;
+    x.strokeStyle = 'rgba(50,30,12,0.6)';
+    for (let r = 3; r < 16; r += 3) {
+      x.beginPath(); x.ellipse(kx, ky, r * 1.7, r, 0.3, 0, 7); x.stroke();
+    }
+    x.fillStyle = 'rgba(40,22,8,0.75)';
+    x.beginPath(); x.ellipse(kx, ky, 4.5, 3, 0.3, 0, 7); x.fill();
+  }
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const normalMap = normalFromHeight(256, (u, v) =>
+    0.5 + Math.sin((v * 512 + Math.sin(u * 30) * 6) * 0.42) * 0.16
+    + hashNoise(Math.floor(u * 120), Math.floor(v * 120), 31) * 0.06, 1.15);
+  // verniz gasto: brilho varia com o veio (áspero nos sulcos)
+  const roughnessMap = roughnessFromFn(256, (u, v) =>
+    0.34 + 0.22 * (0.5 + 0.5 * Math.sin((v * 512 + Math.sin(u * 30) * 6) * 0.42))
+    + hashNoise(Math.floor(u * 40), Math.floor(v * 40), 37) * 0.12);
+  const set = { map, normalMap, roughnessMap };
+  _woodCache.set(cacheKey, set);
+  return set;
+}
+export function woodTexture(base = '#8a5a34', dark = '#5f3c20') {
+  return woodMaps(base, dark).map;
 }
 
 // ---------- Ambiente procedural p/ reflexo nas bolas (cube map leve) ----------

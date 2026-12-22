@@ -710,7 +710,7 @@ export async function createCapoteServer() {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, game: 'capotou', version: '1.3.1', rooms: rooms.size, logic: logicSource }));
+      res.end(JSON.stringify({ ok: true, game: 'capotou', version: '1.4.0', rooms: rooms.size, logic: logicSource }));
       return;
     }
     if (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/capotou-3d.html') {

@@ -96,8 +96,14 @@ Protocolo completo em `servidor/PROTOCOLO.md`.
   ventilador, bandeirinhas) e **quiosque na praia** (guarda-sol, palmeiras,
   mar) — cosmético na loja; nos Ajustes dá pra visitar nesta sessão.
 - Perfil (nome/cor), conquistas, estatísticas por modo, ajuda de cada modo.
-- Qualidade gráfica Baixa/Média/Alta/Automática escalando resolução,
-  sombras, luzes e reflexos; áudio sintetizado com limiter, volumes
+- Qualidade gráfica Baixa/Média/Alta/Automática escalando de verdade:
+  Baixa renderiza direto (MSAA do canvas, sem sombras/pós/IBL,
+  escala 0,85×);
+  Média/Alta usam pipeline HDR (composer HalfFloat com MSAA 2×/4×,
+  bloom leve só em neon/luminárias, gradação com vinheta, tone mapping
+  AgX), sombras PCF com radius dos spots das mesas (1024/2048),
+  luzes práticas e reflexo de ambiente por nível. Áudio sintetizado
+  com limiter, volumes
   separados de efeitos/ambiente, sons espaciais da sinuca (impacto,
   tabela, caçapa, rolamento) e ambiente de boteco (murmúrio, copos,
   ventilador, chorinho).
@@ -132,22 +138,68 @@ node testes/online.test.js           # 2 clientes reais, 1 mão inteira
 node testes/verificar-3d.cjs         # interface real mobile+desktop
 npm run build                        # regenera capotou-3d.html
 ```
+**v1.4.0 LOCAL (pacote gráfico, 2026-12-22, aguardando ok do Daniel —
+NÃO publicada; produção segue v1.3.1)**: pipeline HDR com AgX +
+gradação + bloom Karis/Unreal leve, environment map procedural do
+próprio boteco via PMREM, materiais PBR procedurais (cor+normal+
+roughness gerados em código: madeira envernizada, feltro com trama e
+sheen, azulejo esmaltado com rejunte, reboco, piso de tábuas, couro,
+tecido), spots com sombra suave sobre sinuca e mesa de cartas, AO de
+contato "baked" sob mesas/bolas/cadeiras/balcão, mesa de sinuca nível
+comercial (pernas torneadas, caçapas de couro com rede, diamantes de
+madrepérola, marcações no feltro), bolas de resina com clearcoat e
+numeração 512px, boteco vivo (espelho fumê, garrafas translúcidas com
+rótulo, geladeira expositora acesa, luminárias de metal esmaltado),
+personagens com volume (tecido, orelhas, barba/óculos 3D, mãos com
+dedos; Nestor em pé com taco na sinuca), cartas com espessura e brilho
+laminado, interface comercial (vidro fosco, gradientes, transições).
+Técnicas adaptadas do Claude of Duty (Three.js/WebGL2, MIT, tudo
+procedural) e **reimplementadas** — nenhum código dele foi copiado,
+logo sem atribuição de código a incluir; identidade e artes seguem
+próprias. Sem GTAO/SSAO de passe: oclusão é de contato/baked (custo
+zero por frame) em todas as qualidades; sem TAA: AA é MSAA do canvas
+(Baixa) e MSAA 2×/4× do render target HDR (Média/Alta); sombras são
+PCF com radius + frustum apertado (o PCFSoft saiu do three atual) com
+contato endurecido pelos discos de AO — equivalente viável ao PCSS
+neste orçamento. Cenário estático fundido por material (merge) pra
+segurar draw calls. Comparativo antes/depois mesma cena/câmera/estado
+em `capturas-3d/graficos-comparativo/` (script
+`testes/capturas-graficos.cjs` + `testes/comparativo-graficos.py`).
+Bundle single-file: 780.662 → 837.380 bytes (gzip 208.425 → 222.886).
+Draw calls na cena de sinuca mirando (antes v1.3.1 → depois v1.4.0):
+mobile Baixa 170 → 141, Média 271 → 262, Alta 271 → 262; desktop
+Baixa 225 → 188, Média 326 → 309, Alta 326 → 309 — menos chamadas
+apesar de cena mais rica (merge estático), mas triângulos sobem
+(mobile Média 54.362 → 113.203 contando os dois passes de sombra) e o
+custo por fragmento é maior (PBR + HDR + bloom): no SwiftShader
+headless o frame mediano mobile Média foi 1.400 → 4.666 ms. Isso NÃO
+prevê o Galaxy A55 (GPU real, sem relação com SwiftShader); a
+Automática e a Baixa a 0,85× são a proteção, e o FPS real só o
+playtest confirma. Verificação final local da v1.4.0: `npm test`
+**85/85** + simulações **400/400**, online local **25/25**, interface
+real mobile+desktop **21/21** (inclui mira visível, arrasto, força sem
+girar, câmera, tacada e mouse horizontal), sem erros de console/página.
+O vidro usa clearcoat/transparência/environment, sem transmission ou
+refração real (custo); a primeira compilação de shaders é pré-aquecida
+na troca de qualidade/cenário, mas o tempo de abertura no A55 ainda
+precisa do playtest físico.
+
 Resultados (2026-12-21): v1.3.0 publicada no endereço acima (física nova,
 Fase 1, visual, mira, câmera e áudio). Depois do playtest, o Joao apontou
 que a mira não funcionava como funcionalidade real — diagnóstico: linhas
 WebGL de 1px tracejadas, alvo verde sobre feltro verde, fantasma wireframe
 quase invisível, previsão com throttle desenhando o ângulo anterior e
-rebote que parava na tabela. A **v1.3.1 local** (aguardando ok pra
-publicar) refaz a mira com faixas de espessura real, fantasma com anel,
+rebote que parava na tabela. A **v1.3.1** (publicada e verificada em produção, commit `8280d11`)
+refaz a mira com faixas de espessura real, fantasma com anel,
 destaque do alvo, guia instantâneo sem atraso e rebote desenhado.
 Testes de lógica/física/Fase 1/mira **85/85** (`npm test` inclui
 simulações bot×bot **400/400** e os 8 cenários obrigatórios da mira),
 online local **25/25**, interface real mobile+desktop **21/21** (incl.
 arrasto girando a mira, slider sem girar, mouse horizontal no desktop).
-FPS headless ~2 (SwiftShader, sem GPU — não é previsão pro celular).
-Capturas em `capturas-3d/`. **Sem teste em aparelho físico da v1.3.1
-ainda**: playtest no Galaxy A55 e ok dele pra publicar são os próximos
-passos.
+FPS headless ~1 no lobby da verificação final (SwiftShader, sem GPU — não é previsão pro celular).
+Capturas em `capturas-3d/`. **Sem teste em aparelho físico da v1.4.0
+ainda**: playtest no Galaxy A55 (Média) e no PC (Alta) e ok dele pra
+publicar são os próximos passos.
 
 ## Limitações honestas
 - Bots com habilidade fixa por personalidade (sem seletor de dificuldade).
