@@ -154,7 +154,7 @@ async function run(browser, kind) {
       }));
     } catch (e) {}
   }, mobile ? "media" : "alta");
-  await page.goto(FILE);
+  await page.goto(FILE, { timeout: 180000, waitUntil: "domcontentloaded" });
   await page.waitForSelector("#m-capote", { timeout: 120000 });
   await sleep(1500);
   await page.evaluate(SETUP);

@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   skinMaps, hairStrandTexture, clothingMaps, irisTexture, fabricMaps,
 } from './textures.js';
+import { resolveModel } from './archetypes.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -147,8 +148,32 @@ function sculptHeadGeometry(look) {
   return geo;
 }
 
-export function buildCharacter(world, member, { standing = false } = {}) {
-  const look = member.look || {};
+export function buildCharacter(world, memberIn, { standing = false } = {}) {
+  // v1.10.0: elenco antigo substituído pelos 5 modelos novos
+  // (bartender/regular/businessman/old_woman/punk — ver archetypes.js).
+  // Papéis/ids/nomes do jogo ficam (saves e modos intactos); o visual,
+  // figurino e proporções vêm do modelo, com variação por papel.
+  const model = resolveModel(memberIn);
+  const C = model.colors;
+  const member = {
+    ...memberIn,
+    skin: model.skin,
+    shirt: C.shirt || C.suit || C.cardigan || C.jacket,
+    pants: C.pants,
+    hair: { style: model.hairStyle, color: model.hair },
+    beard: !!model.beard,
+    glasses: !!model.glasses,
+    scale: (memberIn.scale || 1) * (model.memberScale || 1) * (model.height / 1.76),
+  };
+  const look = {
+    ...(memberIn.look || {}),
+    age: model.ageK, build: model.build, face: model.face, eye: model.eye,
+    brow: model.brow, nose: model.nose, lips: model.lips,
+    outfit: model.outfit, accent: C.accent, pattern: model.id,
+    accessory: model.id === 'businessman' ? 'relogio' : null,
+    belly: model.belly, hunch: model.hunch || 0,
+  };
+  member.look = look;
   const age = look.age ?? 0.4;
   const [buildW, buildD, buildH] = look.build || [1, 1, 1];
   const rand = seeded(seedOf(member));
@@ -218,7 +243,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
   const gold = world._mat(0xc9a15e, 0.28, { metalness: 0.88, envMapIntensity: 1.25 });
   const darkMetal = world._mat(0x2b2b33, 0.34, { metalness: 0.55, envMapIntensity: 0.95 });
   const shoeMat = new THREE.MeshPhysicalMaterial({
-    color: member.id === 'bia-do-acai' ? 0xf2f2f2 : 0x2b2118,
+    color: new THREE.Color(C.shoes || '#2b2118'),
     roughness: 0.48, clearcoat: 0.45, clearcoatRoughness: 0.32, envMapIntensity: 0.7,
   });
   const soleMat = world._mat(0xe8e0cc, 0.82);
@@ -281,7 +306,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
   lathe(group, pants, [
     [0.16, -0.1], [0.255, -0.055], [0.285, 0.025], [0.255, 0.1], [0.19, 0.145],
   ], 0, baseUpperY, 0, buildW * 1.04, buildD * 0.86, 36);
-  if (look.outfit === 'vestido') {
+  if (look.outfit === 'old_woman') {
     const skirtMat = shirt.clone();
     skirtMat.side = THREE.DoubleSide;
     lathe(group, skirtMat, [
@@ -297,16 +322,14 @@ export function buildCharacter(world, member, { standing = false } = {}) {
   upper.position.y = baseUpperY;
   upper.scale.y = buildH || 1;
   group.add(upper);
-  const torsoProfile = look.outfit === 'cropped'
-    ? [[0.27, 0.22], [0.295, 0.3], [0.305, 0.4], [0.315, 0.47],
-      [0.275, 0.59], [0.19, 0.68], [0.1, 0.72]]
-    : [[0.19, -0.09], [0.27, -0.035], [0.295, 0.08], [0.285, 0.2],
+  const torsoProfile = [[0.19, -0.09], [0.27, -0.035], [0.295, 0.08], [0.285, 0.2],
       [0.305, 0.34], [0.315, 0.47], [0.275, 0.59], [0.19, 0.68], [0.1, 0.72]];
   lathe(upper, shirt, torsoProfile, 0, 0, 0, buildW * 0.98, buildD * 0.82, 40);
   // peitoral, barriga e ombros quebram a silhueta de cápsula
   ellipsoid(upper, shirt, -0.12 * buildW, 0.47, 0.1 * buildD, 0.125 * buildW, 0.115, 0.085 * buildD, 18);
   ellipsoid(upper, shirt, 0.12 * buildW, 0.47, 0.1 * buildD, 0.125 * buildW, 0.115, 0.085 * buildD, 18);
-  ellipsoid(upper, look.outfit === 'cropped' ? skin : shirt, 0, 0.17, 0.08 * buildD, 0.22 * buildW, 0.18, 0.14 * buildD, 18);
+  ellipsoid(upper, shirt, 0, 0.15, (0.06 + (look.belly || 0) * 0.11) * buildD,
+    0.22 * buildW, 0.18 + (look.belly || 0) * 0.05, (0.13 + (look.belly || 0) * 0.13) * buildD, 18);
   ellipsoid(upper, shirt, -0.27 * buildW, 0.56, 0, 0.115 * buildW, 0.1, 0.115 * buildD, 18);
   ellipsoid(upper, shirt, 0.27 * buildW, 0.56, 0, 0.115 * buildW, 0.1, 0.115 * buildD, 18);
   // cinto, fivela e passantes
@@ -323,7 +346,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
   const collar = torus(upper, shirtDark, 0.12, 0.026, 0, 0.638, 0.012, Math.PI * 2, 28);
   collar.rotation.x = Math.PI / 2 - 0.22;
   collar.scale.set(1, 0.82, 1);
-  const shirtFront = ['blusa', 'colete', 'uniforme', 'vestido'].includes(look.outfit);
+  const shirtFront = ['businessman', 'old_woman'].includes(look.outfit);
   if (shirtFront) {
     const placket = box(upper, shirtDark, 0.045, 0.48, 0.018, 0, 0.39, 0.252 * buildD);
     placket.rotation.x = 0.045;
@@ -347,102 +370,119 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     return p;
   };
 
-  if (look.outfit === 'avental') {
-    const apronMat = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: accentColor, roughness: 0.94,
-      sheen: 0.45, sheenRoughness: 0.72, side: THREE.DoubleSide, envMapIntensity: 0.34,
-    });
-    curvedPanel(upper, apronMat, 0.4 * buildW, 0.56, 0.3, 0, 0.24, 0.272 * buildD, 0.02);
-    curvedPanel(upper, apronMat, 0.24 * buildW, 0.2, 0.3, 0, 0.56, 0.258 * buildD, 0.014);
-    const strap = torus(upper, apronMat, 0.16, 0.018, 0, 0.66, 0.035, Math.PI, 24);
-    strap.rotation.z = Math.PI;
-    strap.rotation.x = 0.18;
-    addPocket(upper, 0.09 * buildW, 0.1, 0.315 * buildD, 0.14, 0.11, apronMat);
-    const towel = box(upper, accent, 0.1, 0.26, 0.014, -0.23 * buildW, 0.13, 0.21 * buildD);
+  // Figurinos dos 5 modelos (v1.10.0), em camadas sobre o tronco.
+  const matOf = (hex, rough = 0.9, extra = {}) => new THREE.MeshPhysicalMaterial({
+    ...fabricMaps(), color: new THREE.Color(hex), roughness: rough,
+    sheen: 0.5, sheenRoughness: 0.65, side: THREE.DoubleSide, envMapIntensity: 0.42, ...extra,
+  });
+  if (look.outfit === 'bartender') {
+    // colete preto sobre camisa clara + avental de couro gasto
+    const vest = matOf(C.vest, 0.85);
+    curvedPanel(upper, vest, 0.2 * buildW, 0.52, 0.3, -0.14 * buildW, 0.34, 0.255 * buildD, 0.02);
+    curvedPanel(upper, vest, 0.2 * buildW, 0.52, 0.3, 0.14 * buildW, 0.34, 0.255 * buildD, 0.02);
+    const apron = matOf(C.apron, 0.72, { clearcoat: 0.18, clearcoatRoughness: 0.5 });
+    curvedPanel(upper, apron, 0.42 * buildW, 0.58, 0.3, 0, 0.2, 0.278 * buildD, 0.022);
+    curvedPanel(upper, apron, 0.26 * buildW, 0.2, 0.3, 0, 0.55, 0.268 * buildD, 0.014);
+    const strap = torus(upper, apron, 0.155, 0.016, 0, 0.665, 0.035, Math.PI, 24);
+    strap.rotation.z = Math.PI; strap.rotation.x = 0.18;
+    addPocket(upper, 0.09 * buildW, 0.08, 0.322 * buildD, 0.15, 0.12, apron);
+    const towel = box(upper, accent, 0.1, 0.26, 0.014, -0.24 * buildW, 0.12, 0.21 * buildD);
     towel.rotation.z = 0.08; towel.rotation.x = 0.08;
-  } else if (look.outfit === 'blusa') {
-    const neckline = torus(upper, accent, 0.15, 0.022, 0, 0.635, 0.055, Math.PI, 28);
-    neckline.rotation.z = Math.PI; neckline.rotation.x = 0.32;
-    addPocket(upper, -0.16 * buildW, 0.42, 0.235 * buildD, 0.1, 0.1);
-    const pendant = ellipsoid(upper, gold, 0, 0.52, 0.275 * buildD, 0.028, 0.036, 0.012, 14);
-    pendant.castShadow = false;
-  } else if (look.outfit === 'camiseta') {
-    const print = cyl(upper, accent, 0.13, 0.13, 0.014, 0, 0.42, 0.255 * buildD, 28);
+    for (let i = 0; i < 3; i++) // botões do colete
+      ellipsoid(upper, gold, (i % 2 ? 0.055 : -0.055) * buildW, 0.52 - i * 0.09, 0.29 * buildD, 0.014, 0.014, 0.008, 10);
+  } else if (look.outfit === 'regular') {
+    // xadrez vermelho aberto sobre camiseta branca; barriga empurra os painéis
+    const tee = matOf(C.tee, 0.95);
+    curvedPanel(upper, tee, 0.3 * buildW, 0.56, 0.32, 0, 0.3, (0.27 + look.belly * 0.06) * buildD, 0.03);
+    const plaid = matOf(C.shirt, 0.94);
+    curvedPanel(upper, plaid, 0.24 * buildW, 0.6, 0.32, -0.19 * buildW, 0.3, 0.27 * buildD, 0.025);
+    curvedPanel(upper, plaid, 0.24 * buildW, 0.6, 0.32, 0.19 * buildW, 0.3, 0.27 * buildD, 0.025);
+    // listras do xadrez
+    const stripes = detail(upper, 'media');
+    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const st = box(stripes, matOf('#5e1a12', 0.95), 0.02, 0.56, 0.01,
+        sd * (0.11 + i * 0.08) * buildW, 0.3, 0.315 * buildD);
+      st.rotation.y = sd * 0.35;
+      const sh = box(stripes, matOf('#e8dcc2', 0.95), 0.2 * buildW, 0.018, 0.01,
+        sd * 0.19 * buildW, 0.12 + i * 0.18, 0.318 * buildD);
+      sh.rotation.y = sd * 0.3;
+    }
+    addPocket(upper, -0.2 * buildW, 0.44, 0.315 * buildD, 0.11, 0.11, plaid);
+  } else if (look.outfit === 'businessman') {
+    // terno cinza-escuro, camisa branca, colarinho aberto, sem gravata
+    const suit = matOf(C.suit, 0.88);
+    curvedPanel(upper, suit, 0.24 * buildW, 0.62, 0.31, -0.15 * buildW, 0.3, 0.26 * buildD, 0.02);
+    curvedPanel(upper, suit, 0.24 * buildW, 0.62, 0.31, 0.15 * buildW, 0.3, 0.26 * buildD, 0.02);
+    const white = matOf(C.shirt, 0.92);
+    curvedPanel(upper, white, 0.17 * buildW, 0.5, 0.31, 0, 0.38, 0.27 * buildD, 0.018);
+    for (const sd of [-1, 1]) { // lapelas
+      const lap = box(upper, suit, 0.09, 0.3, 0.018, sd * 0.1 * buildW, 0.5, 0.285 * buildD);
+      lap.rotation.z = sd * 0.38; lap.rotation.x = 0.05;
+      const col = box(upper, white, 0.07, 0.12, 0.014, sd * 0.065 * buildW, 0.62, 0.26 * buildD);
+      col.rotation.z = sd * 0.5;
+    }
+    addPocket(upper, -0.18 * buildW, 0.16, 0.3 * buildD, 0.12, 0.05, suit);
+    addPocket(upper, 0.18 * buildW, 0.16, 0.3 * buildD, 0.12, 0.05, suit);
+    box(upper, white, 0.05, 0.035, 0.012, -0.19 * buildW, 0.48, 0.295 * buildD); // lenço
+    ellipsoid(upper, darkMetal, 0, 0.24, 0.295 * buildD, 0.016, 0.016, 0.009, 10);
+  } else if (look.outfit === 'old_woman') {
+    // cardigã de tricô bege aberto sobre vestido floral (saia já no quadril)
+    const dress = matOf(C.dress, 0.95);
+    curvedPanel(upper, dress, 0.3 * buildW, 0.54, 0.31, 0, 0.32, 0.265 * buildD, 0.022);
+    const flowers = detail(upper, 'media');
+    for (let i = 0; i < 14; i++) {
+      const fx = (rand() - 0.5) * 0.26 * buildW, fy = 0.12 + rand() * 0.42;
+      ellipsoid(flowers, matOf(i % 2 ? '#e8b7c8' : '#f4e3b2', 0.95), fx, fy, 0.295 * buildD, 0.02, 0.02, 0.008, 8);
+    }
+    const knit = matOf(C.cardigan, 0.98, { sheen: 0.75 });
+    curvedPanel(upper, knit, 0.22 * buildW, 0.58, 0.31, -0.18 * buildW, 0.3, 0.265 * buildD, 0.024);
+    curvedPanel(upper, knit, 0.22 * buildW, 0.58, 0.31, 0.18 * buildW, 0.3, 0.265 * buildD, 0.024);
+    const ribs = detail(upper, 'media'); // relevo do tricô
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const rib = box(ribs, knit, 0.014, 0.54, 0.012, sd * (0.1 + i * 0.055) * buildW, 0.3, 0.305 * buildD);
+      rib.rotation.y = sd * 0.3;
+    }
+    for (let i = 0; i < 3; i++)
+      ellipsoid(upper, gold, -0.085 * buildW, 0.5 - i * 0.14, 0.3 * buildD, 0.015, 0.015, 0.009, 10);
+    // bolsa pequena no ombro esquerdo
+    const bag = matOf(C.bag, 0.7, { clearcoat: 0.2 });
+    box(upper, bag, 0.2, 0.16, 0.07, -0.42 * buildW, 0.12, 0.05);
+    box(upper, bag, 0.21, 0.05, 0.075, -0.42 * buildW, 0.21, 0.05);
+    const bagStrap = torus(upper, bag, 0.3, 0.014, -0.28 * buildW, 0.42, 0.02, Math.PI, 24);
+    bagStrap.rotation.z = 0.5;
+    ellipsoid(upper, gold, -0.42 * buildW, 0.17, 0.095, 0.02, 0.02, 0.01, 10);
+  } else if (look.outfit === 'punk') {
+    // jaqueta de couro preta com patches sobre camiseta de banda
+    const tee = matOf(C.tee, 0.95);
+    curvedPanel(upper, tee, 0.28 * buildW, 0.54, 0.3, 0, 0.32, 0.26 * buildD, 0.02);
+    const print = cyl(upper, accent, 0.1, 0.1, 0.014, 0, 0.42, 0.275 * buildD, 24);
     print.rotation.x = Math.PI / 2;
-    const inner = cyl(upper, shirtDark, 0.085, 0.085, 0.016, 0, 0.42, 0.258 * buildD, 24);
-    inner.rotation.x = Math.PI / 2;
-  } else if (look.outfit === 'colete') {
-    const vestMat = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: 0x4a3421, roughness: 0.9,
-      sheen: 0.5, sheenRoughness: 0.66, side: THREE.DoubleSide, envMapIntensity: 0.4,
+    const printIn = cyl(upper, tee, 0.062, 0.062, 0.016, 0, 0.42, 0.278 * buildD, 20);
+    printIn.rotation.x = Math.PI / 2;
+    const jacket = matOf(C.jacket, 0.62, { clearcoat: 0.35, clearcoatRoughness: 0.4 });
+    curvedPanel(upper, jacket, 0.22 * buildW, 0.58, 0.3, -0.17 * buildW, 0.31, 0.265 * buildD, 0.024);
+    curvedPanel(upper, jacket, 0.22 * buildW, 0.58, 0.3, 0.17 * buildW, 0.31, 0.265 * buildD, 0.024);
+    const patchCols = ['#ff5fa2', '#37c8b4', '#e8b93c', '#7b3fa0'];
+    patchCols.forEach((col, i) => {
+      const sd = i % 2 ? 1 : -1;
+      const patch = box(upper, matOf(col, 0.9), 0.075, 0.06, 0.012,
+        sd * 0.19 * buildW, 0.5 - Math.floor(i / 2) * 0.22, 0.3 * buildD);
+      patch.rotation.z = (rand() - 0.5) * 0.3;
     });
-    curvedPanel(upper, vestMat, 0.21 * buildW, 0.54, 0.3, -0.135 * buildW, 0.3, 0.258 * buildD, 0.02);
-    curvedPanel(upper, vestMat, 0.21 * buildW, 0.54, 0.3, 0.135 * buildW, 0.3, 0.258 * buildD, 0.02);
-    addPocket(upper, -0.17 * buildW, 0.18, 0.307 * buildD, 0.1, 0.09, vestMat);
-    addPocket(upper, 0.17 * buildW, 0.18, 0.307 * buildD, 0.1, 0.09, vestMat);
-    const chain = torus(upper, gold, 0.16, 0.008, 0, 0.28, 0.285 * buildD, Math.PI, 28);
-    chain.rotation.z = Math.PI; chain.scale.y = 0.55;
-    box(upper, accent, 0.055, 0.075, 0.014, 0.19 * buildW, 0.52, 0.255 * buildD);
-  } else if (look.outfit === 'cropped') {
-    lathe(upper, skin, [[0.25, -0.02], [0.285, 0.08], [0.275, 0.17], [0.255, 0.24]],
-      0, 0, 0, buildW * 1.01, buildD * 0.82, 36);
-    const band = torus(upper, accent, 0.275, 0.035, 0, 0.24, 0, Math.PI * 2, 36);
-    band.rotation.x = Math.PI / 2; band.scale.set(buildW, buildD * 0.82, 1);
-    const logo = cyl(upper, accent, 0.075, 0.075, 0.014, 0, 0.47, 0.255 * buildD, 24);
-    logo.rotation.x = Math.PI / 2;
-  } else if (look.outfit === 'jaqueta') {
-    const jacketMat = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: accentColor, roughness: 0.82,
-      sheen: 0.65, sheenRoughness: 0.58, side: THREE.DoubleSide, envMapIntensity: 0.48,
-    });
-    curvedPanel(upper, jacketMat, 0.22 * buildW, 0.58, 0.31, -0.14 * buildW, 0.31, 0.258 * buildD, 0.022);
-    curvedPanel(upper, jacketMat, 0.22 * buildW, 0.58, 0.31, 0.14 * buildW, 0.31, 0.258 * buildD, 0.022);
     const zip = detail(upper, 'media');
-    for (let i = 0; i < 11; i++) {
-      box(zip, darkMetal, 0.018, 0.025, 0.012, -0.035 * buildW, 0.08 + i * 0.05, 0.275 * buildD);
-      box(zip, darkMetal, 0.018, 0.025, 0.012, 0.035 * buildW, 0.08 + i * 0.05, 0.275 * buildD);
+    for (let i = 0; i < 10; i++) {
+      box(zip, darkMetal, 0.016, 0.024, 0.012, -0.075 * buildW, 0.1 + i * 0.05, 0.29 * buildD);
+      box(zip, darkMetal, 0.016, 0.024, 0.012, 0.075 * buildW, 0.1 + i * 0.05, 0.29 * buildD);
     }
-    box(upper, accent, 0.09, 0.07, 0.016, -0.19 * buildW, 0.5, 0.25 * buildD);
-  } else if (look.outfit === 'vestido') {
-    const shawlMat = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: accentColor, roughness: 0.96,
-      sheen: 0.75, sheenRoughness: 0.62, side: THREE.DoubleSide, envMapIntensity: 0.38,
-    });
-    const shawl = torus(upper, shawlMat, 0.255, 0.046, 0, 0.53, -0.015, Math.PI * 2, 36);
-    shawl.rotation.x = Math.PI / 2 - 0.28;
-    shawl.scale.set(buildW * 1.08, buildD * 0.9, 1);
-    const fringe = detail(upper, 'media');
-    for (let i = 0; i < 13; i++) {
-      const a = -0.9 + i * 0.15;
-      const f = cyl(fringe, shawlMat, 0.006, 0.004, 0.11,
-        Math.sin(a) * 0.3 * buildW, 0.39, Math.cos(a) * 0.22 * buildD, 6);
-      f.rotation.z = Math.sin(a) * 0.25;
-    }
-    ellipsoid(upper, gold, 0, 0.55, 0.275 * buildD, 0.035, 0.045, 0.014, 14);
-  } else if (look.outfit === 'uniforme') {
-    addPocket(upper, -0.16 * buildW, 0.43, 0.24 * buildD, 0.12, 0.11);
-    addPocket(upper, 0.16 * buildW, 0.43, 0.24 * buildD, 0.12, 0.11);
-    for (const sd of [-1, 1]) {
-      const ep = box(upper, accent, 0.17, 0.028, 0.09, sd * 0.29 * buildW, 0.635, 0);
-      ep.rotation.z = sd * -0.08;
-      ellipsoid(upper, gold, sd * 0.35 * buildW, 0.65, 0, 0.018, 0.012, 0.018, 10);
-    }
-    const medals = detail(upper, 'media');
-    const ribbonCols = [0xc63d5e, 0x33526e, 0xf4c542];
-    ribbonCols.forEach((col, i) => {
-      box(medals, world._mat(col, 0.75), 0.045, 0.07, 0.012,
-        -0.19 * buildW + i * 0.055, 0.555, 0.265 * buildD);
-      const medal = cyl(medals, gold, 0.026, 0.026, 0.01,
-        -0.19 * buildW + i * 0.055, 0.49, 0.27 * buildD, 16);
-      medal.rotation.x = Math.PI / 2;
-    });
+    const collarJ = torus(upper, jacket, 0.14, 0.032, 0, 0.63, 0.01, Math.PI * 2, 24);
+    collarJ.rotation.x = Math.PI / 2 - 0.25; collarJ.scale.set(1, 0.82, 1);
   }
 
   // pescoço, trapézio e pomo/colarinho de pele
   ellipsoid(upper, skin, 0, 0.65, -0.015, 0.19 * buildW, 0.09, 0.14 * buildD, 18);
   const neck = cyl(upper, skin, 0.082, 0.105, 0.19, 0, 0.72, 0.005, 20);
   neck.scale.z = 0.9;
-  if (look.outfit !== 'vestido' && member.id !== 'bia-do-acai') {
+  if (look.outfit !== 'old_woman') {
     ellipsoid(upper, skinShadow, 0, 0.72, 0.085, 0.035, 0.045, 0.035, 12);
   }
 
@@ -591,38 +631,22 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     }
     return trackCards(mergedCards(head, hairCardMat, cards, opts.lod || 'media'));
   };
-  if (style === 'curto') {
+  if (style === 'slicked' || style === 'gelled') {
     scalp(Math.PI * 0.5);
-    hairCardsAround(member.id === 'cabo-jorge' ? 54 : 72,
-      { y: 0.16, h: member.id === 'tonhao' ? 0.14 : 0.16, rows: 3 });
+    hairCardsAround(72, { y: 0.17, h: 0.15, rows: 3, tilt: 0.55 }); // penteado pra trás
     // linha frontal irregular, sem franja de capacete
     const front = [];
     for (let i = 0; i < 18; i++) {
       const a = -0.85 + i * 0.1;
       front.push({
         p: [Math.sin(a) * 0.19, 0.228 - Math.abs(a) * 0.025, Math.cos(a) * 0.185],
-        r: [0.48, a, Math.sin(a) * 0.2], s: [0.045, 0.06 + rand() * 0.025, 0.025],
+        r: [0.95, a, Math.sin(a) * 0.2], s: [0.045, 0.07 + rand() * 0.025, 0.025],
       });
     }
     trackCards(mergedCards(head, hairCardMat, front, 'media'));
-  } else if (style === 'careca') {
-    // laterais grisalhas densas + poucos fios no topo
-    hairCardsAround(58, { a0: 0.75, span: 4.8, y: 0.075, h: 0.15, rows: 3 });
-    for (const sd of [-1, 1]) {
-      ellipsoid(head, hairMat, sd * 0.178, 0.035, -0.055, 0.045, 0.105, 0.13, 16);
-    }
-    const top = [];
-    for (let i = 0; i < 12; i++) {
-      top.push({
-        p: [(rand() - 0.5) * 0.16, 0.235, -0.08 + rand() * 0.16],
-        r: [1.15, rand() * 0.8 - 0.4, rand() * 0.5 - 0.25],
-        s: [0.035, 0.11, 0.018],
-      });
-    }
-    trackCards(mergedCards(head, hairCardMat, top, 'alta'));
-  } else if (style === 'coque') {
+  } else if (style === 'bun') {
     scalp(Math.PI * 0.58, 0.045, -0.035);
-    hairCardsAround(84, { y: 0.15, h: member.id === 'vovo-mirtes' ? 0.2 : 0.23, rows: 4, rowStep: 0.045 });
+    hairCardsAround(84, { y: 0.15, h: 0.2, rows: 4, rowStep: 0.045 });
     // fios soltos na frente e nas laterais
     const loose = [];
     for (let i = 0; i < 20; i++) {
@@ -652,22 +676,11 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     }
     trackCards(mergedCards(head, hairCardMat, bunCards, 'media'));
     ellipsoid(head, gold, 0.075, 0.315, -0.22, 0.028, 0.028, 0.028, 12);
-  } else if (style === 'bone') {
-    // cabelo longo preso sob o boné virado
-    hairCardsAround(76, { a0: 0.65, span: 5.0, y: 0.1, h: 0.3, rows: 4, rowStep: 0.05 });
-    const ponytail = capsule(head, hairMat, 0.062, 0.3, 0, -0.02, -0.245, 16);
-    ponytail.rotation.x = 0.16;
-    const tailCards = [];
-    for (let i = 0; i < 30; i++) {
-      tailCards.push({
-        p: [(rand() - 0.5) * 0.1, 0.08 - rand() * 0.08, -0.27 - rand() * 0.035],
-        r: [0.08, (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.35],
-        s: [0.045, 0.34 + rand() * 0.1, 0.035],
-      });
-    }
-    trackCards(mergedCards(head, hairCardMat, tailCards, 'media'));
+  } else if (style === 'cap') {
+    // cabelo curto grisalho sob o boné (aba pra frente)
+    hairCardsAround(52, { a0: 0.8, span: 4.7, y: 0.05, h: 0.13, rows: 3 });
     const capMat = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: 0x27355e, roughness: 0.9,
+      ...fabricMaps(), color: new THREE.Color(C.cap || '#274156'), roughness: 0.9,
       sheen: 0.5, sheenRoughness: 0.6, envMapIntensity: 0.45,
     });
     const dome = mesh(head,
@@ -675,8 +688,8 @@ export function buildCharacter(world, member, { standing = false } = {}) {
       capMat, 0, 0.075, -0.035);
     dome.scale.set(0.98, 1.02, 1.02);
     dome.rotation.x = 0.22;
-    const brim = cyl(head, capMat, 0.155, 0.185, 0.028, 0, 0.145, -0.285, 24);
-    brim.scale.z = 1.35; brim.rotation.x = -0.1;
+    const brim = cyl(head, capMat, 0.155, 0.185, 0.028, 0, 0.15, 0.29, 24);
+    brim.scale.z = 1.35; brim.rotation.x = 0.12;
     const seams = detail(head, 'media');
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
@@ -686,41 +699,20 @@ export function buildCharacter(world, member, { standing = false } = {}) {
       seam.rotation.x = Math.cos(a) * 0.45;
     }
     ellipsoid(head, accent, 0, 0.315, -0.075, 0.034, 0.026, 0.034, 12);
-    box(head, accent, 0.12, 0.04, 0.016, 0, 0.215, 0.175);
-  } else if (style === 'chapeu') {
-    // laterais grisalhas sob a aba + chapéu de palha tecido
-    hairCardsAround(46, { a0: 0.8, span: 4.7, y: 0.045, h: 0.14, rows: 3 });
-    const straw = new THREE.MeshPhysicalMaterial({
-      ...fabricMaps(), color: 0xc9a15e, roughness: 0.92,
-      sheen: 0.55, sheenRoughness: 0.62, side: THREE.DoubleSide, envMapIntensity: 0.45,
-    });
-    const brim = cyl(head, straw, 0.32, 0.35, 0.026, 0, 0.155, 0, 40);
-    brim.rotation.x = 0.045;
-    brim.scale.z = 0.94;
-    const crown = cyl(head, straw, 0.172, 0.212, 0.16, 0, 0.242, -0.01, 32);
-    crown.scale.z = 0.94;
-    ellipsoid(head, straw, 0, 0.322, -0.01, 0.172, 0.032, 0.162, 22);
-    const band = cyl(head, accent, 0.222, 0.226, 0.07, 0, 0.19, -0.01, 32);
-    band.scale.z = 0.94;
-    const weave = detail(head, 'media');
-    for (let i = 0; i < 5; i++) {
-      const ring = torus(weave, shirtDark, 0.19 + i * 0.04, 0.004,
-        0, 0.172 + i * 0.002, 0, Math.PI * 2, 40);
-      ring.rotation.x = Math.PI / 2;
-      ring.scale.set(1, 0.94, 1);
-    }
-  } else if (style === 'moicano') {
+    box(head, accent, 0.12, 0.04, 0.016, 0, 0.22, 0.19);
+  } else if (style === 'pink-shaved') {
     // laterais raspadas com textura de fios curtos
     for (const sd of [-1, 1]) {
       const side = ellipsoid(head, world._mat(0x2b2b33, 0.88),
         sd * 0.186, 0.055, -0.025, 0.028, 0.095, 0.125, 14);
       side.rotation.z = sd * -0.06;
     }
+    scalp(Math.PI * 0.46, 0.05, -0.02);
     const crestCards = [];
     for (let i = 0; i < 64; i++) {
       const k = i / 63;
-      const z = 0.19 - k * 0.42;
-      const h = 0.2 + Math.sin(k * Math.PI) * 0.17;
+      const z = 0.17 - k * 0.36;
+      const h = 0.11 + Math.sin(k * Math.PI) * 0.08;
       crestCards.push({
         p: [(rand() - 0.5) * 0.035, 0.24 + Math.sin(k * Math.PI) * 0.035, z],
         r: [-0.32 + k * 0.62, (rand() - 0.5) * 0.18, (rand() - 0.5) * 0.22],
@@ -728,19 +720,23 @@ export function buildCharacter(world, member, { standing = false } = {}) {
       });
     }
     trackCards(mergedCards(head, hairCardMat, crestCards, 'media'));
-    for (let i = 0; i < 7; i++) {
-      const k = i / 6;
-      const fin = mesh(head, new THREE.ConeGeometry(0.07, 0.3 - Math.abs(k - 0.5) * 0.13, 12),
-        hairMat, 0, 0.31, 0.17 - k * 0.36);
-      fin.scale.set(0.34, 1, 0.72);
-      fin.rotation.x = -0.28 + k * 0.52;
+    // franja rosa caída de lado
+    for (let i = 0; i < 16; i++) {
+      const a = -0.7 + i * 0.09;
+      const strand = capsule(head, hairMat, 0.016, 0.09,
+        Math.sin(a) * 0.16 + 0.03, 0.2 - Math.abs(a) * 0.02, Math.cos(a) * 0.17, 8);
+      strand.rotation.z = 0.5; strand.rotation.x = 0.35;
     }
+    // piercing na sobrancelha direita
+    const browRing = torus(head, darkMetal, 0.016, 0.004, 0.105, 0.085, 0.2, Math.PI * 2, 14);
+    browRing.rotation.x = 0.3;
+    ellipsoid(head, gold, 0.105, 0.068, 0.205, 0.007, 0.007, 0.007, 8);
   }
   if (member.beard) {
     // barba em volume + cards; boca continua visível
     const beardShell = ellipsoid(head, hairMat, 0, -0.235, 0.005,
       0.168 * (look.face?.[0] || 1), 0.135, 0.128, 22);
-    beardShell.scale.y *= member.id === 'tonhao' ? 1.08 : 0.96;
+    beardShell.scale.y *= model.beard === 'stubble' ? 0.55 : 0.62; // barba curta
     ellipsoid(head, hairMat, 0, -0.325, 0.045, 0.09, 0.105, 0.085, 16);
     const cards = [];
     for (let i = 0; i < 76; i++) {
@@ -749,7 +745,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
       cards.push({
         p: [Math.sin(a) * 0.168, -0.145 - (1 - Math.abs(a) / 1.25) * 0.055 - row * 0.05, Math.cos(a) * 0.148 + 0.012],
         r: [0.12 + rand() * 0.12, a, Math.sin(a) * 0.22],
-        s: [0.05, 0.15 + rand() * 0.08, 0.032],
+        s: [0.05, 0.09 + rand() * 0.05, 0.032],
       });
     }
     trackCards(mergedCards(head, hairCardMat, cards, 'media'));
@@ -761,7 +757,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     }
   }
   if (member.glasses) {
-    const frameMat = member.id === 'vovo-mirtes' ? gold : darkMetal;
+    const frameMat = model.id === 'old_woman' ? gold : darkMetal;
     for (const sd of [-1, 1]) {
       const rim = torus(head, frameMat, 0.047, 0.006,
         sd * 0.078 * (look.face?.[0] || 1), 0.03, 0.212, Math.PI * 2, 28);
@@ -789,7 +785,8 @@ export function buildCharacter(world, member, { standing = false } = {}) {
   }
 
   // ---------- braços e mãos articuladas ----------
-  const longSleeve = ['avental', 'colete', 'jaqueta', 'uniforme', 'vestido'].includes(look.outfit);
+  const longSleeve = ['regular', 'businessman', 'old_woman', 'punk'].includes(look.outfit);
+  const rolledSleeve = look.outfit === 'bartender';
   const makeHand = (parent, side) => {
     const hand = new THREE.Group();
     hand.position.set(0, -0.345, 0.012);
@@ -843,10 +840,10 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     shoulder.position.set(side * 0.325 * buildW, 0.545, 0.015);
     upper.add(shoulder);
     ellipsoid(shoulder, shirt, 0, -0.015, 0, 0.108 * buildW, 0.125, 0.108 * buildD, 18);
-    const upperMat = longSleeve ? shirt : skin;
+    const upperMat = look.outfit === 'businessman' ? matOf(C.suit, 0.88) : (longSleeve || rolledSleeve) ? shirt : skin;
     const upperArm = capsule(shoulder, upperMat, 0.082 * Math.sqrt(buildW), 0.2, 0, -0.19, 0, 16);
     upperArm.scale.z = 0.92;
-    if (!longSleeve) {
+    if (!longSleeve && !rolledSleeve) {
       const cuff = torus(shoulder, shirtDark, 0.096, 0.026, 0, -0.105, 0, Math.PI * 2, 20);
       cuff.rotation.x = Math.PI / 2;
       cuff.scale.set(buildW, buildD, 1);
@@ -854,7 +851,12 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     const elbow = new THREE.Group();
     elbow.position.y = -0.355;
     shoulder.add(elbow);
-    const foreMat = longSleeve ? shirt : skin;
+    // manga arregaçada do bartender: antebraço de pele + dobra da manga
+    const foreMat = longSleeve ? (look.outfit === 'punk' ? matOf(C.jacket, 0.62) : look.outfit === 'old_woman' ? matOf(C.cardigan, 0.98) : look.outfit === 'businessman' ? matOf(C.suit, 0.88) : shirt) : skin;
+    if (rolledSleeve) {
+      const roll = torus(elbow, shirtDark, 0.082, 0.03, 0, -0.03, 0.004, Math.PI * 2, 20);
+      roll.rotation.x = Math.PI / 2;
+    }
     const fore = capsule(elbow, foreMat, 0.068 * Math.sqrt(buildW), 0.19, 0, -0.155, 0.004, 16);
     fore.scale.z = 0.9;
     if (longSleeve) {
@@ -872,7 +874,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
       dial.rotation.x = Math.PI / 2;
     }
     shoulder.rotation.x = -0.52;
-    shoulder.rotation.z = side * (member.id === 'cabo-jorge' ? 0.07 : 0.14);
+    shoulder.rotation.z = side * (model.id === 'businessman' ? 0.08 : 0.14);
     elbow.rotation.x = -0.55;
     return { shoulder, elbow, hand };
   };
@@ -944,7 +946,7 @@ export function buildCharacter(world, member, { standing = false } = {}) {
     expression: { brow: 0, mouth: 0, lid: 0 },
     expressionTarget: { brow: 0, mouth: 0, lid: 0 },
     zzzT: 0, speechSprite: null,
-    baseUpperX: member.id === 'vovo-mirtes' ? 0.1 : member.id === 'cabo-jorge' ? -0.025 : 0,
+    baseUpperX: look.hunch || 0,
     baseUpperY,
   };
   upper.rotation.x = ch.baseUpperX;

@@ -72,7 +72,10 @@ async function goHome(page) {
   // Capote: setup -> mesa -> apostar -> jogar carta
   await page.tap("#m-capote"); await sleep(600);
   await page.tap("#cfg-start");
-  await page.waitForSelector("[data-bet], .scoreboard", { timeout: 15000 });
+  // swiftshader ~0fps: o placar aparece mas a sondagem de visibilidade
+  // do Playwright fica sem frame; timeout longo (provado 2026-12-23:
+  // elemento visível no log e mesmo assim timeout de 15s, 2x seguidas)
+  await page.waitForSelector("[data-bet], .scoreboard", { timeout: 120000 });
   await sleep(1800);
   await page.screenshot({ path: path.join(SHOTS, "03-capote-mesa.png") });
   check("mesa de capote 3D com placar", await page.evaluate(() => !!document.querySelector(".scoreboard")));
@@ -88,7 +91,12 @@ async function goHome(page) {
     const btn = await page.$("[data-bet]:not([disabled])");
     // SwiftShader a ~1fps: o tap pode estourar o timeout mas o clique
     // cair depois (provado pelo estado). Toca uma vez e espera o estado.
-    if (btn && i % 12 === 0) { try { await btn.tap({ timeout: 8000, force: true }); } catch (e) {} }
+    if (btn && i % 12 === 0) {
+      try { await btn.tap({ timeout: 8000, force: true }); }
+      catch (e) { // swiftshader sem frame: clique DOM no mesmo botão real
+        await page.evaluate(() => document.querySelector("[data-bet]:not([disabled])")?.click()).catch(() => {});
+      }
+    }
     else await sleep(800);
   }
   check("apostou pelo botão real", betDone);
@@ -106,7 +114,12 @@ async function goHome(page) {
     }).catch(() => 99);
     if (now < hand0) { played = true; break; }
     const card = await page.$("[data-handcard]");
-    if (card && i % 12 === 0) { try { await card.tap({ timeout: 8000, force: true }); } catch (e) {} }
+    if (card && i % 12 === 0) {
+      try { await card.tap({ timeout: 8000, force: true }); }
+      catch (e) {
+        await page.evaluate(() => document.querySelector("[data-handcard]")?.click()).catch(() => {});
+      }
+    }
     else await sleep(800);
   }
   check("jogou carta pela interface", played);

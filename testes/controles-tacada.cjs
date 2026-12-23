@@ -177,6 +177,97 @@ const ctrlGesture = (page, { pull, pullStepMs = 30, advStep, advStepMs }) =>
     d.shots === 0 && d.cancels > cancelsBefore && !d.locked,
     `shots=${d.shots} cancels=${d.cancels}`);
 
+  // 6) Pointer lock v1.10.1: arrastar esconde o ponteiro e gira sem borda.
+  // Headless não concede lock de verdade pra evento sintético, então o
+  // teste simula o navegador concedendo (pointerLockElement + change) e
+  // prova o caminho movementX; o fallback negado é testado logo abaixo.
+  await enterTraining(page);
+  await page.evaluate(() => {
+    const gl = document.getElementById("gl");
+    window.__lockCalls = { req: 0, exit: 0 };
+    const setLockEl = el => Object.defineProperty(document, "pointerLockElement",
+      { configurable: true, get: () => el });
+    gl.requestPointerLock = () => {
+      window.__lockCalls.req++;
+      setLockEl(gl);
+      document.dispatchEvent(new Event("pointerlockchange"));
+      return Promise.resolve();
+    };
+    document.exitPointerLock = () => {
+      window.__lockCalls.exit++;
+      setLockEl(null);
+      document.dispatchEvent(new Event("pointerlockchange"));
+    };
+    window.__simulateBrowserEsc = () => { // Esc: navegador sai sem keydown
+      setLockEl(null);
+      document.dispatchEvent(new Event("pointerlockchange"));
+    };
+  });
+  const angLock0 = (await dbg(page)).angle;
+  await page.evaluate(async () => {
+    const gl = document.getElementById("gl");
+    // arrasto longo com clientX PARADO na borda direita (1279/1280):
+    // só movementX anda — 200 x 40px = 8000px acumulados
+    window.__ev(gl, "pointerdown", { pt: "mouse", x: 1279, y: 400, buttons: 1 });
+    for (let i = 0; i < 200; i++)
+      window.__ev(gl, "pointermove", { pt: "mouse", x: 1279, y: 400, mx: 40, buttons: 1, dt: 16 });
+  });
+  d = await dbg(page);
+  const lockDelta = d.angle - angLock0;
+  console.log(`  arrasto com lock: 8000px acumulados giraram ${(lockDelta * 57.3).toFixed(0)}°`);
+  check("arrastar pede pointer lock e gira >360° sem travar na borda",
+    d.pointerLock === "active" && lockDelta > Math.PI * 2,
+    `lock=${d.pointerLock} Δ=${(lockDelta * 57.3).toFixed(0)}°`);
+  await page.screenshot({ path: path.join(SHOTS, "desktop-sinuca-mirando-lock.png") });
+  await page.evaluate(() => {
+    const gl = document.getElementById("gl");
+    window.__ev(gl, "pointerup", { pt: "mouse", x: 1279, y: 400 });
+  });
+  d = await dbg(page);
+  const lockCalls = await page.evaluate(() => window.__lockCalls);
+  check("soltar o botão sai do lock (cursor volta)",
+    d.pointerLock === "off" && lockCalls.req >= 1 && lockCalls.exit >= 1,
+    JSON.stringify(lockCalls));
+
+  // Ctrl também pede lock; Esc do navegador (perda do lock) cancela o gesto
+  const cancelsLock0 = d.cancels;
+  await page.evaluate(async () => {
+    const gl = document.getElementById("gl");
+    window.__key("keydown", "Control");
+    let y = 400;
+    for (let i = 0; i < 9; i++) { y += 20; window.__ev(gl, "pointermove", { pt: "mouse", x: 640, y: 400, my: 20, dt: 30 }); }
+  });
+  d = await dbg(page);
+  check("Ctrl pede pointer lock e recua por movementY sem borda",
+    d.locked && d.pointerLock === "active" && d.pullGap > 0.15,
+    `lock=${d.pointerLock} gap=${d.pullGap?.toFixed(3)}m`);
+  await page.evaluate(() => window.__simulateBrowserEsc());
+  await sleep(300);
+  d = await dbg(page);
+  check("Esc (perda do lock) cancela o gesto Ctrl sem tacar",
+    !d.locked && d.cancels > cancelsLock0 && d.shots === 0,
+    `cancels=${d.cancels} shots=${d.shots}`);
+  await page.evaluate(() => window.__key("keyup", "Control"));
+
+  // Fallback: navegador nega o lock (cooldown/iframe) — arrasto antigo segue
+  await page.evaluate(() => {
+    const gl = document.getElementById("gl");
+    gl.requestPointerLock = () => Promise.reject(new Error("cooldown"));
+  });
+  const angFb0 = (await dbg(page)).angle;
+  await page.evaluate(async () => {
+    const gl = document.getElementById("gl");
+    window.__ev(gl, "pointerdown", { pt: "mouse", x: 300, y: 400, buttons: 1 });
+    for (let i = 1; i <= 20; i++)
+      window.__ev(gl, "pointermove", { pt: "mouse", x: 300 + i * 10, y: 400, mx: 10, buttons: 1, dt: 16 });
+    window.__ev(gl, "pointerup", { pt: "mouse", x: 500, y: 400 });
+  });
+  await sleep(300);
+  d = await dbg(page);
+  check("lock negado: fallback gira por clientX sem quebrar",
+    d.angle - angFb0 > 0.1 && (d.pointerLock === "denied" || d.pointerLock === "off"),
+    `Δ=${(d.angle - angFb0).toFixed(3)}rad lock=${d.pointerLock}`);
+
   console.log("MOBILE 390x844 — arrastar + barra lateral");
   const m = page;
   await m.setViewportSize({ width: 390, height: 844 });

@@ -102,6 +102,45 @@ test('mira fina: arrasto lento gira menos por pixel que arrasto rápido', () => 
   assert.ok(Math.abs(L.fineAimDelta(-10, 200, 1) + lento) < 1e-12, 'sinal acompanha o arrasto');
 });
 
+test('pointer lock: arrasto longo gira >360° sem travar na borda (v1.10.1)', () => {
+  // Com lock, clientX fica parado na borda (1279 numa tela de 1280) e o
+  // delta vem de movementX: acumular além da largura da tela gira sem parar.
+  let angle = 0, totalPx = 0;
+  const prev = { x: 1279, y: 400 };
+  for (let i = 0; i < 200; i++) {
+    const { dx, dy } = L.dragDelta(
+      { clientX: 1279, clientY: 400, movementX: 40, movementY: 0 }, prev, true);
+    assert.equal(dx, 40);
+    assert.equal(dy, 0);
+    totalPx += dx;
+    angle += L.fineAimDelta(dx, 16, 1); // mesma sensibilidade do arrasto
+  }
+  assert.ok(totalPx > 1280 * 4, `acumulou ${totalPx}px (>> largura da tela)`);
+  assert.ok(angle > Math.PI * 2, `girou ${(angle * 57.3).toFixed(0)}° (>360°)`);
+  console.log(`  pointer lock: ${totalPx}px acumulados = ${(angle * 57.3).toFixed(0)}° de giro contínuo`);
+  // sentido inverso também acumula (girar pro outro lado sem limite)
+  let back = 0;
+  for (let i = 0; i < 200; i++) {
+    const { dx } = L.dragDelta(
+      { clientX: 0, clientY: 400, movementX: -40, movementY: 0 }, prev, true);
+    back += L.fineAimDelta(dx, 16, 1);
+  }
+  assert.ok(back < -Math.PI * 2, `giro inverso ${(back * 57.3).toFixed(0)}°`);
+});
+
+test('sem pointer lock (negado): fallback usa clientX/Y como antes', () => {
+  const prev = { x: 100, y: 200 };
+  // movementX presente mas lock desligado: vale a diferença de clientX
+  assert.deepEqual(
+    L.dragDelta({ clientX: 130, clientY: 190, movementX: 999, movementY: 999 }, prev, false),
+    { dx: 30, dy: -10 });
+  // na borda sem lock o delta zera (comportamento antigo, sem quebrar)
+  assert.deepEqual(
+    L.dragDelta({ clientX: 1279, clientY: 400, movementX: 40, movementY: 0 },
+      { x: 1279, y: 400 }, false),
+    { dx: 0, dy: 0 });
+});
+
 test('save: ajustes novos com padrão e migração segura de save antigo', () => {
   const d = L.defaultSave();
   assert.equal(d.settings.shotSens, 1);

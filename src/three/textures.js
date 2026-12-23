@@ -803,42 +803,38 @@ export function umbrellaTexture() {
 }
 
 // ---------- Bolas de sinuca ----------
+// v1.10.2: visual das bolas do standalone sinuca-capote-threejs (Daniel
+// aprovou a mesa e as bolas de lá): cor sólida chapada e viva, círculo
+// branco com número dos dois lados, branca lisa #f7f4ec, preta #151515,
+// vermelha #c62f22 e azul #2456b8 exatas de lá; os demais matizes do
+// conjunto bola 8 do Capotou na mesma saturação. Listradas (9-15)
+// mantêm a faixa pra leitura lisas × listradas das regras daqui — lá o
+// conjunto é vermelho/azul sólido (capote), regra que NÃO foi importada.
 export const BALL_COLORS = [
-  '#ffffff', '#f4c542', '#2a5fa8', '#d23b3b', '#6b3fa0', '#ef7d2a', '#1f7a4d',
-  '#8b2f2f', '#1c1c22', '#f4c542', '#2a5fa8', '#d23b3b', '#6b3fa0', '#ef7d2a',
-  '#1f7a4d', '#8b2f2f',
+  '#f7f4ec', '#f2b705', '#2456b8', '#c62f22', '#6d2fa0', '#ef6c12', '#128a43',
+  '#8a2b2b', '#151515', '#f2b705', '#2456b8', '#c62f22', '#6d2fa0', '#ef6c12',
+  '#128a43', '#8a2b2b',
 ];
 const _ballCache = new Map();
 export function ballTexture(id) {
   if (_ballCache.has(id)) return _ballCache.get(id);
   const [c, x] = canvas(512, 256);
   const col = BALL_COLORS[id] || '#cccccc';
-  x.fillStyle = '#fdfdf8'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = '#f7f4ec'; x.fillRect(0, 0, 512, 256);
   if (id > 8) {
     x.fillStyle = col; x.fillRect(0, 68, 512, 120);
-    x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, 68, 512, 5); x.fillRect(0, 183, 512, 5);
   } else if (id > 0) {
-    const grad = x.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, col); grad.addColorStop(0.5, col); grad.addColorStop(1, 'rgba(0,0,0,0.22)');
     x.fillStyle = col; x.fillRect(0, 0, 512, 256);
-    x.fillStyle = grad; x.fillRect(0, 0, 512, 256);
   }
   if (id > 0) {
     for (const cx of [128, 384]) {
-      x.fillStyle = '#ffffff';
+      x.fillStyle = '#f7f4ec';
       x.beginPath(); x.arc(cx, 128, 54, 0, 7); x.fill();
-      x.strokeStyle = 'rgba(0,0,0,0.18)'; x.lineWidth = 3;
-      x.beginPath(); x.arc(cx, 128, 54, 0, 7); x.stroke();
-      x.fillStyle = '#14141a';
-      x.font = `900 ${id > 9 ? 62 : 72}px system-ui, sans-serif`;
+      x.fillStyle = '#151515';
+      x.font = `bold ${id > 9 ? 62 : 72}px system-ui, sans-serif`;
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(String(id), cx, 132);
     }
-  } else {
-    x.fillStyle = '#d23b3b';
-    for (const cx of [128, 384]) { x.beginPath(); x.arc(cx, 128, 13, 0, 7); x.fill(); }
-    x.fillStyle = 'rgba(210,59,59,0.5)';
-    for (const cx of [0, 256, 512]) { x.beginPath(); x.arc(cx, 128, 8, 0, 7); x.fill(); }
   }
   const t = tex(c);
   _ballCache.set(id, t);
@@ -1078,6 +1074,48 @@ export function woodMaps(base = '#8a5a34', dark = '#5f3c20') {
 }
 export function woodTexture(base = '#8a5a34', dark = '#5f3c20') {
   return woodMaps(base, dark).map;
+}
+
+// ---------- Madeira da mesa de sinuca (standalone, v1.10.2) ----------
+// Porte fiel do materialPBR(cor, 'couro', 0.55) do sinuca-capote-threejs
+// (src/texturas.js de lá): canvas 64x64, ruído semeado (LCG seed 7),
+// grão n = sin(x*0,35)*sin(y*0,4)*0,3 + ruído*0,7, albedo = cor *
+// (0,82 + n*0,36) com os componentes lineares de THREE.Color, normal
+// do grão (força 1,6) e roughness 0,55 ± 0,125 pelo mesmo grão.
+// A mesa clássica usa 0x5a3a20 exato de lá; a rústica (cosmético) usa o
+// mesmo algoritmo numa madeira clara pra continuar trocando de verdade.
+const _poolWoodCache = new Map();
+export function poolWoodMaps(corHex = 0x5a3a20) {
+  if (_poolWoodCache.has(corHex)) return _poolWoodCache.get(corHex);
+  const size = 64;
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const cor = new THREE.Color(corHex);
+  const [alb, actx] = canvas(size, size);
+  const altura = new Float32Array(size * size);
+  const [rough, rctx] = canvas(size, size);
+  const rimg = rctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const n = Math.sin(x * 0.35) * Math.sin(y * 0.4) * 0.3
+      + (rnd() * 0.5 + rnd() * 0.5) * 0.7;
+    altura[y * size + x] = n;
+    const luz = 0.82 + n * 0.36;
+    actx.fillStyle = `rgb(${Math.min(255, cor.r * 255 * luz)},${Math.min(255, cor.g * 255 * luz)},${Math.min(255, cor.b * 255 * luz)})`;
+    actx.fillRect(x, y, 1, 1);
+    const rv = Math.max(0, Math.min(255, (0.55 + (n - 0.5) * 0.25) * 255));
+    const i = (y * size + x) * 4;
+    rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rv; rimg.data[i + 3] = 255;
+  }
+  rctx.putImageData(rimg, 0, 0);
+  const map = tex(alb);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const normalMap = normalFromHeight(size,
+    (u, v) => altura[Math.floor(v * size) * size + Math.floor(u * size)], 1.6);
+  const roughnessMap = tex(rough, { srgb: false });
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  const set = { map, normalMap, roughnessMap };
+  _poolWoodCache.set(corHex, set);
+  return set;
 }
 
 // ---------- Ambiente procedural p/ reflexo nas bolas (cube map leve) ----------

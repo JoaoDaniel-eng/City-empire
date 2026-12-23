@@ -145,6 +145,50 @@ node testes/verificar-3d.cjs         # interface real mobile+desktop
 node testes/controles-tacada.cjs     # gestos de tacada PC+celular (v1.9.0)
 npm run build                        # regenera capotou-3d.html
 ```
+**v1.10.2 (mesa e bolas do standalone, 2026-12-23, publicada com a
+permissão permanente do Daniel para atualizações verificadas)**: pedido dele — "queria colocar
+essa mesa dentro do capotou, só a mesa msm, achei linda, ela e as
+bolas" (standalone `sinuca-capote-threejs`). Só o visual da mesa
+jogável: feltro liso verde `0x14663a`/roughness 0,9 sem trama nem
+marcações, borracha `0x14632f`, travessas largas de madeira escura
+`0x5a3a20` com o mesmo algoritmo PBR "couro" de lá (roughness base
+0,55), corpo/pernas quadradas simples, caçapas pretas rentes sem anel
+e sem rede, sem diamantes; bolas sólidas vivas com círculo/número dos
+dois lados (branca lisa `#f7f4ec`, preta `#151515`, vermelha
+`#c62f22`, azul `#2456b8` exatas de lá; listradas mantêm a faixa pra
+leitura do bola 8 daqui), acabamento roughness 0,18 sem clearcoat.
+Física, `POOL_GROW=1,25`, mesa física=visual nas mesmas coordenadas,
+mira pelo mesmo stepper, HUD, barra lateral, Ctrl+mouse + pointer
+lock, câmera de tacada, salão CC0, multiplayer, saves e personagens
+1.10.0 intactos; regras do capote brasileiro, cannon-es, personagens,
+placar e UI do standalone NÃO foram importados. Cosméticos: feltro
+"verde" aplica o verde do standalone na sinuca e os outros feltros
+seguem trocando; mesa clássica é a madeira escura de lá, rústica troca
+o mapa pela madeira clara do mesmo algoritmo e noite tinge de cinza.
+Capturas antes/depois em `capturas-3d/mesa-standalone/` (script
+`testes/capturas-mesa-standalone.cjs`). Sobre a v1.10.1 local; produção
+segue v1.9.2 — publicar só com ok do Daniel.
+
+**v1.10.1 (arrasto sem ponteiro, 2026-12-23, local — aguardando
+aprovação do Daniel)**: pedido dele — arrastando o mouse na sinuca
+(mirar/girar a câmera) ou no gesto Ctrl+mouse, o ponteiro some
+(Pointer Lock no canvas) e o movimento vira relativo
+(`movementX/Y`), então arrasto longo gira 360°+ sem travar na borda
+da tela, com a mesma sensibilidade/ajuste fino. Soltar o botão/Ctrl,
+tacar ou Esc devolve o cursor; lock só na área do jogo, nunca sobre
+HUD/botões; celular intocado. Se o navegador negar o lock (iframe
+sem permissão, cooldown do Chrome após Esc ~1,25 s), cai no arrasto
+antigo por `clientX/Y` sem quebrar. Sobre a v1.10.0 local; produção
+segue v1.9.2 — publicar só com ok do Daniel.
+
+**v1.10.0 (5 personagens novos, 2026-12-23, local — aguardando aprovação
+do Daniel):** elenco antigo substituído por bartender, regular,
+businessman, old_woman e punk (definições em `src/three/archetypes.js`),
+com GLBs T-pose riggados e texturas PBR procedurais em
+`assets/personagens/*.glb` (gerador: `ferramentas/gerar-personagens-glb.mjs`).
+Os 8 papéis do jogo reutilizam os 5 modelos com variações; saves/modos
+intactos. Estilizado detalhado procedural — não é fotorrealista escaneado.
+
 **v1.9.2 (mesa e bolas maiores + caçapa sem anel, 2026-12-23, local —
 NÃO publicada; produção segue v1.9.0)**: pedido do Daniel — mesa e
 bolas 25% maiores proporcionalmente (feltro 1,14×2,28 → 1,425×2,85 m,

@@ -337,7 +337,7 @@ function showSettings() {
       ${seg('aimSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.aimSens)}</div>
     <div class="field"><label>${icon('lock')} Tacada no PC (Ctrl + mouse): sensibilidade da força</label>
       ${seg('shotSens', [[0.7, 'Suave'], [1, 'Normal'], [1.45, 'Rápida']], s.shotSens ?? 1)}
-      <p class="small">Segure <b>Ctrl</b> pra travar a mira, arraste o mouse pra trás pra recuar o taco e avance pra frente pra tacar — a velocidade do avanço decide a força. Soltar o Ctrl ou apertar Esc cancela.</p></div>
+      <p class="small">Segure <b>Ctrl</b> pra travar a mira, arraste o mouse pra trás pra recuar o taco e avance pra frente pra tacar — a velocidade do avanço decide a força. Soltar o Ctrl ou apertar Esc cancela. Arrastando o mouse na mesa (mirar/girar a câmera) ou no Ctrl, o ponteiro some e o giro não trava na borda da tela; soltou, o cursor volta.</p></div>
     <div class="field"><label>${icon('cue')} Barra de força (celular): lado</label>
       ${seg('shotBarSide', [['direita', 'Direita (destro)'], ['esquerda', 'Esquerda (canhoto)']], s.shotBarSide || 'direita')}</div>
     <div class="field"><label>${icon('cue')} Barra de força: sensibilidade da puxada</label>
@@ -397,7 +397,7 @@ function showHelp() {
     <p>Sequência de duelos contra os frequentadores. Peça cartas até chegar perto de <b>21</b> sem estourar (figuras valem 10, Ás vale 1 ou 11). Entre duelos, escolha <b>1 de 3 itens</b> com poderes reais. Você tem 3 vidas: perdeu o duelo, perde uma. Vença todos pra fechar a noite!</p>
     <h3 style="color:var(--cyan)">${icon('ball8')} Sinuca (bola 8 simplificada)</h3>
     <p>Mesa aberta até encaçapar a primeira bola (define lisas × listradas). Encaçapou do seu grupo sem falta, continua. Falta (branca na caçapa, não acertar bola, acertar grupo errado primeiro) passa a vez e dá <b>bola na mão</b> reposicionável. A <b>bola 8</b> só depois de limpar seu grupo — 8 cedo, 8 com falta ou 8 junto com a branca é derrota. Sem regra de tabela após contato e sem anunciar caçapa da 8 (simplificações declaradas).</p>
-    <p><b>Mira:</b> arraste pra girar (no PC, mover o mouse na horizontal também gira; ajuste fino nas setas, segurar repete). A <b>faixa amarela</b> sai do centro da branca até o primeiro contato, a <b>bola fantasma amarela</b> marca onde a branca encosta, o anel ciano destaca a primeira bola atingida e a <b>faixa ciano</b> mostra pra onde ela vai; laranja é a branca depois do contato e magenta são os rebotes nas tabelas. A previsão usa a mesma física da partida. Dá pra desligar cada ajuda nos Ajustes.</p>
+    <p><b>Mira:</b> arraste pra girar (no PC, mover o mouse na horizontal também gira; arrastando com o botão apertado o ponteiro some e o giro continua sem travar na borda da tela — soltou o botão, o cursor volta; ajuste fino nas setas, segurar repete). A <b>faixa amarela</b> sai do centro da branca até o primeiro contato, a <b>bola fantasma amarela</b> marca onde a branca encosta, o anel ciano destaca a primeira bola atingida e a <b>faixa ciano</b> mostra pra onde ela vai; laranja é a branca depois do contato e magenta são os rebotes nas tabelas. A previsão usa a mesma física da partida. Dá pra desligar cada ajuda nos Ajustes.</p>
     <p><b>Tacar no celular:</b> arraste o dedo na mesa pra mirar (arrasto lento/curto é ajuste fino). Pra tacar, toque na <b>barra de força lateral</b> e <b>puxe pra baixo</b> — o taco recua junto e o medidor mostra a força em %; <b>solte pra tacar</b>. Voltar o dedo ao topo antes de soltar cancela, e toque curto acidental não taca. O lado da barra (destro/canhoto) e a sensibilidade ficam nos Ajustes.</p>
     <p><b>Tacar no PC:</b> mire movendo o mouse na horizontal. <b>Segure Ctrl pra travar a mira</b> (aparece "MIRA TRAVADA"), arraste o mouse <b>pra trás</b> pra recuar o taco e <b>avance pra frente</b> pra tacar — a <b>velocidade do avanço</b> decide a força: devagar é toque suave, rápido é quebra. Soltar o Ctrl antes do contato ou apertar <b>Esc</b> cancela sem tacar; avançar devagar demais também cancela (não vira tacada acidental).</p>
     <p><b>Efeito:</b> toque no círculo da branca, logo abaixo da barra de força, pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. Com english a branca sai levemente desviada pro lado oposto (squirt, como no real) — a mira já mostra a direção de verdade, com o desvio do alvo (throw) na seta ciano. <b>Câmera:</b> botão de câmera ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; botões de zoom ou scroll/pinça aproximam.</p>
@@ -1030,7 +1030,7 @@ function sinucaSetup() {
         <button data-pool="match" class="${!poolCfg.training ? 'on' : ''}">Bola 8 × Seu Nestor</button>
         <button data-pool="training" class="${poolCfg.training ? 'on' : ''}">Treino livre</button>
       </div></div>
-    <p class="small"><b>No celular:</b> arraste pra mirar, puxe a <b>barra lateral</b> pra baixo pra carregar a força e solte pra tacar. <b>No PC:</b> mire com o mouse, <b>segure Ctrl</b> pra travar a mira, puxe o mouse pra trás e avance pra frente — a velocidade decide a força. Vencer a partida rende ${icon('cap')} 50 tampinhas.</p>
+    <p class="small"><b>No celular:</b> arraste pra mirar, puxe a <b>barra lateral</b> pra baixo pra carregar a força e solte pra tacar. <b>No PC:</b> mire com o mouse (arrastando, o ponteiro some e gira sem travar na borda), <b>segure Ctrl</b> pra travar a mira, puxe o mouse pra trás e avance pra frente — a velocidade decide a força. Vencer a partida rende ${icon('cap')} 50 tampinhas.</p>
     ${[['table', `${icon('table')} Mesa`], ['cue', `${icon('cue')} Taco`], ['felt', `${icon('felt')} Feltro`]].map(([slot, label]) => `
       <div class="field"><label>${label}</label><div class="seg">
         ${(L.SHOP_ITEMS || []).filter(i => i.slot === slot && save.owned.includes(i.id)).map(i =>
@@ -1057,7 +1057,8 @@ function startSinuca() {
   // Controles de tacada v1.9.0: Ctrl+mouse (PC) e barra lateral (celular).
   // Lógica pura em src/logic/controles.js; aqui só ligamos eventos/HUD/taco.
   const shotDebug = { locked: false, phase: 'mira', livePower: 0, barFrac: 0,
-    pullGap: null, lastShot: null, shots: 0, cancels: 0, maxBuzzed: false };
+    pullGap: null, lastShot: null, shots: 0, cancels: 0, maxBuzzed: false,
+    pointerLock: 'off' }; // off|requested|active|denied|lost|unsupported
   window.__capotou.poolShot = shotDebug;
   let ctrlStroke = null, ctrlOffset = 0, ctrlLastY = null, ctrlIdleTimer = null;
   let barStroke = null, barPointerId = null, barStartY = 0, barPowerBefore = power, barGap = null;
@@ -1339,6 +1340,52 @@ function startSinuca() {
   function onBarCancel(e) {
     if (barStroke && e.pointerId === barPointerId) cancelBarGesture();
   }
+  // Pointer Lock v1.10.1 (pedido do Daniel): arrastando o mouse na mesa
+  // (mirar/girar câmera) ou no gesto Ctrl, o ponteiro some e o movimento
+  // vira relativo (movementX/Y) — arrasto longo gira sem bater na borda
+  // da tela. Soltar o botão/Ctrl, tacar ou Esc devolve o cursor. Lock SÓ
+  // na área do jogo (canvas #gl): HUD/botões nunca pedem lock. Se o
+  // navegador negar (iframe sem permissão, cooldown do Chrome após Esc),
+  // o arrasto segue no modo antigo (clientX/Y) sem quebrar nada.
+  let lockIntent = false; // queremos o lock (arrasto de mouse ou Ctrl)
+  const pointerLocked = () => document.pointerLockElement === gl;
+  function requestLock() {
+    if (pointerLocked()) { lockIntent = true; return; }
+    if (!gl.requestPointerLock) { shotDebug.pointerLock = 'unsupported'; return; }
+    lockIntent = true;
+    shotDebug.pointerLock = 'requested';
+    try {
+      const p = gl.requestPointerLock();
+      // Chrome devolve Promise; rejeição (cooldown/sem gesto) é fallback
+      // silencioso, nunca erro que quebre o jogo.
+      if (p && p.catch) p.catch(() => { shotDebug.pointerLock = 'denied'; lockIntent = false; });
+    } catch (err) { shotDebug.pointerLock = 'denied'; lockIntent = false; }
+  }
+  function exitLock() {
+    lockIntent = false;
+    if (pointerLocked()) { try { document.exitPointerLock(); } catch (err) {} }
+    if (shotDebug.pointerLock !== 'denied') shotDebug.pointerLock = 'off';
+  }
+  const onLockChange = () => {
+    if (!alive(token)) { cleanupDrag(); return; }
+    if (pointerLocked()) {
+      shotDebug.pointerLock = 'active';
+      // Engatou tarde (botão/Ctrl já soltados): devolve o cursor na hora.
+      if (!lockIntent && dragPointerId == null && !ctrlStroke) exitLock();
+      return;
+    }
+    // Perdeu o lock sem a gente pedir = Esc (o navegador sai do lock e
+    // pode nem entregar o keydown) ou perda externa: cancela o gesto.
+    if (lockIntent) {
+      lockIntent = false;
+      shotDebug.pointerLock = 'lost';
+      if (ctrlStroke) cancelCtrl('esc');
+      dragPointerId = null; dragX = null; dragY = null;
+    } else if (shotDebug.pointerLock !== 'denied') shotDebug.pointerLock = 'off';
+  };
+  const onLockError = () => { shotDebug.pointerLock = 'denied'; lockIntent = false; };
+  document.addEventListener('pointerlockchange', onLockChange);
+  document.addEventListener('pointerlockerror', onLockError);
   function lockAim() {
     if (ctrlStroke || barStroke || !alive(token)) return;
     if (!myTurnNow() || !cueValidNow()) return;
@@ -1346,6 +1393,9 @@ function startSinuca() {
     ctrlOffset = 0; ctrlLastY = null;
     shotDebug.locked = true; shotDebug.phase = 'travada'; shotDebug.livePower = 0;
     dragPointerId = null; dragX = null;
+    // Sem ponteiro também no gesto Ctrl: recuar/avançar sem limite de
+    // borda (movementY relativo). Só com mouse de verdade (pointer fino).
+    if (window.matchMedia && window.matchMedia('(pointer:fine)').matches) requestLock();
     updateShotHud();
   }
   function cancelCtrl(reason) {
@@ -1354,13 +1404,17 @@ function startSinuca() {
     clearTimeout(ctrlIdleTimer);
     shotDebug.locked = false; shotDebug.phase = 'mira'; shotDebug.livePower = 0;
     shotDebug.pullGap = null; shotDebug.cancels++;
+    exitLock(); // cursor volta ao cancelar (soltar Ctrl/Esc/lento/blur)
     safe(() => world.poolCueReset());
     updateShotHud(); aim();
     if (reason === 'lento') toast('Avanço lento demais — tacada cancelada', 2000, 'yellow');
   }
   function ctrlMouseMove(e) {
     e.preventDefault();
-    const dy = e.movementY ? e.movementY
+    // Com pointer lock, movementY relativo sem limite de borda; sem lock,
+    // movementY do navegador ou diferença de clientY (comportamento v1.9).
+    const dy = pointerLocked() ? (e.movementY || 0)
+      : e.movementY ? e.movementY
       : (ctrlLastY == null ? 0 : e.clientY - ctrlLastY);
     ctrlLastY = e.clientY;
     ctrlOffset = clampNum(ctrlOffset + dy, 0, L.SHOT_CONTROL.backswingPx + 40);
@@ -1370,6 +1424,7 @@ function startSinuca() {
       ctrlStroke = null; ctrlOffset = 0; ctrlLastY = null;
       clearTimeout(ctrlIdleTimer);
       shotDebug.locked = false; shotDebug.phase = 'tacada'; shotDebug.livePower = p;
+      exitLock(); // contato: cursor volta
       power = p; syncPowerUi(); updateShotHud();
       // Ponta já encostou na branca: contato visual = início da física.
       shoot(a, p, spin, { fromGap: 0.001, via: 'ctrl', velocity: ev.velocity });
@@ -1403,6 +1458,9 @@ function startSinuca() {
     if (dragPointerId != null || barStroke || ctrlStroke) return; // 2º dedo não quebra
     dragPointerId = e.pointerId; dragX = e.clientX; dragY = e.clientY;
     dragT = e.timeStamp || performance.now();
+    // PC: arrastar na mesa esconde o ponteiro (pointer lock) e gira sem
+    // limite de borda; celular (touch) intocado. HUD não passa por aqui.
+    if (e.pointerType === 'mouse') requestLock();
   };
   const onMove = e => {
     if (!alive(token)) { cleanupDrag(); return; }
@@ -1428,7 +1486,9 @@ function startSinuca() {
       return;
     }
     if (dragPointerId == null || e.pointerId !== dragPointerId) return;
-    const dx = e.clientX - dragX, dy = e.clientY - dragY;
+    // Com lock: movementX/Y relativos (clientX parado, sem borda).
+    // Sem lock (negado): diferença de clientX/Y, como antes.
+    const { dx, dy } = L.dragDelta(e, { x: dragX, y: dragY }, pointerLocked());
     const now = e.timeStamp || performance.now();
     const dt = now - dragT;
     dragX = e.clientX; dragY = e.clientY; dragT = now;
@@ -1445,7 +1505,10 @@ function startSinuca() {
     aim();
   };
   const onUp = e => {
-    if (e.pointerId === dragPointerId) { dragPointerId = null; dragX = null; dragY = null; }
+    if (e.pointerId === dragPointerId) {
+      dragPointerId = null; dragX = null; dragY = null;
+      if (!ctrlStroke) exitLock(); // soltou o botão: cursor volta
+    }
   };
   gl.addEventListener('pointerdown', onDown);
   gl.addEventListener('pointermove', onMove);
@@ -1492,6 +1555,8 @@ function startSinuca() {
     if (!alive(token)) return;
     if (ctrlStroke) cancelCtrl('blur');
     if (barStroke) cancelBarGesture();
+    dragPointerId = null; dragX = null; dragY = null;
+    exitLock();
   };
   gl.addEventListener('wheel', onWheel, { passive: false });
   gl.addEventListener('contextmenu', onContextMenu);
@@ -1499,6 +1564,9 @@ function startSinuca() {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   const cleanupDrag = () => {
+    exitLock();
+    document.removeEventListener('pointerlockchange', onLockChange);
+    document.removeEventListener('pointerlockerror', onLockError);
     gl.removeEventListener('pointerdown', onDown);
     gl.removeEventListener('pointermove', onMove);
     gl.removeEventListener('pointerup', onUp);
@@ -1528,6 +1596,7 @@ function startSinuca() {
   function shoot(a, p, shotSpin, opts = null) {
     if (shooting || finished) return;
     shooting = true;
+    exitLock(); // tacou: cursor volta (qualquer via)
     if (training || state.turn === 0) {
       shotDebug.lastShot = { power: p, via: (opts && opts.via) || 'botao',
         velocity: opts && opts.velocity != null ? Math.round(opts.velocity) : null };

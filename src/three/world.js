@@ -34,7 +34,7 @@ import {
   cardFaceTexture, cardBackTexture, floorMaps, tileMaps,
   wallMaps, neonTexture, chalkboardTexture, posterTexture, skyTexture,
   sandTexture, umbrellaTexture, ballTexture, speechTexture, emoteTexture,
-  feltMaps, woodMaps, contactShadowTexture, fabricMaps, leatherMaps,
+  feltMaps, woodMaps, poolWoodMaps, contactShadowTexture, fabricMaps, leatherMaps,
 } from './textures.js';
 
 // Pacote gráfico v1.4.0: pipeline HDR (render target HalfFloat + AgX +
@@ -58,6 +58,13 @@ const POOL_SCALE = POOL.w / 280; // m por unidade lógica (isotrópico)
 const BALL_R = 8 * POOL_SCALE;   // raio físico da bola (8 un.) em metros
 export const POOL_3D = { grow: POOL_GROW, w: POOL.w, l: POOL.l, ballR: BALL_R, scale: POOL_SCALE };
 const FELTS = { verde: 0x1e6e46, vinho: 0x6e1e2e, azul: 0x1e4a7a, roxo: 0x4a2a6e, preto: 0x23262b };
+// v1.10.2 (pedido do Daniel, 2026-12-23): mesa e bolas do standalone
+// sinuca-capote-threejs dentro do Capotou — só o visual da mesa jogável.
+// Feltro liso 0x14663a/roughness 0,9 e borracha 0x14632f exatos de lá;
+// o feltro "verde" do cosmético aplica esse verde na sinuca (mesas de
+// cartas seguem com o verde delas), os outros feltros continuam trocando.
+const POOL_FELT_VERDE = 0x14663a;
+const POOL_CUSH_VERDE = 0x14632f;
 export const FELT_COLORS = Object.keys(FELTS);
 export const CARD_BACK_STYLES = ['classico', 'vermelho', 'dourado', 'praia', 'azulejo', 'neon', 'junina'];
 export const TABLE_STYLES = ['classica', 'rustica', 'noite'];
@@ -1511,21 +1518,36 @@ export class BotecoWorld {
     if (!(colorKey in FELTS)) throw new Error(`feltro desconhecido: ${colorKey}`);
     const c = FELTS[colorKey];
     const sheen = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.55);
-    for (const m of [this.feltMat, this.vinteumFeltMat, this.poolFeltMat]) {
+    for (const m of [this.feltMat, this.vinteumFeltMat]) {
       if (!m) continue;
       m.color.setHex(c);
       if (m.sheenColor) m.sheenColor.copy(sheen);
     }
+    // Sinuca: o "verde" é o verde liso do standalone (v1.10.2); os
+    // outros feltros do cosmético seguem tingindo a mesa normalmente.
+    if (this.poolFeltMat) {
+      this.poolFeltMat.color.setHex(colorKey === 'verde' ? POOL_FELT_VERDE : c);
+    }
   }
   setTableStyle(styleKey) {
+    // v1.10.2: clássica = madeira escura do standalone (mapa 0x5a3a20
+    // sem tingimento, borracha 0x14632f). Rústica troca o mapa pela
+    // madeira clara do mesmo algoritmo; noite tinge o mapa escuro de
+    // cinza. Os três estilos continuam visivelmente diferentes.
     const styles = {
-      classica: { wood: 0xc79a68, dark: 0x8a6238, cush: 0x17603a },
-      rustica: { wood: 0xe0b98a, dark: 0xb98a5e, cush: 0x2e7d4f },
-      noite: { wood: 0x3a3f47, dark: 0x23262b, cush: 0x2a2e35 },
+      classica: { wood: 0xffffff, dark: 0xffffff, cush: POOL_CUSH_VERDE, light: false },
+      rustica: { wood: 0xffffff, dark: 0xe6d3bd, cush: 0x2e7d4f, light: true },
+      noite: { wood: 0x8a93a3, dark: 0x565d68, cush: 0x2a2e35, light: false },
     };
     const st = styles[styleKey];
     if (!st) throw new Error(`mesa desconhecida: ${styleKey}`);
     this.tableStyle = styleKey;
+    const maps = st.light ? this._poolWoodLightMaps : this._poolWoodDarkMaps;
+    for (const m of [this.poolWoodMat, this.poolWoodDarkMat]) {
+      if (!m || !maps) continue;
+      m.map = maps.map; m.normalMap = maps.normalMap;
+      m.roughnessMap = maps.roughnessMap; m.needsUpdate = true;
+    }
     if (this.poolWoodMat) this.poolWoodMat.color.setHex(st.wood);
     if (this.poolWoodDarkMat) this.poolWoodDarkMat.color.setHex(st.dark);
     if (this.poolCushMat) this.poolCushMat.color.setHex(st.cush);
@@ -2339,76 +2361,48 @@ export class BotecoWorld {
     const G = POOL_GROW; // escala horizontal da mesa/bolas (v1.9.2)
     const g = new THREE.Group(); g.position.set(POOL.x, 0, POOL.z); this.scene.add(g);
     this.poolGroup = g;
-    // Madeira nobre envernizada (veios + normal + roughness do verniz
-    // gasto + clearcoat): é o reflexo da luminária correndo na tabela.
-    const poolWoodSet = this._repeatMaps(woodMaps('#8a5a34', '#5f3c20'), 3, 1);
-    const wood = new THREE.MeshPhysicalMaterial({
-      ...poolWoodSet, color: 0xc79a68, roughness: 1,
-      clearcoat: 0.9, clearcoatRoughness: 0.24, envMapIntensity: 1.05,
+    // v1.10.2 — mesa do standalone sinuca-capote-threejs (só visual;
+    // feltro/faces/caçapas físicas e POOL_GROW=1,25 intactos):
+    // madeira escura larga materialPBR(0x5a3a20,'couro',0,55) de lá,
+    // feltro liso 0x14663a roughness 0,9 sem trama/marcações, corpo e
+    // pernas quadradas simples nas proporções limpas de lá (o feltro
+    // daqui tem a mesma largura do de lá: 1,425 × 1,42 m).
+    this._poolWoodDarkMaps = poolWoodMaps(0x5a3a20);
+    this._poolWoodLightMaps = poolWoodMaps(0xa8763e); // cosmético rústica
+    const wood = new THREE.MeshStandardMaterial({
+      ...this._poolWoodDarkMaps, color: 0xffffff, roughness: 1,
+      metalness: 0, envMapIntensity: 0.35,
     });
-    const woodDark = new THREE.MeshPhysicalMaterial({
-      ...poolWoodSet, color: 0x8a6238, roughness: 1,
-      clearcoat: 0.7, clearcoatRoughness: 0.32, envMapIntensity: 0.9,
+    const woodDark = new THREE.MeshStandardMaterial({
+      ...this._poolWoodDarkMaps, color: 0xffffff, roughness: 1,
+      metalness: 0, envMapIntensity: 0.35,
     });
     this.poolWoodMat = wood; this.poolWoodDarkMat = woodDark;
-    const feltSet = this._repeatMaps(feltMaps(), 5, 10);
-    this.poolFeltMat = new THREE.MeshPhysicalMaterial({
-      ...feltSet, color: 0x17603a, roughness: 1,
-      sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xa8e0c0),
+    this.poolFeltMat = new THREE.MeshStandardMaterial({
+      color: POOL_FELT_VERDE, roughness: 0.9, metalness: 0,
       envMapIntensity: 0.3,
     });
-    // corpo + pernas
-    this._box(g, POOL.w + 0.34 * G, 0.24, POOL.l + 0.34 * G, wood, 0, POOL.topY - 0.16, 0).castShadow = true;
-    // avental com friso + gaveta de bolas
-    this._box(g, POOL.w + 0.38 * G, 0.045, POOL.l + 0.38 * G, woodDark, 0, POOL.topY - 0.30, 0);
-    this._box(g, 0.52 * G, 0.13, 0.03, woodDark, 0, POOL.topY - 0.17, POOL.l / 2 + 0.185 * G);
-    this._sph(g, 0.022, this._mat(0xc9a15e, 0.35, { metalness: 0.6 }), 0, POOL.topY - 0.17, POOL.l / 2 + 0.21 * G, 10);
-    // pernas torneadas (lathe) com pé e colar
-    const legProfile = [
-      [0.085, 0], [0.11, 0.03], [0.075, 0.09], [0.062, 0.22], [0.085, 0.32],
-      [0.065, 0.42], [0.1, 0.5], [0.11, 0.54],
-    ].map(([r, y]) => new THREE.Vector2(r * G, y));
-    const legGeo = new THREE.LatheGeometry(legProfile, 20);
-    const legX = POOL.w / 2 - 0.02, legZ = POOL.l / 2 - 0.09;
+    // corpo simples (lá: feltro + 0,24 m, topo 0,03 abaixo do feltro)
+    this._box(g, POOL.w + 0.30, 0.20, POOL.l + 0.30, wood, 0, POOL.topY - 0.13, 0).castShadow = true;
+    // pernas quadradas (lá: 0,13 m, recuadas 0,12 m da borda do feltro)
+    const legX = POOL.w / 2 - 0.10, legZ = POOL.l / 2 - 0.10;
+    const legH = POOL.topY - 0.23;
     for (const [lx, lz] of [[-legX, -legZ], [legX, -legZ], [-legX, legZ], [legX, legZ]]) {
-      const leg = new THREE.Mesh(legGeo, woodDark);
-      leg.position.set(lx, 0, lz);
+      const leg = this._box(g, 0.14, legH, 0.14, woodDark, lx, legH / 2, lz);
       leg.castShadow = true; leg.receiveShadow = true;
-      g.add(leg);
     }
     this._contact(g, 0, 0.012, 0, 1.15 * G, 1.65 * G, 0.6);
-    // travessas inferiores
-    this._box(g, 0.07, 0.09, legZ * 2, woodDark, -legX, 0.16, 0);
-    this._box(g, 0.07, 0.09, legZ * 2, woodDark, legX, 0.16, 0);
     const felt = this._box(g, POOL.w, 0.05, POOL.l, this.poolFeltMat, 0, POOL.topY - 0.025, 0);
     felt.receiveShadow = true;
-    // marcações clássicas: linha de saída (head string), D e ponto do rack
-    const lineMat = new THREE.MeshBasicMaterial({
-      color: 0xf2f7ee, transparent: true, opacity: 0.34, depthWrite: false });
-    const headLine = new THREE.Mesh(new THREE.PlaneGeometry(POOL.w, 0.006 * G), lineMat);
-    headLine.rotation.x = -Math.PI / 2;
-    headLine.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
-    headLine.renderOrder = 3; g.add(headLine);
-    const dArc = new THREE.Mesh(new THREE.RingGeometry(0.155 * G, 0.161 * G, 40, 1, 0, Math.PI), lineMat);
-    dArc.rotation.x = -Math.PI / 2; dArc.rotation.z = Math.PI;
-    dArc.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
-    dArc.renderOrder = 3; g.add(dArc);
-    for (const [mx, mz] of [[0, -POOL.l * 0.25], [0, 0], [0, POOL.l * 0.25]]) {
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.008 * G, 16), lineMat);
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.set(mx, POOL.topY + 0.0016, mz);
-      dot.renderOrder = 3; g.add(dot);
-    }
     // tabelas (cushions) em segmentos com bocas abertas nas caçapas:
     // a face interna fica exatamente na borda do feltro = limite físico.
-    const cushSet = this._repeatMaps(feltMaps(), 8, 1);
-    const cushMat = new THREE.MeshPhysicalMaterial({
-      ...cushSet, color: 0x14532f, roughness: 1,
-      sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xa8e0c0),
-      envMapIntensity: 0.35,
+    // Borracha lisa 0x14632f/0,9 do standalone (feltroTrave de lá).
+    const cushMat = new THREE.MeshStandardMaterial({
+      color: POOL_CUSH_VERDE, roughness: 0.9, metalness: 0,
+      envMapIntensity: 0.3,
     });
     this.poolCushMat = cushMat;
-    const cw = 0.075, ch = 0.075, S = POOL_SCALE;
+    const S = POOL_SCALE;
     const mouth = 23 * S; // meia-boca da caçapa em metros (23 un. lógicas)
     for (const sgn of [-1, 1]) {
       // laterais longas: dois segmentos (canto->meio, meio->canto)
@@ -2420,31 +2414,36 @@ export class BotecoWorld {
       // fundos: um segmento entre as bocas dos cantos
       this._cushion(g, POOL.w - mouth * 2, cushMat, 0, sgn * POOL.l / 2,
         sgn > 0 ? -Math.PI / 2 : Math.PI / 2);
-      // madeira externa (atrás das tabelas e das caçapas)
-      this._box(g, 0.17 * G, 0.1, POOL.l + 0.34 * G, wood, sgn * (POOL.w / 2 + 0.13 * G), POOL.topY + 0.01, 0);
-      this._box(g, POOL.w + 0.43 * G, 0.1, 0.17 * G, wood, 0, POOL.topY + 0.01, sgn * (POOL.l / 2 + 0.13 * G));
+    }
+    // Travessas de madeira escura larga atrás das borrachas, em
+    // segmentos com vão nas caçapas (lá: vãos de 0,11 canto/0,10 meio;
+    // base 0,07 de largura — aqui 0,11 pra borda larga aprovada, topo
+    // 0,055 acima do feltro como lá, borda externa a 0,14 do feltro).
+    const railY = POOL.topY + 0.0175;
+    for (const sgn of [-1, 1]) {
+      for (const seg of [-1, 1]) {
+        const rail = this._box(g, 0.11, 0.075, POOL.l / 2 - 0.20, wood,
+          sgn * (POOL.w / 2 + 0.085), railY, seg * POOL.l / 4);
+        rail.castShadow = true; rail.receiveShadow = true;
+      }
+      const endRail = this._box(g, POOL.w - 0.20, 0.075, 0.11, wood,
+        0, railY, sgn * (POOL.l / 2 + 0.085));
+      endRail.castShadow = true; endRail.receiveShadow = true;
     }
     // caçapas sobre os centros físicos (cantos e meios do feltro):
-    // garganta escura profunda + rede, boca rente ao feltro SEM anel
-    // (v1.9.2: Daniel pediu pra tirar o aro metálico e o lábio de couro
-    // ao redor da boca — era só visual; a captura física não muda).
-    const pocketMat = this._mat(0x0d0d10, 0.95);
-    const netMat = new THREE.MeshBasicMaterial({
-      color: 0xd8cdb4, wireframe: true, transparent: true, opacity: 0.5 });
+    // boca preta rente ao feltro, SEM anel e sem rede (acabamento do
+    // standalone; lá a boca é cilindro 0x0a0a0a/roughness 1). A captura
+    // física não muda — só o visual dentro do vão das travessas.
+    const pocketMat = this._mat(0x0a0a0a, 1);
     for (const [px, pz] of [
       [-POOL.w / 2, -POOL.l / 2], [POOL.w / 2, -POOL.l / 2],
       [-POOL.w / 2, 0], [POOL.w / 2, 0],
       [-POOL.w / 2, POOL.l / 2], [POOL.w / 2, POOL.l / 2],
     ]) {
-      // garganta escura profunda, topo rente ao feltro (sem anel saliente)
-      const throat = this._cyl(g, 0.06 * G, 0.038 * G, 0.17, pocketMat, px, POOL.topY - 0.083, pz, 20);
-      throat.material = pocketMat;
-      const inner = this._cyl(g, 0.04 * G, 0.04 * G, 0.012, this._mat(0x030303, 1), px, POOL.topY - 0.135, pz, 18);
+      const throat = this._cyl(g, 0.070, 0.048, 0.16, pocketMat, px, POOL.topY - 0.078, pz, 24);
+      throat.receiveShadow = false;
+      const inner = this._cyl(g, 0.048, 0.048, 0.012, this._mat(0x030303, 1), px, POOL.topY - 0.15, pz, 20);
       inner.receiveShadow = false;
-      // rede visível dentro da garganta
-      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * G, 0.032 * G, 0.13, 9, 4, true), netMat);
-      net.position.set(px, POOL.topY - 0.07, pz);
-      g.add(net);
     }
     // luminária principal sobre a mesa (3 cúpulas de metal esmaltado)
     const shadeMat = new THREE.MeshPhysicalMaterial({
@@ -2473,24 +2472,8 @@ export class BotecoWorld {
       bulbMat.color.multiplyScalar(2.0);
       this._sph(g, 0.04, bulbMat, 0, POOL.topY + 1.12, lz, 16);
     }
-    // marcadores (diamantes de madrepérola) embutidos nas tabelas
-    const sightMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf6ecd8, roughness: 0.18, metalness: 0.1,
-      clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.0,
-      emissive: 0x443a22, emissiveIntensity: 0.12,
-    });
-    for (let i = 1; i <= 3; i++) {
-      for (const sgn of [-1, 1]) {
-        const z = -POOL.l / 2 + (i * POOL.l) / 4;
-        const d1 = this._box(g, 0.04 * G, 0.014, 0.04 * G, sightMat, sgn * (POOL.w / 2 + 0.13 * G), POOL.topY + 0.065, z);
-        d1.rotation.y = Math.PI / 4;
-      }
-      for (const sgn of [-1, 1]) {
-        const x = -POOL.w / 2 + (i * POOL.w) / 4;
-        const d2 = this._box(g, 0.04 * G, 0.014, 0.04 * G, sightMat, x, POOL.topY + 0.065, sgn * (POOL.l / 2 + 0.13 * G));
-        d2.rotation.y = Math.PI / 4;
-      }
-    }
+    // (v1.10.2: sem diamantes/marcadores nas travessas — borda limpa
+    // como a do standalone.)
     // taco (cue): ponta na origem local, eixo +z = direção da tacada
     this.cue = new THREE.Group();
     const cueMat = new THREE.MeshPhysicalMaterial({
@@ -2587,14 +2570,17 @@ export class BotecoWorld {
     this._rollAxis = new THREE.Vector3();
   }
   // Borracha com perfil de cushion (nariz inclinado), extrudada no comprimento.
+  // v1.10.2: perfil baixo e limpo do standalone (lá o nariz tem 0,03 m
+  // de largura e topo a 0,0445 m do feltro; aqui topo a 0,05 m porque a
+  // bola do Capotou é maior — Ø81 mm). A face interna segue exatamente
+  // na borda do feltro = limite físico, sem mexer na física.
   _cushion(parent, len, mat, x, z, ry) {
     const shape = new THREE.Shape();
-    const G = POOL_GROW; // perfil acompanha mesa/bolas (v1.9.2)
     shape.moveTo(0, 0);
-    shape.lineTo(0, 0.042 * G);      // face interna (limite físico)
-    shape.lineTo(0.028 * G, 0.075 * G); // nariz inclinado
-    shape.lineTo(0.078 * G, 0.075 * G); // topo
-    shape.lineTo(0.078 * G, 0);
+    shape.lineTo(0, 0.045);       // face interna (limite físico)
+    shape.lineTo(0.024, 0.062);   // nariz inclinado
+    shape.lineTo(0.070, 0.062);   // topo (0,05 m acima do feltro)
+    shape.lineTo(0.070, 0);
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false });
     geo.translate(0, 0, -len / 2);
@@ -2703,13 +2689,13 @@ export class BotecoWorld {
     }
     this.poolBalls.clear();
     for (const ball of balls || []) {
-      // resina fenólica polida: clearcoat alto reflete luminária/ambiente
-      // (environment map procedural da cena), numeração nítida 512px
+      // v1.10.2: acabamento das bolas do standalone — MeshStandard
+      // roughness 0,18, sem clearcoat; o brilho vem do spot da
+      // luminária + ambiente da cena. Numeração nítida 512px.
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 36, 24),
-        new THREE.MeshPhysicalMaterial({
-          map: ballTexture(ball.id), roughness: 0.09, metalness: 0.0,
-          clearcoat: 1, clearcoatRoughness: 0.07,
-          envMapIntensity: this._envIntensity ?? 0.95,
+        new THREE.MeshStandardMaterial({
+          map: ballTexture(ball.id), roughness: 0.18, metalness: 0.0,
+          envMapIntensity: this._envIntensity ?? 0.55,
         }));
       mesh.castShadow = true;
       mesh.position.copy(this._poolTo3D(ball.x, ball.y));

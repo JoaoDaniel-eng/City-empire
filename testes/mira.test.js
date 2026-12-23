@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../src/logic/sinuca.js';
 import { BotecoWorld, POOL_3D } from '../src/three/world.js';
+import { BALL_COLORS } from '../src/three/textures.js';
+import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
 
 const ball = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, pocketed: false });
@@ -102,6 +104,57 @@ test('v1.9.2: mesa e bolas +25% proporcionais, caçapa sem anel', () => {
   const world = readFileSync(new URL('../src/three/world.js', import.meta.url), 'utf8');
   assert.ok(!world.includes('poolRimMat') && !world.includes('pocketLeather'),
     'sem aro/lábio ao redor da caçapa');
+});
+
+test('v1.10.2: mesa/bolas do standalone, cosméticos trocando, física intacta', () => {
+  // tamanho aprovado não muda
+  assert.equal(POOL_3D.grow, 1.25);
+  assert.ok(Math.abs(POOL_3D.w - 1.425) < 1e-9 && Math.abs(POOL_3D.l - 2.85) < 1e-9);
+  const world = readFileSync(new URL('../src/three/world.js', import.meta.url), 'utf8');
+  const textures = readFileSync(new URL('../src/three/textures.js', import.meta.url), 'utf8');
+  // feltro liso + borracha + madeira escura exatos do standalone
+  assert.ok(world.includes('POOL_FELT_VERDE = 0x14663a'), 'feltro 0x14663a');
+  assert.ok(world.includes('POOL_CUSH_VERDE = 0x14632f'), 'borracha 0x14632f');
+  assert.ok(world.includes('poolWoodMaps(0x5a3a20)'), 'madeira 0x5a3a20');
+  assert.ok(textures.includes('export function poolWoodMaps'), 'algoritmo couro portado');
+  assert.ok(world.includes('roughness: 0.18'), 'bolas roughness 0,18');
+  // sem rede/diamantes/marcações na mesa nova; caçapa preta rente sem anel
+  assert.ok(!world.includes('netMat') && !world.includes('sightMat')
+    && !world.includes('headLine'), 'mesa limpa, sem rede/diamantes/marcações');
+  // bolas: branca/preta/vermelha/azul exatas do standalone, listradas
+  // seguem o matiz das lisas (leitura do bola 8 daqui)
+  assert.equal(BALL_COLORS[0], '#f7f4ec');
+  assert.equal(BALL_COLORS[8], '#151515');
+  assert.equal(BALL_COLORS[3], '#c62f22');
+  assert.equal(BALL_COLORS[2], '#2456b8');
+  for (let id = 9; id <= 15; id++) assert.equal(BALL_COLORS[id], BALL_COLORS[id - 8]);
+  // cosméticos de feltro/mesa continuam trocando de verdade
+  const w = Object.create(BotecoWorld.prototype);
+  const mat = () => ({ color: new THREE.Color(0), sheenColor: new THREE.Color(0) });
+  w.feltMat = mat(); w.vinteumFeltMat = mat(); w.poolFeltMat = mat();
+  w.setFelt('verde');
+  assert.equal(w.poolFeltMat.color.getHex(), 0x14663a, 'verde = standalone');
+  assert.equal(w.feltMat.color.getHex(), 0x1e6e46, 'mesa de cartas intacta');
+  w.setFelt('azul');
+  assert.equal(w.poolFeltMat.color.getHex(), 0x1e4a7a, 'feltro azul troca');
+  w.setFelt('verde');
+  assert.equal(w.poolFeltMat.color.getHex(), 0x14663a, 'volta ao verde standalone');
+  const dark = { map: 'dark' }, light = { map: 'light' };
+  w._poolWoodDarkMaps = { map: dark, normalMap: dark, roughnessMap: dark };
+  w._poolWoodLightMaps = { map: light, normalMap: light, roughnessMap: light };
+  w.poolWoodMat = mat(); w.poolWoodDarkMat = mat(); w.poolCushMat = mat();
+  w.setTableStyle('classica');
+  assert.equal(w.poolWoodMat.map, dark);
+  assert.equal(w.poolWoodMat.color.getHex(), 0xffffff, 'clássica sem tingimento');
+  assert.equal(w.poolCushMat.color.getHex(), 0x14632f);
+  w.setTableStyle('rustica');
+  assert.equal(w.poolWoodMat.map, light, 'rústica troca o mapa');
+  assert.equal(w.poolCushMat.color.getHex(), 0x2e7d4f);
+  w.setTableStyle('noite');
+  assert.equal(w.poolWoodMat.map, dark);
+  assert.notEqual(w.poolWoodMat.color.getHex(), 0xffffff, 'noite tinge');
+  w.setTableStyle('classica');
+  assert.equal(w.poolWoodMat.color.getHex(), 0xffffff, 'volta à clássica standalone');
 });
 
 test('câmera: clamp nunca deixa entrar na mesa nem sair da sala', () => {

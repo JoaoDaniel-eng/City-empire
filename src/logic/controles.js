@@ -81,6 +81,26 @@ export function fineAimDelta(dx, dtMs, sens = 1) {
 }
 
 /**
+ * Delta de um movimento do mouse no arrasto (v1.10.1, pedido do Daniel:
+ * "queria q n tivesse ponteiro, se eu arrastar o mouse por uma distancia
+ * longa, ele continuaria rodando a camera").
+ *
+ * Com Pointer Lock ativo o cursor some e clientX/clientY ficam parados
+ * (não batem na borda da tela): o delta vem de movementX/movementY
+ * relativos, que acumulam sem limite — arrasto longo gira 360°+ sem
+ * travar. Sem lock (navegador negou/iframe sem permissão) cai no
+ * comportamento antigo: diferença de clientX/clientY desde o último
+ * evento. A sensibilidade aplicada depois é a mesma nos dois caminhos.
+ */
+export function dragDelta(e, prev, locked) {
+  if (locked) return { dx: e.movementX || 0, dy: e.movementY || 0 };
+  return {
+    dx: (e.clientX || 0) - (prev ? prev.x : 0),
+    dy: (e.clientY || 0) - (prev ? prev.y : 0),
+  };
+}
+
+/**
  * Máquina do gesto Ctrl+mouse. offsetPx > 0 = mouse puxado pra trás
  * (recuo), 0 = posição de contato. Alimente com move(offsetPx, tMs);
  * eventos retornados: {type:'pull'|'forward'|'contact'|'cancel-slow'}.
