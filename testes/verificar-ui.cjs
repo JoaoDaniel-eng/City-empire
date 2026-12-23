@@ -63,13 +63,25 @@ const sleep = ms => new Promise(r=>setTimeout(r,ms));
   check("capote: fim da mão 1 com resultado ("+handTitle+")", /Fim da mão 1|capotou|REI/.test(handTitle));
   await page.screenshot({ path: path.join(SHOTS,"05-capote-fim-mao-mobile.png") });
 
-  /* Mão 2: jogador aposta por último -> aposta proibida bloqueada */
+  /* Mão 2: jogador aposta por último. A aposta que fecha a soma só é
+     proibida se estiver no alcance (0..mão): se os bots já apostaram
+     acima do nº de cartas, nenhuma aposta fecha a soma e nada bloqueia. */
   await page.tap("#result-primary");
   await page.waitForSelector("#bet-panel.show", { timeout: 15000 });
   const disabledBids = await page.locator("#bet-btns .bet-btn:disabled").count();
   const hint = await page.locator("#bet-hint").innerText();
-  check("capote: aposta que fecha a soma está bloqueada", disabledBids===1);
-  check("capote: bloqueio explicado na tela", /não pode apostar/.test(hint));
+  const betState = await page.evaluate(() => {
+    const size = document.querySelectorAll("#bet-btns .bet-btn").length - 1;
+    const bets = [...document.body.innerText.matchAll(/Aposta (\d+) · Feitas/g)].map(m => +m[1]);
+    const forbidden = size - bets.reduce((s, b) => s + b, 0);
+    return { size, bets, forbidden };
+  });
+  const expectBlock = betState.forbidden >= 0 && betState.forbidden <= betState.size;
+  console.log("  mão 2:", JSON.stringify(betState), "bloqueio esperado:", expectBlock);
+  check("capote: aposta que fecha a soma está bloqueada (quando existe)",
+    disabledBids === (expectBlock ? 1 : 0));
+  check("capote: bloqueio explicado na tela (quando existe)",
+    expectBlock ? /não pode apostar/.test(hint) : !/não pode apostar/.test(hint));
   await page.screenshot({ path: path.join(SHOTS,"06-capote-aposta-bloqueada-mobile.png") });
   await page.tap("#bet-btns .bet-btn:not(:disabled)");
   /* joga a mão 2 inteira tocando nas cartas quando for a vez */

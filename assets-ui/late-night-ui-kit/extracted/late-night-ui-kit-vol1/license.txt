@@ -1,0 +1,15 @@
+late night ui kit vol.1 - license
+
+cc0 1.0 universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+to the extent possible under law, lazy neon studio has waived all copyright and
+related or neighboring rights to the assets in this pack. you can copy, modify,
+distribute and use them, even for commercial purposes, all without asking permission.
+
+not included: the lazy neon name, the lazy neon logo and ring mark, and the pack
+cover artwork are not part of this release and are not covered by cc0. please don't
+use them to brand your own products or to suggest that lazy neon studio made or
+endorses your work.
+
+the assets were made with ai and code, and were not edited by hand.

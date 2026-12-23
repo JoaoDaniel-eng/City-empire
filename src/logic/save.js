@@ -99,6 +99,7 @@ export function defaultSave() {
       volFx: 0.9, volAmb: 0.6, aimSens: 1, poolCamera: 'tacada',
       camFov: 66, camHeight: 1, camDist: 1, camSpeed: 1, invertY: false, stabilize: true,
       aimLine: true, aimGhost: true, aimTarget: true, aimRebound: true,
+      shotSens: 1, barSens: 1, shotBarSide: 'direita',
     },
     stats: emptyStats(),
     achievements: {},
@@ -156,6 +157,12 @@ export function sanitizeSave(raw) {
     d.settings.stabilize = s.stabilize !== false;
     for (const k of ['aimLine', 'aimGhost', 'aimTarget', 'aimRebound'])
       d.settings[k] = s[k] !== false;
+    // Controles de tacada v1.9.0 (save antigo sem as chaves = padrões)
+    for (const k of ['shotSens', 'barSens'])
+      if (typeof s[k] === 'number' && Number.isFinite(s[k]))
+        d.settings[k] = Math.max(0.3, Math.min(2.5, s[k]));
+    if (['direita', 'esquerda'].includes(s.shotBarSide))
+      d.settings.shotBarSide = s.shotBarSide;
   }
   if (raw.stats && typeof raw.stats === 'object') {
     for (const k of Object.keys(d.stats)) {

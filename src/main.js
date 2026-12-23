@@ -3,6 +3,8 @@ import { BotecoWorld } from './three/world.js';
 import { CAST, EMOTES, EMOTE_PACKS } from './three/cast.js';
 import * as L from './logic/index.js';
 import { sfx, setAudioPrefs, unlockAudio, vibrate } from './audio.js';
+import { THIRD_PARTY_CREDITS } from './credits.js';
+import { icon, kitToggle, kitCheckbox, kitRadio, kitBar } from './ui-icons.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const hud = $('#hud');
@@ -63,31 +65,38 @@ function setScreen(name, lookEnabled = false) {
 }
 const alive = token => token === screen.token;
 let toastTimer = null;
-function toast(msg, ms = 2600) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+const TOAST_ICONS = { cyan: 'sparkles', green: 'cap', red: 'alert', yellow: 'trophy', pink: 'emote', camera: 'camera' };
+function toast(msg, ms = 2600, kind = 'cyan') {
+  const t = $('#toast');
+  t.className = kind === 'camera' ? '' : `toast-${kind}`;
+  t.innerHTML = `${icon(TOAST_ICONS[kind] || 'sparkles')}<span>${esc(msg)}</span>`;
+  t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-function modal(html) {
-  $('#modal-root').innerHTML = `<div class="modal-back"><div class="modal">${html}</div></div>`;
+function modal(html, accent = 'cyan') {
+  $('#modal-root').innerHTML = `<div class="modal-back"><div class="modal modal-${accent}">${html}</div></div>`;
 }
+/* Marcadores de dose/vida: ícone cheio × contorno (nunca só cor). */
+const dosesHtml = (n, max = 4) => `<span class="doses" aria-label="${n} de ${max} doses">${Array.from({ length: max }, (_, i) => icon('cup', i < n ? 'full' : '')).join('')}</span>`;
+const livesHtml = (n, max = 3) => `<span class="lives" aria-label="${n} vidas">${Array.from({ length: max }, (_, i) => icon('heart', i < n ? 'full' : '')).join('')}</span>`;
 function closeModal() { $('#modal-root').innerHTML = ''; }
 function buzz(p = 30) { vibrate(p, save.settings.vibrate); }
 
 function topbar(extra = '') {
   return `<div class="topbar">
-    <button class="icon-btn" id="btn-home" aria-label="Menu">⌂</button>
+    <button class="icon-btn" id="btn-home" aria-label="Menu">${icon('home')}</button>
     <div style="display:flex;gap:8px;align-items:center">${extra}
-      <span class="pill" id="pill-tampinhas">🍾 ${save.tampinhas}</span>
+      <span class="pill" id="pill-tampinhas">${icon('cap')}<span>${save.tampinhas}</span></span>
     </div></div>`;
 }
 function bindHome() { const b = $('#btn-home'); if (b) b.onclick = () => { sfx.click(); showMenu(); }; }
-function refreshTampinhas() { const p = $('#pill-tampinhas'); if (p) p.textContent = `🍾 ${save.tampinhas}`; }
+function refreshTampinhas() { const p = $('#pill-tampinhas'); if (p) p.innerHTML = `${icon('cap')}<span>${save.tampinhas}</span>`; }
 
 function reward(id, amount, label) {
   const r = L.claimReward(save, id, amount);
   if (r && r.save) save = r.save;
   const granted = r && r.granted ? r.amount : 0;
-  if (granted > 0) { persist(); refreshTampinhas(); toast(`+${granted} tampinhas ${label || ''} 🍾`); sfx.chip(); }
+  if (granted > 0) { persist(); refreshTampinhas(); toast(`+${granted} tampinhas ${label || ''}`, 2600, 'green'); sfx.chip(); }
   checkAch();
   return granted;
 }
@@ -96,7 +105,7 @@ function checkAch() {
   persist();
   news.forEach((id, i) => {
     const a = (L.ACHIEVEMENTS || []).find(x => x.id === id);
-    setTimeout(() => toast(`🏆 Conquista: ${a ? a.name : id} (+${a ? a.reward : 0} 🍾)`, 3400), i * 3600);
+    setTimeout(() => toast(`Conquista: ${a ? a.name : id} (+${a ? a.reward : 0} tampinhas)`, 3400, 'yellow'), i * 3600);
   });
 }
 function recordStat(mode, won) {
@@ -152,24 +161,25 @@ function showMenu() {
     ${topbar()}
     <div class="menu-wrap">
       <div class="logo">
-        <div class="over">🍻 BOTECO MOBILE 3D 🍻</div>
+        <div class="over">${icon('beer')} BOTECO MOBILE 3D ${icon('beer')}</div>
         <h1>CAPOTOU!</h1>
         <div class="sub">Cartas, truco, 21 e sinuca — arraste pra olhar o boteco</div>
       </div>
-      <button class="btn-big btn-green" id="m-capote"><span style="font-size:34px">🃏</span><span><span class="t">CAPOTE</span><div class="s">Aposte as vazas, não capote · 4 a 6 na mesa</div></span></button>
-      <button class="btn-big btn-red" id="m-truco"><span style="font-size:34px">🔥</span><span><span class="t">TRUCO</span><div class="s">Paulista e mineiro · 1×1 e 2×2</div></span></button>
-      <div class="menu-grid" style="margin-bottom:12px">
-        <button class="btn-purple" id="m-21" style="padding:16px 8px;font-size:17px">♠️ 21 DO BOTECO<div class="s" style="font-size:12.5px;font-weight:500">Duelos e itens</div></button>
-        <button class="btn-blue" id="m-sinuca" style="padding:16px 8px;font-size:17px">🎱 SINUCA<div class="s" style="font-size:12.5px;font-weight:500">Bola 8 em 3D</div></button>
+      <button class="btn-big btn-green" id="m-capote"><span class="mode-ic">${icon('card')}</span><span><span class="t">CAPOTE</span><div class="s">Aposte as vazas, não capote · 4–6 na mesa</div></span></button>
+      <button class="btn-big btn-red" id="m-truco"><span class="mode-ic">${icon('flame')}</span><span><span class="t">TRUCO</span><div class="s">Paulista e mineiro · 1×1 e 2×2</div></span></button>
+      <div class="menu-grid" style="margin-bottom:10px">
+        <button class="btn-purple" id="m-21" style="padding:15px 6px;font-size:16px;white-space:nowrap"><span>${icon('spade')} 21 DO BOTECO</span><span class="s">Duelos e itens</span></button>
+        <button class="btn-blue" id="m-sinuca" style="padding:15px 6px;font-size:16px;white-space:nowrap"><span>${icon('ball8')} SINUCA</span><span class="s">Bola 8 em 3D</span></button>
       </div>
-      <button class="btn-big btn-gold" id="m-online" style="padding:13px 18px"><span style="font-size:26px">🌐</span><span><span class="t" style="font-size:19px">ONLINE COM AMIGOS</span><div class="s">Sala por código · servidor oficial no ar</div></span></button>
-      <div class="menu-grid">
-        <button id="m-shop">🛍️ Loja</button>
-        <button id="m-profile">👤 ${esc(save.profile.name || 'Perfil')}</button>
-        <button id="m-ach">🏆 Conquistas</button>
-        <button id="m-help">📖 Como jogar</button>
+      <button class="btn-big btn-gold" id="m-online"><span class="mode-ic">${icon('globe')}</span><span><span class="t" style="font-size:19px">ONLINE COM AMIGOS</span><div class="s">Sala por código · servidor oficial</div></span></button>
+      <div class="menu-grid menu-sec">
+        <button class="nc-purple" id="m-shop">${icon('shop')} Loja</button>
+        <button class="nc-cyan" id="m-profile">${icon('profile')} ${esc(save.profile.name || 'Perfil')}</button>
+        <button class="nc-yellow" id="m-ach">${icon('trophy')} Conquistas</button>
+        <button class="nc-cyan" id="m-help">${icon('book')} Como jogar</button>
+        <button class="nc-purple" id="m-credits">${icon('scroll')} Créditos</button>
       </div>
-      <p class="center small" style="text-shadow:0 2px 8px #000">${total ? `${total} partida(s) jogadas · 🍾 ${save.tampinhas} tampinhas` : 'Bora estrear a mesa!'} · Ajustes no ⚙️</p>
+      <p class="menu-foot">${total ? `${total} partida(s) jogadas · ${icon('cap')} ${save.tampinhas} tampinhas` : 'Bora estrear a mesa!'} · Ajustes na engrenagem</p>
     </div>`;
   bindHome();
   $('#m-capote').onclick = () => { sfx.click(); capoteSetup(); };
@@ -181,15 +191,16 @@ function showMenu() {
   $('#m-profile').onclick = () => { sfx.click(); showProfile(); };
   $('#m-ach').onclick = () => { sfx.click(); showAchievements(); };
   $('#m-help').onclick = () => { sfx.click(); showHelp(); };
+  $('#m-credits').onclick = () => { sfx.click(); showCredits(); };
   const gear = document.createElement('button');
-  gear.className = 'icon-btn'; gear.textContent = '⚙️'; gear.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:118px';
+  gear.className = 'icon-btn nc-cyan'; gear.innerHTML = icon('gear'); gear.setAttribute('aria-label', 'Ajustes'); gear.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:118px';
   gear.onclick = () => { sfx.click(); showSettings(); };
   hud.appendChild(gear);
 }
 
-function panelShell(title, bodyHtml) {
-  hud.innerHTML = `${topbar()}<div class="panel">
-    <div class="close-row"><h2>${title}</h2><button class="icon-btn" id="p-close">✕</button></div>
+function panelShell(title, bodyHtml, accent = 'cyan') {
+  hud.innerHTML = `${topbar()}<div class="panel panel-${accent}">
+    <div class="close-row"><h2>${title}</h2><button class="icon-btn" id="p-close" aria-label="Fechar">${icon('close')}</button></div>
     ${bodyHtml}</div>`;
   bindHome();
   $('#p-close').onclick = () => { sfx.click(); showMenu(); };
@@ -205,7 +216,7 @@ const SHOP_COLORS = {
   'mesa-noite': '#23262b', 'taco-classico': '#d9b48f', 'taco-carbono': '#2a2e35',
   'taco-dourado': '#d99a26', 'taco-neon': '#37e0c8',
 };
-const SHOP_ICONS = { cardBack: '🃏', felt: '🎱', table: '🪵', cue: '🥢', scenario: '🏖️', emotePack: '😂' };
+const SHOP_ICONS = { cardBack: 'card', felt: 'felt', table: 'table', cue: 'cue', scenario: 'scenario', emotePack: 'emote' };
 function itemKind(it) { return it.slot || it.kind || it.type || 'cardBack'; }
 function itemId(it) { return it.id || it.key; }
 function itemPrice(it) { return it.price ?? it.cost ?? 0; }
@@ -223,7 +234,7 @@ function applyCosmetics() {
 function showShop() {
   setScreen('shop');
   const items = L.SHOP_ITEMS || [];
-  const SLOT_TITLES = { cardBack: '🃏 Versos de carta', felt: '🎱 Feltros', table: '🪵 Mesas de sinuca', cue: '🥢 Tacos', scenario: '🏖️ Cenários', emotePack: '😂 Emotes' };
+  const SLOT_TITLES = { cardBack: `${icon('card')} Versos de carta`, felt: `${icon('felt')} Feltros`, table: `${icon('table')} Mesas de sinuca`, cue: `${icon('cue')} Tacos`, scenario: `${icon('scenario')} Cenários`, emotePack: `${icon('emote')} Emotes` };
   const grouped = Object.keys(SLOT_TITLES).map(slot => {
     const slotItems = items.filter(it => equipSlot(itemKind(it)) === slot);
     if (!slotItems.length) return '';
@@ -231,25 +242,26 @@ function showShop() {
       const id = itemId(it), owned = save.owned.includes(id) || itemPrice(it) === 0;
       const slot = equipSlot(itemKind(it));
       const equipped = save.equipped[slot] === id;
-      return `<div class="shop-item">
-        <div class="swatch" style="background:${esc(it.color || SHOP_COLORS[id] || '#5a3a1a')}">${esc(it.icon || SHOP_ICONS[equipSlot(itemKind(it))] || '🎁')}</div>
+      const afford = owned || save.tampinhas >= itemPrice(it);
+      return `<div class="shop-item ${equipped ? 'equipped' : ''}">
+        <div class="swatch" style="background:${esc(it.color || SHOP_COLORS[id] || '#5a3a1a')}">${icon(SHOP_ICONS[equipSlot(itemKind(it))] || 'star')}</div>
         <b>${esc(it.name)}</b><div class="small">${esc(it.desc || '')}</div>
-        <button data-buy="${esc(id)}" ${equipped ? 'disabled' : ''}>${equipped ? 'Em uso ✓' : owned ? 'Usar' : `🍾 ${itemPrice(it)}`}</button>
+        <button data-buy="${esc(id)}" class="${equipped ? 'equipped-btn' : owned ? 'use' : afford ? 'buy' : 'cant'}" ${equipped ? 'disabled' : ''}>${equipped ? `${icon('check')} Em uso` : owned ? `${icon('play')} Usar` : afford ? `${icon('cap')} ${itemPrice(it)}` : `${icon('lock')} ${itemPrice(it)}`}</button>
       </div>`;
     }).join('')}</div>`;
   }).join('');
-  panelShell('🛍️ Loja do Boteco', `
-    <p>Tudo cosmético, sem vantagem no jogo. Você tem <b>🍾 ${save.tampinhas} tampinhas</b> — ganha jogando qualquer modo.</p>
-    ${grouped}`);
+  panelShell(`${icon('shop')} Loja do Boteco`, `
+    <p>Tudo cosmético, sem vantagem no jogo. Você tem <b>${icon('cap')} ${save.tampinhas} tampinhas</b> — ganha jogando qualquer modo.</p>
+    ${grouped}`, 'purple');
   hud.querySelectorAll('[data-buy]').forEach(btn => btn.onclick = () => {
     const it = items.find(x => itemId(x) === btn.dataset.buy);
     if (!it) return;
     const id = itemId(it);
     if (!save.owned.includes(id) && itemPrice(it) > 0) {
       const r = L.buyItem(save, id);
-      if (!r || !r.ok) { toast(r?.error || 'Tampinhas insuficientes 🍾'); return; }
+      if (!r || !r.ok) { toast(r?.error || 'Tampinhas insuficientes', 2600, 'red'); return; }
       if (r.save) save = r.save;
-      sfx.chip(); toast(`Comprou ${it.name}!`);
+      sfx.chip(); toast(`Comprou ${it.name}!`, 2600, 'green');
     }
     save.equipped[equipSlot(itemKind(it))] = id;
     persist(); applyCosmetics(); checkAch(); showShop();
@@ -258,29 +270,31 @@ function showShop() {
 function showProfile() {
   setScreen('profile');
   const colors = ['#d99a26', '#159a5c', '#2470c9', '#c93a4b', '#7b4bc9', '#e8e3d8'];
-  panelShell('👤 Seu perfil', `
-    <div class="field"><label>Nome na mesa</label>
+  panelShell(`${icon('profile')} Seu perfil`, `
+    <div class="field"><label>${icon('profile')} Nome na mesa</label>
       <input type="text" id="pf-name" maxlength="16" value="${esc(save.profile.name || '')}" placeholder="Seu apelido"></div>
-    <div class="field"><label>Cor do seu avatar</label>
-      <div class="seg">${colors.map(c => `<button data-color="${c}" style="background:${c};height:46px;${save.profile.avatarColor === c ? 'outline:3px solid #ffe9b0' : ''}"></button>`).join('')}</div></div>
-    <h3>Suas estatísticas</h3>
-    ${[['capote', '🃏 Capote'], ['truco', '🔥 Truco'], ['vinteum', '♠️ 21 do Boteco'], ['sinuca', '🎱 Sinuca']].map(([k, label]) => {
+    <div class="field"><label>${icon('sparkles')} Cor do seu avatar</label>
+      <div class="seg">${colors.map(c => `<button data-color="${c}" class="swatch-btn" aria-label="Cor ${c}" style="background:${c};height:48px;border-color:rgba(239,254,255,.5);${save.profile.avatarColor === c ? 'outline:3px solid var(--yellow);outline-offset:2px' : ''}">${save.profile.avatarColor === c ? icon('check') : ''}</button>`).join('')}</div></div>
+    <h3>${icon('trophy')} Suas estatísticas</h3>
+    ${[['capote', 'card', 'Capote', 'var(--green)'], ['truco', 'flame', 'Truco', 'var(--red)'], ['vinteum', 'spade', '21 do Boteco', 'var(--purple)'], ['sinuca', 'ball8', 'Sinuca', 'var(--cyan)']].map(([k, ic, label, cor]) => {
       const s = save.stats[k] || { matches: 0, wins: 0 };
-      return `<div class="rank-line"><span>${label}</span><span>${s.wins} vitória(s) em ${s.matches}</span></div>`;
+      const pct = s.matches ? Math.round(s.wins / s.matches * 100) : 0;
+      return `<div class="rank-line"><span class="who">${icon(ic)} ${label}</span><span>${s.wins} vitória(s) em ${s.matches}</span></div>
+        <div style="color:${cor}">${kitBar(pct)}</div>`;
     }).join('')}
-    <p class="small">Tampinhas: 🍾 ${save.tampinhas} · Itens na coleção: ${save.owned.length}</p>`);
-  $('#pf-name').onchange = e => { save.profile.name = e.target.value.trim() || 'Você'; persist(); toast('Nome salvo!'); };
+    <p class="small">${icon('cap')} Tampinhas: ${save.tampinhas} · Itens na coleção: ${save.owned.length}</p>`);
+  $('#pf-name').onchange = e => { save.profile.name = e.target.value.trim() || 'Você'; persist(); toast('Nome salvo!', 2600, 'green'); };
   hud.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { save.profile.avatarColor = b.dataset.color; persist(); showProfile(); });
 }
 function showAchievements() {
   setScreen('ach');
   const list = L.ACHIEVEMENTS || [];
-  panelShell('🏆 Conquistas', list.length ? list.map(a => {
+  panelShell(`${icon('trophy')} Conquistas`, list.length ? list.map(a => {
     const id = a.id || a.key;
     const done = !!(save.achievements && save.achievements[id]);
-    return `<div class="ach ${done ? 'done' : ''}"><span class="medal">${esc(a.icon || '🏅')}</span>
-      <span><b>${esc(a.name || a.title)}</b><div class="small">${esc(a.desc || '')} · 🍾 ${a.reward || 0}${done ? ' · desbloqueada ✓' : ''}</div></span></div>`;
-  }).join('') : '<p>Sem conquistas cadastradas.</p>');
+    return `<div class="ach ${done ? 'done' : ''}"><span class="medal">${icon('medal')}</span>
+      <span><b>${esc(a.name || a.title)}</b><div class="small">${esc(a.desc || '')} · <span class="reward">${icon('cap')} ${a.reward || 0}</span>${done ? ' · desbloqueada' : ' · pendente'}</div></span>${kitCheckbox(done)}</div>`;
+  }).join('') : '<p>Sem conquistas cadastradas.</p>', 'yellow');
 }
 function showSettings() {
   setScreen('settings');
@@ -288,49 +302,58 @@ function showSettings() {
   const seg = (key, opts, current) => `<div class="seg">${opts.map(([v, label]) =>
     `<button data-set="${key}" data-val="${v}" class="${String(current) === String(v) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
   const sw = (key, label) => `<div class="switch-row"><span>${label}</span>
-    <button data-toggle="${key}">${s[key] ? 'Ligado' : 'Desligado'}</button></div>`;
+    <button data-toggle="${key}" class="${s[key] ? 'is-on' : ''}" aria-pressed="${!!s[key]}">${kitToggle(!!s[key])}<span>${s[key] ? 'Ligado' : 'Desligado'}</span></button></div>`;
   const vol = (key, label) => `<div class="field"><label>${label}: <span id="vol-${key}">${Math.round((s[key] ?? 0) * 100)}%</span></label>
-    <input type="range" data-vol="${key}" min="0" max="100" value="${Math.round((s[key] ?? 0) * 100)}" style="width:100%;accent-color:#ff9a2a;height:34px"></div>`;
+    <input type="range" data-vol="${key}" min="0" max="100" value="${Math.round((s[key] ?? 0) * 100)}" style="--fill:${Math.round((s[key] ?? 0) * 100)}%"></div>`;
   const scenarioNow = L.equippedValue(save, 'scenario');
-  panelShell('⚙️ Ajustes', `
-    <div class="field"><label>Qualidade gráfica (celular: Automática ou Média)</label>
-      ${seg('quality', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['auto', 'Automática']], s.quality)}</div>
-    ${sw('sound', '🔊 Efeitos sonoros')}
-    ${vol('volFx', 'Volume dos efeitos')}
-    ${sw('music', '🎵 Som ambiente do boteco')}
-    ${vol('volAmb', 'Volume do ambiente')}
-    ${sw('vibrate', '📳 Vibração')}
-    <div class="field"><label>Sensibilidade da câmera</label>
+  panelShell(`${icon('gear')} Ajustes`, `
+    <div class="field"><label>${icon('sparkles')} Qualidade gráfica (celular: Automática ou Média)</label>
+      ${seg('quality', [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['auto', 'Auto']], s.quality)}</div>
+    ${sw('sound', `${icon('sound')} Efeitos sonoros`)}
+    ${vol('volFx', `${icon('sound')} Volume dos efeitos`)}
+    ${sw('music', `${icon('music')} Som ambiente do boteco`)}
+    ${vol('volAmb', `${icon('music')} Volume do ambiente`)}
+    ${sw('vibrate', `${icon('vibrate')} Vibração`)}
+    <div class="field"><label>${icon('camera')} Sensibilidade da câmera</label>
       ${seg('cameraSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.cameraSens)}</div>
-    <div class="field"><label>Cenário (da loja)</label>
-      ${seg('scenarioSel', [['boteco', '🍻 Boteco'], ['praia', '🏖️ Praia'], ['festa', '🎏 Festa Junina']], scenarioNow)}
+    <div class="field"><label>${icon('scenario')} Cenário (da loja)</label>
+      ${seg('scenarioSel', [['boteco', `${icon('beer')} Boteco`], ['praia', `${icon('scenario')} Praia`], ['festa', `${icon('flag')} Festa Junina`]], scenarioNow)}
       <p class="small">Cenários novos são cosméticos da loja — equipar aqui usa o que você já tem.</p></div>
-    <h3>🎱 Sinuca</h3>
-    <div class="field"><label>Câmera da sinuca</label>
-      ${seg('poolCamera', [['tacada', '🎯 Tacada'], ['primeira', '👁️ 1ª pessoa'], ['terceira', '🧍 3ª pessoa'], ['superior', '🗺️ Superior'], ['livre', '🕊️ Livre'], ['fixa', '📌 Fixa']], s.poolCamera)}</div>
-    <div class="field"><label>Campo de visão (FOV)</label>
+    <h3>${icon('ball8')} Sinuca</h3>
+    <div class="field"><label>${icon('camera')} Câmera da sinuca</label>
+      <div class="seg">${[['tacada', 'Tacada'], ['primeira', '1ª pessoa'], ['terceira', '3ª pessoa'], ['superior', 'Superior'], ['livre', 'Livre'], ['fixa', 'Fixa']].map(([v, label]) =>
+        `<button data-set="poolCamera" data-val="${v}" class="${s.poolCamera === v ? 'on' : ''}">${kitRadio(s.poolCamera === v)}${label}</button>`).join('')}</div></div>
+    <div class="field"><label>${icon('eye')} Campo de visão (FOV)</label>
       ${seg('camFov', [[58, 'Estreito'], [66, 'Natural'], [76, 'Aberto']], s.camFov)}</div>
-    <div class="field"><label>Altura da câmera</label>
+    <div class="field"><label>${icon('arrowU')} Altura da câmera</label>
       ${seg('camHeight', [[0.85, 'Baixa'], [1, 'Normal'], [1.2, 'Alta']], s.camHeight)}</div>
-    <div class="field"><label>Distância da câmera</label>
+    <div class="field"><label>${icon('zoomOut')} Distância da câmera</label>
       ${seg('camDist', [[0.8, 'Perto'], [1, 'Normal'], [1.3, 'Longe']], s.camDist)}</div>
-    <div class="field"><label>Velocidade de transição</label>
+    <div class="field"><label>${icon('refresh')} Velocidade de transição</label>
       ${seg('camSpeed', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.camSpeed)}</div>
-    ${sw('invertY', 'Inverter vertical da câmera')}
-    ${sw('stabilize', 'Estabilização da câmera')}
-    <div class="field"><label>Sensibilidade da mira</label>
+    ${sw('invertY', `${icon('arrowD')} Inverter vertical da câmera`)}
+    ${sw('stabilize', `${icon('target')} Estabilização da câmera`)}
+    <div class="field"><label>${icon('target')} Sensibilidade da mira (arrasto/mouse)</label>
       ${seg('aimSens', [[0.6, 'Suave'], [1, 'Normal'], [1.6, 'Rápida']], s.aimSens)}</div>
-    ${sw('aimLine', 'Linha da branca')}
-    ${sw('aimGhost', 'Bola fantasma')}
-    ${sw('aimTarget', 'Direção da bola alvo')}
-    ${sw('aimRebound', 'Trajetória após colisão e rebotes')}`);
+    <div class="field"><label>${icon('lock')} Tacada no PC (Ctrl + mouse): sensibilidade da força</label>
+      ${seg('shotSens', [[0.7, 'Suave'], [1, 'Normal'], [1.45, 'Rápida']], s.shotSens ?? 1)}
+      <p class="small">Segure <b>Ctrl</b> pra travar a mira, arraste o mouse pra trás pra recuar o taco e avance pra frente pra tacar — a velocidade do avanço decide a força. Soltar o Ctrl ou apertar Esc cancela.</p></div>
+    <div class="field"><label>${icon('cue')} Barra de força (celular): lado</label>
+      ${seg('shotBarSide', [['direita', 'Direita (destro)'], ['esquerda', 'Esquerda (canhoto)']], s.shotBarSide || 'direita')}</div>
+    <div class="field"><label>${icon('cue')} Barra de força: sensibilidade da puxada</label>
+      ${seg('barSens', [[0.7, 'Suave'], [1, 'Normal'], [1.45, 'Rápida']], s.barSens ?? 1)}
+      <p class="small">Toque na barra lateral e puxe pra baixo pra carregar a força; solte pra tacar. Voltar o dedo ao topo antes de soltar cancela.</p></div>
+    ${sw('aimLine', `${icon('target')} Linha da branca`)}
+    ${sw('aimGhost', `${icon('ball8')} Bola fantasma`)}
+    ${sw('aimTarget', `${icon('arrowR')} Direção da bola alvo`)}
+    ${sw('aimRebound', `${icon('refresh')} Trajetória após colisão e rebotes`)}`);
   hud.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
     const k = b.dataset.set; let v = b.dataset.val;
-    if (['cameraSens', 'aimSens', 'camFov', 'camHeight', 'camDist', 'camSpeed'].includes(k)) v = parseFloat(v);
+    if (['cameraSens', 'aimSens', 'shotSens', 'barSens', 'camFov', 'camHeight', 'camDist', 'camSpeed'].includes(k)) v = parseFloat(v);
     if (k === 'scenarioSel') {
       const item = (L.SHOP_ITEMS || []).find(i => i.slot === 'scenario' && i.value === v);
       if (!item || !save.owned.includes(item.id)) {
-        toast('Esse cenário é da loja 🛍️ — desbloqueie com tampinhas');
+        toast('Esse cenário é da loja — desbloqueie com tampinhas', 2600, 'red');
         return;
       }
       save.equipped.scenario = item.id;
@@ -344,6 +367,7 @@ function showSettings() {
   hud.querySelectorAll('[data-vol]').forEach(inp => inp.oninput = () => {
     const k = inp.dataset.vol;
     save.settings[k] = inp.value / 100;
+    inp.style.setProperty('--fill', inp.value + '%');
     const lbl = $(`#vol-${k}`);
     if (lbl) lbl.textContent = inp.value + '%';
     persist();
@@ -363,32 +387,47 @@ function showSettings() {
 function showHelp() {
   setScreen('help');
   const specials = (L.SPECIALS || []).map(s => `<li><b>${esc(s.name)}</b> — ${esc(s.desc)}</li>`).join('');
-  panelShell('📖 Como jogar', `
-    <h3>🃏 Capote</h3>
+  panelShell(`${icon('book')} Como jogar`, `
+    <h3 style="color:var(--green)">${icon('card')} Capote</h3>
     <p>Baralho de truco (40 cartas). O <b>vira</b> define a <b>manilha</b> (carta seguinte; naipes ♦ &lt; ♠ &lt; ♥ &lt; ♣ zap). As mãos vão de 1 a 5 cartas e voltam. Antes de jogar, cada um <b>aposta quantas vazas vai fazer</b> — o último a apostar não pode fechar a soma igual ao nº de cartas (alguém tem que errar!). Errou a aposta? Toma <b>1 dose por vaza de diferença</b>. Com <b>4 doses, capotou</b> e sai. Último de pé vence. Empate de valor: ganha quem jogou primeiro.</p>
     ${specials ? `<p><b>Cartas especiais</b> (se ligadas, 1 por mão, joga no lugar de uma carta):</p><ul>${specials}</ul>` : ''}
-    <h3>🔥 Truco</h3>
+    <h3 style="color:var(--red)">${icon('flame')} Truco</h3>
     <p>3 cartas por mão, melhor de 3 vazas, placar até <b>12</b>. <b>Paulista:</b> o vira define a manilha. <b>Mineiro:</b> manilhas fixas — 4♣ (zap), 7♥, A♠, 7♦. Grite <b>Truco (3), Seis (6), Nove (9), Doze (12)</b>: o adversário aceita, corre (você leva o valor anterior) ou aumenta. Empate na 1ª vaza: quem ganha a 2ª leva a mão; empate na 2ª: quem ganhou a 1ª; tudo empatado: ninguém pontua. <b>Mão de 11:</b> vale 3 automática e ninguém grita (se os dois têm 11, vale 1).</p>
-    <h3>♠️ 21 do Boteco</h3>
+    <h3 style="color:var(--purple)">${icon('spade')} 21 do Boteco</h3>
     <p>Sequência de duelos contra os frequentadores. Peça cartas até chegar perto de <b>21</b> sem estourar (figuras valem 10, Ás vale 1 ou 11). Entre duelos, escolha <b>1 de 3 itens</b> com poderes reais. Você tem 3 vidas: perdeu o duelo, perde uma. Vença todos pra fechar a noite!</p>
-    <h3>🎱 Sinuca (bola 8 simplificada)</h3>
+    <h3 style="color:var(--cyan)">${icon('ball8')} Sinuca (bola 8 simplificada)</h3>
     <p>Mesa aberta até encaçapar a primeira bola (define lisas × listradas). Encaçapou do seu grupo sem falta, continua. Falta (branca na caçapa, não acertar bola, acertar grupo errado primeiro) passa a vez e dá <b>bola na mão</b> reposicionável. A <b>bola 8</b> só depois de limpar seu grupo — 8 cedo, 8 com falta ou 8 junto com a branca é derrota. Sem regra de tabela após contato e sem anunciar caçapa da 8 (simplificações declaradas).</p>
     <p><b>Mira:</b> arraste pra girar (no PC, mover o mouse na horizontal também gira; ajuste fino nas setas, segurar repete). A <b>faixa amarela</b> sai do centro da branca até o primeiro contato, a <b>bola fantasma amarela</b> marca onde a branca encosta, o anel ciano destaca a primeira bola atingida e a <b>faixa ciano</b> mostra pra onde ela vai; laranja é a branca depois do contato e magenta são os rebotes nas tabelas. A previsão usa a mesma física da partida. Dá pra desligar cada ajuda nos Ajustes.</p>
-    <p><b>Efeito:</b> toque no círculo da branca pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. <b>Câmera:</b> botão 📷 ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; 🔍 ou scroll/pinça aproxima.</p>
+    <p><b>Tacar no celular:</b> arraste o dedo na mesa pra mirar (arrasto lento/curto é ajuste fino). Pra tacar, toque na <b>barra de força lateral</b> e <b>puxe pra baixo</b> — o taco recua junto e o medidor mostra a força em %; <b>solte pra tacar</b>. Voltar o dedo ao topo antes de soltar cancela, e toque curto acidental não taca. O lado da barra (destro/canhoto) e a sensibilidade ficam nos Ajustes.</p>
+    <p><b>Tacar no PC:</b> mire movendo o mouse na horizontal. <b>Segure Ctrl pra travar a mira</b> (aparece "MIRA TRAVADA"), arraste o mouse <b>pra trás</b> pra recuar o taco e <b>avance pra frente</b> pra tacar — a <b>velocidade do avanço</b> decide a força: devagar é toque suave, rápido é quebra. Soltar o Ctrl antes do contato ou apertar <b>Esc</b> cancela sem tacar; avançar devagar demais também cancela (não vira tacada acidental). Slider de força + botão TACAR continuam como alternativa nos dois.</p>
+    <p><b>Efeito:</b> toque no círculo da branca pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. Com english a branca sai levemente desviada pro lado oposto (squirt, como no real) — a mira já mostra a direção de verdade, com o desvio do alvo (throw) na seta ciano. <b>Câmera:</b> botão de câmera ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; botões de zoom ou scroll/pinça aproximam.</p>
 `);
+}
+
+/* ---------------- CRÉDITOS / SOBRE ---------------- */
+// Avisos de terceiros da física avançada da sinuca (v1.7.0): o jogo é
+// arquivo único, então MIT (OpenBilliards/Meta) + Apache 2.0 + NOTICE
+// (pooltool/Evan Kiefl) viajam dentro dele e são exibidos aqui.
+function showCredits() {
+  setScreen('credits');
+  panelShell(`${icon('scroll')} Créditos / Sobre`, `
+    <p><b>Capotou! Boteco Mobile</b> — jogo próprio do Daniel: nome, personagens, artes e textos originais.</p>
+    <p>A identidade visual neon (v1.8.0) usa formas do <b>Late Night UI Kit Vol.1</b> (CC0 1.0, domínio público, pacote gerado por IA declarado pelo autor; nome/logo do estúdio não são usados) e as fontes <b>Montserrat</b> e <b>Inter</b> (SIL Open Font License 1.1). Ícones desenhados para o Capotou.</p>
+    <p>A física avançada da sinuca reimplementa fórmulas da literatura de bilhar e dos projetos <b>OpenBilliards</b> (MIT) e <b>pooltool</b> (Apache 2.0), modificadas para o Capotou em 2026. Avisos completos:</p>
+    <pre class="credits-pre">${esc(THIRD_PARTY_CREDITS)}</pre>`);
 }
 
 /* ---------------- CAPOTE ---------------- */
 let capoteCfg = { opponents: 3, specials: true };
 function capoteSetup() {
   setScreen('capote-setup');
-  panelShell('🃏 Capote', `
-    <div class="field"><label>Quantos adversários na mesa?</label>
+  panelShell(`${icon('card')} Capote`, `
+    <div class="field"><label>${icon('users')} Quantos adversários na mesa?</label>
       <div class="seg">${[3, 4, 5].map(n => `<button data-opp="${n}" class="${capoteCfg.opponents === n ? 'on' : ''}">${n} bots<br><span class="small">mesa de ${n + 1}</span></button>`).join('')}</div></div>
-    <div class="switch-row"><span>✨ Cartas especiais</span>
-      <button id="cfg-specials">${capoteCfg.specials ? 'Ligadas' : 'Desligadas'}</button></div>
-    <p class="small">Aposte as vazas exatas, fuja das doses e seja o último de pé. Vencer rende 🍾 60 tampinhas.</p>
-    <button class="btn-big btn-green" id="cfg-start" style="justify-content:center"><span class="t">SENTAR NA MESA</span></button>`);
+    <div class="switch-row"><span>${icon('sparkles')} Cartas especiais</span>
+      <button id="cfg-specials" class="${capoteCfg.specials ? 'is-on pink' : ''}" aria-pressed="${capoteCfg.specials}">${kitToggle(capoteCfg.specials)}<span>${capoteCfg.specials ? 'Ligadas' : 'Desligadas'}</span></button></div>
+    <p class="small">Aposte as vazas exatas, fuja das doses e seja o último de pé. Vencer rende ${icon('cap')} 60 tampinhas.</p>
+    <button class="btn-big btn-green" id="cfg-start" style="justify-content:center"><span class="mode-ic">${icon('card')}</span><span class="t">SENTAR NA MESA</span></button>`, 'green');
   hud.querySelectorAll('[data-opp]').forEach(b => b.onclick = () => { capoteCfg.opponents = +b.dataset.opp; capoteSetup(); });
   $('#cfg-specials').onclick = () => { capoteCfg.specials = !capoteCfg.specials; capoteSetup(); };
   $('#cfg-start').onclick = () => { sfx.deal(); startCapote(); };
@@ -404,14 +443,14 @@ function emoteRowHtml() {
   return `<div class="emote-wrap">
     <div class="emote-panel">${(EMOTE_PACKS[L.equippedValue(save, 'emotePack')] || EMOTES).map(e =>
       `<button data-emote="${esc(e.key)}">${esc(e.label || e.key)}</button>`).join('')}</div>
-    <button class="emote-toggle" data-emote-toggle aria-label="Emotes" title="Emotes">😀</button>
+    <button class="emote-toggle" data-emote-toggle aria-label="Emotes" title="Emotes">${icon('emote')}</button>
   </div>`;
 }
 const SUIT_SYM = { ouros: '♦', espadas: '♠', copas: '♥', paus: '♣' };
 function handFallbackHtml(cards) {
   return `<div class="hand-fallback">${cards.map(c => {
     const red = c.suit === 'ouros' || c.suit === 'copas';
-    const label = c.special ? '✨' : `${c.rank}${SUIT_SYM[c.suit] || ''}`;
+    const label = c.special ? icon('sparkles') : `${c.rank}${SUIT_SYM[c.suit] || ''}`;
     const title = c.special ? (L.SPECIALS || []).find(s => s.key === c.special)?.name || c.special : label;
     return `<button data-handcard="${esc(c.id)}" class="${red ? 'red' : ''}" title="${esc(title)}">${label}</button>`;
   }).join('')}</div>`;
@@ -453,7 +492,7 @@ async function startCapote() {
     if (!alive(token)) return;
     hud.innerHTML = `${topbar()}
       ${scoreboardHtml(state.players, state.phase === 'apostas' ? L.currentBettor(state) : state.turn,
-        p => `Aposta ${p.bet ?? '—'} · Feitas ${p.made || 0}<br><span class="doses">${'🥃'.repeat(Math.min(4, p.doses || 0))}${'○'.repeat(Math.max(0, 4 - (p.doses || 0)))}</span>`)}
+        p => `Aposta ${p.bet ?? '—'} · Feitas ${p.made || 0}<br>${dosesHtml(p.doses || 0)}`)}
       <div class="banner">${banner}</div>
       <div class="actionbar">${actionHtml || ''}${emoteRowHtml()}</div>`;
     bindHome(); bindEmotes(() => { if (Math.random() < 0.5) botSpeech(Math.floor(Math.random() * bots.length), 'generico'); });
@@ -501,7 +540,7 @@ async function startCapote() {
         });
         if (!alive(token)) return;
         const r = L.placeBet(state, pid, bet);
-        if (!r.ok) { toast(r.error || 'Aposta inválida'); continue; }
+        if (!r.ok) { toast(r.error || 'Aposta inválida', 2600, 'red'); continue; }
       }
     }
 
@@ -525,7 +564,7 @@ async function startCapote() {
         const cardId = await new Promise(res => {
           humanPlayResolve = res;
           render(`Sua vez! Aposta <b>${p.bet}</b> · feitas <b>${p.made}</b> — toque numa carta`,
-            `<div class="hint">👆 Toque numa carta 3D ou aqui embaixo</div>${handFallbackHtml(me().hand)}`);
+            `<div class="hint">${icon('hand')} Toque numa carta 3D ou aqui embaixo</div>${handFallbackHtml(me().hand)}`);
           bindHandFallback(cardId => { if (humanPlayResolve) { const r = humanPlayResolve; humanPlayResolve = null; r(cardId); } });
           safe(() => world.highlightHand(null));
         });
@@ -533,7 +572,7 @@ async function startCapote() {
         const card = me().hand.find(c => c.id === cardId);
         if (!card) continue;
         const r = L.capotePlayCard(state, pid, cardId);
-        if (!r.ok) { toast(r.error || 'Não pode jogar essa'); continue; }
+        if (!r.ok) { toast(r.error || 'Não pode jogar essa', 2600, 'red'); continue; }
         sfx.card(); buzz(20);
         safe(() => world.removeFromHand(cardId));
         safe(() => world.playCardToTable(-1, card));
@@ -545,7 +584,7 @@ async function startCapote() {
     async function afterPlay(r, seatFn) {
       const evs = r.events || [];
       for (const ev of evs) {
-        if (ev.type === 'viraTrocou') { toast('✨ O vira trocou! Nova manilha: ' + (state.manilha || '')); safe(() => world.setVira(state.vira)); }
+        if (ev.type === 'viraTrocou') { toast('O vira trocou! Nova manilha: ' + (state.manilha || ''), 2600, 'pink'); safe(() => world.setVira(state.vira)); }
         if (ev.type === 'trickWin') {
           const w = state.players.find(x => x.id === ev.pid);
           render(`Vaza de <b>${esc(w ? w.name : '')}</b>!`, '');
@@ -562,8 +601,8 @@ async function startCapote() {
 
     /* Fim da mão / partida */
     const lines = state.players.map(p =>
-      `<div class="rank-line"><span>${esc(p.name)} ${p.alive === false ? '💤 capotou' : ''}</span>
-       <span>apostou ${p.bet} · fez ${p.made} · 🥃 ${p.doses}</span></div>`).join('');
+      `<div class="rank-line ${p.alive === false ? 'absent' : ''}"><span class="who">${p.alive === false ? icon('moon') : icon('profile')} ${esc(p.name)}${p.alive === false ? ' capotou' : ''}</span>
+       <span>apostou ${p.bet} · fez ${p.made} · ${icon('cup')} ${p.doses}</span></div>`).join('');
     state.players.forEach(p => {
       if (p.isBot && p.alive === false) { safe(() => world.animateCharacter(seatOf(p.id), 'capotar')); botSpeech(seatOf(p.id), 'capotou'); }
       else if (p.isBot && (p.doses || 0) > 0 && Math.random() < 0.6) { safe(() => world.animateCharacter(seatOf(p.id), 'beber')); }
@@ -574,17 +613,17 @@ async function startCapote() {
       recordStat('capote', iWon);
       reward(uid + ':capote', iWon ? 60 : 15, iWon ? 'pela vitória!' : 'pela partida');
       if (iWon) { sfx.win(); buzz([60, 60, 120]); } else { sfx.capotou(); buzz(160); }
-      modal(`<h2>${iWon ? '🏆 Você venceu a mesa!' : me().alive === false ? '💤 Você capotou!' : `🏆 ${esc(winner ? winner.name : '')} venceu`}</h2>
+      modal(`<h2>${iWon ? `${icon('trophy')} Você venceu a mesa!` : me().alive === false ? `${icon('moon')} Você capotou!` : `${icon('trophy')} ${esc(winner ? winner.name : '')} venceu`}</h2>
         ${lines}
-        <div class="row"><button class="btn-green" id="cap-rematch">Revanche</button>
-        <button class="btn-ghost" id="cap-menu">Menu</button></div>`);
+        <div class="row"><button class="btn-green" id="cap-rematch">${icon('refresh')} Revanche</button>
+        <button class="btn-ghost" id="cap-menu">${icon('home')} Menu</button></div>`, iWon ? 'green' : 'red');
       $('#cap-rematch').onclick = () => { closeModal(); startCapote(); };
       $('#cap-menu').onclick = () => { closeModal(); showMenu(); };
       return;
     }
     await new Promise(res => {
-      modal(`<h2>Fim da mão</h2>${lines}
-        <div class="row"><button class="btn-green" id="cap-next">Próxima mão</button></div>`);
+      modal(`<h2>${icon('card')} Fim da mão</h2>${lines}
+        <div class="row"><button class="btn-green" id="cap-next">${icon('play')} Próxima mão</button></div>`, 'yellow');
       $('#cap-next').onclick = () => { closeModal(); res(); };
     });
     if (!alive(token)) return;
@@ -593,8 +632,8 @@ async function startCapote() {
       const iWon = state.winnerId === 'voce';
       recordStat('capote', iWon);
       reward(uid + ':capote', iWon ? 60 : 15);
-      modal(`<h2>${iWon ? '🏆 Você venceu!' : 'Fim de partida'}</h2><div class="row">
-        <button class="btn-green" id="cap-rematch2">Revanche</button><button class="btn-ghost" id="cap-menu2">Menu</button></div>`);
+      modal(`<h2>${iWon ? `${icon('trophy')} Você venceu!` : `${icon('flag')} Fim de partida`}</h2><div class="row">
+        <button class="btn-green" id="cap-rematch2">${icon('refresh')} Revanche</button><button class="btn-ghost" id="cap-menu2">${icon('home')} Menu</button></div>`, iWon ? 'green' : 'red');
       $('#cap-rematch2').onclick = () => { closeModal(); startCapote(); };
       $('#cap-menu2').onclick = () => { closeModal(); showMenu(); };
       return;
@@ -606,19 +645,19 @@ async function startCapote() {
 let trucoCfg = { variant: 'paulista', mode: '1x1' };
 function trucoSetup() {
   setScreen('truco-setup');
-  panelShell('🔥 Truco', `
-    <div class="field"><label>Variante</label>
+  panelShell(`${icon('flame')} Truco`, `
+    <div class="field"><label>${icon('card')} Variante</label>
       <div class="seg">
         <button data-var="paulista" class="${trucoCfg.variant === 'paulista' ? 'on' : ''}">Paulista<br><span class="small">vira define manilha</span></button>
         <button data-var="mineiro" class="${trucoCfg.variant === 'mineiro' ? 'on' : ''}">Mineiro<br><span class="small">manilhas fixas</span></button>
       </div></div>
-    <div class="field"><label>Formato</label>
+    <div class="field"><label>${icon('users')} Formato</label>
       <div class="seg">
         <button data-mode="1x1" class="${trucoCfg.mode === '1x1' ? 'on' : ''}">1 × 1</button>
         <button data-mode="2x2" class="${trucoCfg.mode === '2x2' ? 'on' : ''}">2 × 2 com parceiro</button>
       </div></div>
-    <p class="small">Placar até 12. Grite truco, blefe e não corra à toa. Vencer rende 🍾 60 tampinhas.</p>
-    <button class="btn-big btn-red" id="tru-start" style="justify-content:center"><span class="t">JOGAR TRUCO</span></button>`);
+    <p class="small">Placar até 12. Grite truco, blefe e não corra à toa. Vencer rende ${icon('cap')} 60 tampinhas.</p>
+    <button class="btn-big btn-red" id="tru-start" style="justify-content:center"><span class="mode-ic">${icon('flame')}</span><span class="t">JOGAR TRUCO</span></button>`, 'red');
   hud.querySelectorAll('[data-var]').forEach(b => b.onclick = () => { trucoCfg.variant = b.dataset.var; trucoSetup(); });
   hud.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { trucoCfg.mode = b.dataset.mode; trucoSetup(); });
   $('#tru-start').onclick = () => { sfx.truco(); startTruco(); };
@@ -663,7 +702,7 @@ async function startTruco() {
     bindEmotes(key => {
       if (trucoCfg.mode === '2x2') {
         signal = ['brinde', 'palmas'].includes(key) ? 'forte' : key === 'sono' ? 'fraco' : signal;
-        if (signal) { toast(signal === 'forte' ? 'Sinal enviado: tô forte! 💪' : 'Sinal enviado: tô fraco 😬'); later(() => botSpeech(partnerSeat, 'generico'), 500); }
+        if (signal) { toast(signal === 'forte' ? 'Sinal enviado: tô forte!' : 'Sinal enviado: tô fraco', 2600, 'pink'); later(() => botSpeech(partnerSeat, 'generico'), 500); }
       }
     });
   }
@@ -700,11 +739,11 @@ async function startTruco() {
           // você (ou parceiro bot?) decide: humano decide pelo time
           const who = players.find(p => p.id === pending.byPid) || players.find(p => p.team === pending.byTeam);
           const action = await new Promise(res => {
-            render(`🔥 <b>${esc(who ? who.name : 'Adversário')}</b> gritou <b>${pending.value}</b>! E aí?`,
+            render(`${icon('flame')} <b>${esc(who ? who.name : 'Adversário')}</b> gritou <b>${pending.value}</b>! E aí?`,
               `<div class="bet-row">
-                 <button data-resp="aceitar" style="font-size:16px;min-width:96px">Aceitar</button>
-                 <button data-resp="correr" style="font-size:16px;min-width:96px">Correr</button>
-                 ${pending.value < 12 ? `<button data-resp="aumentar" style="font-size:16px;min-width:110px">Pedir ${pending.value === 3 ? 6 : pending.value === 6 ? 9 : 12}!</button>` : ''}
+                 <button data-resp="aceitar" class="resp-accept" style="font-size:16px;min-width:104px">${icon('check')} Aceitar</button>
+                 <button data-resp="correr" class="resp-fold" style="font-size:16px;min-width:104px">${icon('exit')} Correr</button>
+                 ${pending.value < 12 ? `<button data-resp="aumentar" class="resp-raise" style="font-size:16px;min-width:118px">${icon('flame')} Pedir ${pending.value === 3 ? 6 : pending.value === 6 ? 9 : 12}!</button>` : ''}
                </div>`);
             const respT0 = Date.now();
             hud.querySelectorAll('[data-resp]').forEach(b => b.onclick = () => {
@@ -714,10 +753,10 @@ async function startTruco() {
           });
           if (!alive(token)) return;
           const r = L.respondTruco(state, 'voce', action);
-          if (!r.ok) { toast(r.error || 'Não pode'); await sleep(400); continue; }
+          if (!r.ok) { toast(r.error || 'Não pode', 2600, 'red'); await sleep(400); continue; }
           describeEvents(r.events);
           if (action === 'correr') botSpeech(seatOf(who.id), 'correu');
-          render(action === 'aceitar' ? 'Aceitou! A mão vale ' + (state.handValue ?? pending.value) : action === 'correr' ? 'Você correu.' : 'Você aumentou! 🔥', '');
+          render(action === 'aceitar' ? 'Aceitou! A mão vale ' + (state.handValue ?? pending.value) : action === 'correr' ? 'Você correu.' : `${icon('flame')} Você aumentou!`, '');
           await sleep(900);
         } else {
           // bot responde pelo time adversário
@@ -730,7 +769,7 @@ async function startTruco() {
           if (!r.ok) { console.warn('respond bot falhou', r); break; }
           describeEvents(r.events);
           if (action === 'aumentar') { botSpeech(seatOf(botPid), 'truco'); sfx.truco(); }
-          render(action === 'aceitar' ? 'Eles aceitaram!' : action === 'correr' ? 'Eles correram! 😄' : 'Eles aumentaram! 🔥', '');
+          render(action === 'aceitar' ? 'Eles aceitaram!' : action === 'correr' ? 'Eles correram!' : `${icon('flame')} Eles aumentaram!`, '');
           await sleep(950);
         }
         continue;
@@ -746,11 +785,11 @@ async function startTruco() {
         // parceiro leva seu sinal em conta pra gritar
         if (p.team === 0 && signal === 'forte' && dec.action === 'play' && Math.random() < 0.55) {
           const probe = L.callTruco(state, pid);
-          if (probe.ok) { dec = { action: 'truco', done: true }; botSpeech(seatOf(pid), 'truco'); sfx.truco(); render(`🔥 <b>${esc(p.name)}</b> gritou truco!`, ''); await sleep(900); continue; }
+          if (probe.ok) { dec = { action: 'truco', done: true }; botSpeech(seatOf(pid), 'truco'); sfx.truco(); render(`${icon('flame')} <b>${esc(p.name)}</b> gritou truco!`, ''); await sleep(900); continue; }
         }
         if (dec.action === 'truco') {
           const r = L.callTruco(state, pid);
-          if (r.ok) { botSpeech(seatOf(pid), 'truco'); sfx.truco(); render(`🔥 <b>${esc(p.name)}</b> gritou <b>${state.pendingCall?.value}</b>!`, ''); await sleep(900); continue; }
+          if (r.ok) { botSpeech(seatOf(pid), 'truco'); sfx.truco(); render(`${icon('flame')} <b>${esc(p.name)}</b> gritou <b>${state.pendingCall?.value}</b>!`, ''); await sleep(900); continue; }
           dec = { action: 'play', cardId: (state.players.find(x => x.id === pid).hand[0] || {}).id };
         }
         const sp = state.players.find(x => x.id === pid);
@@ -771,7 +810,7 @@ async function startTruco() {
         const choice = await new Promise(res => {
           humanPlayResolve = cardId => res({ type: 'play', cardId });
           render('Sua vez — toque numa carta' + (trucoCfg.mode === '2x2' ? ' · sinal pro parceiro: Brinde/Palmas = forte, Sono = fraco' : ''),
-            `${canCall ? `<div class="bet-row"><button id="tru-call" style="font-size:17px;min-width:170px">🔥 GRITAR ${(state.handValue ?? 1) === 1 ? 'TRUCO' : (state.handValue === 3 ? 'SEIS' : state.handValue === 6 ? 'NOVE' : 'DOZE')}</button></div>` : ''}${handFallbackHtml(me().hand)}`);
+            `${canCall ? `<div class="bet-row"><button id="tru-call" class="call-truco" style="font-size:17px;min-width:190px">${icon('flame')} GRITAR ${(state.handValue ?? 1) === 1 ? 'TRUCO' : (state.handValue === 3 ? 'SEIS' : state.handValue === 6 ? 'NOVE' : 'DOZE')}</button></div>` : ''}${handFallbackHtml(me().hand)}`);
           bindHandFallback(cardId => res({ type: 'play', cardId }));
           const callBtn = $('#tru-call');
           if (callBtn) callBtn.onclick = () => res({ type: 'call' });
@@ -779,16 +818,16 @@ async function startTruco() {
         if (!alive(token)) return;
         if (choice.type === 'call') {
           const r = L.callTruco(state, 'voce');
-          if (!r.ok) { toast(r.error || 'Não pode gritar agora'); continue; }
+          if (!r.ok) { toast(r.error || 'Não pode gritar agora', 2600, 'red'); continue; }
           sfx.truco(); buzz(50);
-          render(`🔥 Você gritou <b>${state.pendingCall?.value}</b>!`, '');
+          render(`${icon('flame')} Você gritou <b>${state.pendingCall?.value}</b>!`, '');
           await sleep(800);
           continue;
         }
         const card = me().hand.find(c => c.id === choice.cardId);
         if (!card) continue;
         const r = L.trucoPlayCard(state, 'voce', choice.cardId);
-        if (!r.ok) { toast(r.error || 'Não pode jogar essa'); continue; }
+        if (!r.ok) { toast(r.error || 'Não pode jogar essa', 2600, 'red'); continue; }
         sfx.card(); buzz(20);
         safe(() => world.removeFromHand(choice.cardId));
         safe(() => world.playCardToTable(-1, card));
@@ -808,17 +847,17 @@ async function startTruco() {
       recordStat('truco', iWon);
       reward(uid + ':truco', iWon ? 60 : 15, iWon ? 'pela vitória!' : 'pela partida');
       if (iWon) { sfx.win(); buzz([60, 60, 120]); } else sfx.lose();
-      modal(`<h2>${iWon ? '🏆 Você levou o truco!' : '😬 Eles levaram essa'}</h2>
+      modal(`<h2>${iWon ? `${icon('trophy')} Você levou o truco!` : `${icon('flame')} Eles levaram essa`}</h2>
         <p>Placar final: <b>${sc[0]} × ${sc[1]}</b></p>
-        <div class="row"><button class="btn-red" id="tru-rematch">Revanche</button>
-        <button class="btn-ghost" id="tru-menu">Menu</button></div>`);
+        <div class="row"><button class="btn-red" id="tru-rematch">${icon('refresh')} Revanche</button>
+        <button class="btn-ghost" id="tru-menu">${icon('home')} Menu</button></div>`, iWon ? 'green' : 'red');
       $('#tru-rematch').onclick = () => { closeModal(); startTruco(); };
       $('#tru-menu').onclick = () => { closeModal(); showMenu(); };
       return;
     }
     await new Promise(res => {
-      modal(`<h2>Fim da mão</h2><p>Placar: <b>Você ${sc[0]} × ${sc[1]} Adversário</b></p>
-        <div class="row"><button class="btn-red" id="tru-next">Próxima mão</button></div>`);
+      modal(`<h2>${icon('flame')} Fim da mão</h2><p>Placar: <b>Você ${sc[0]} × ${sc[1]} Adversário</b></p>
+        <div class="row"><button class="btn-red" id="tru-next">${icon('play')} Próxima mão</button></div>`, 'yellow');
       $('#tru-next').onclick = () => { closeModal(); L.trucoNextHand(state); res(); };
     });
     if (!alive(token)) return;
@@ -850,7 +889,7 @@ function start21() {
     hud.innerHTML = `${topbar()}
       <div class="scoreboard">
         <div class="score-chip"><div class="nm">${esc(state.opponent.name)}</div>${dealerShown}</div>
-        <div class="score-chip"><div class="nm">Duelo ${Math.min(state.opponentIndex + 1, L.LADDER.length)}/${L.LADDER.length}</div>${'❤️'.repeat(Math.max(0, state.lives))}</div>
+        <div class="score-chip"><div class="nm">Duelo ${Math.min(state.opponentIndex + 1, L.LADDER.length)}/${L.LADDER.length}</div>${livesHtml(state.lives)}<div class="bar"><i style="width:${Math.round(state.opponentIndex / L.LADDER.length * 100)}%"></i></div></div>
         <div class="score-chip turn"><div class="nm">Você</div>${pv.total}${pv.bonus ? ` (incl. +${pv.bonus})` : ''}</div>
       </div>
       <div class="banner">${banner}</div>
@@ -870,22 +909,22 @@ function start21() {
     return `${passives.length ? `<div class="hint">Passivos: ${passives.map(k => esc(L.ITEMS.find(i => i.key === k).name)).join(' · ')}</div>` : ''}
       ${actives.length ? `<div class="emote-row">${actives.map(k => {
         const it = L.ITEMS.find(i => i.key === k);
-        return `<button data-item="${k}" title="${esc(it.desc)}">🎒 ${esc(it.name)}</button>`;
+        return `<button data-item="${k}" title="${esc(it.desc)}">${icon('backpack')} ${esc(it.name)}</button>`;
       }).join('')}</div>` : ''}`;
   }
   function duelScreen(msg) {
     seatOpp();
-    const peek = state.peeked ? `<div class="hint">👁️ Próxima carta do monte: <b>${esc(state.peeked.rank)}${SUIT_SYM[state.peeked.suit] || ''}</b></div>` : '';
+    const peek = state.peeked ? `<div class="hint">${icon('eye')} Próxima carta do monte: <b>${esc(state.peeked.rank)}${SUIT_SYM[state.peeked.suit] || ''}</b></div>` : '';
     render(msg || `Contra <b>${esc(state.opponent.name)}</b> — ${esc(state.opponent.desc || '')}`,
       `${peek}<div class="bet-row">
-         <button id="bj-hit" style="font-size:17px;min-width:130px">🂡 Pedir carta</button>
-         <button id="bj-stand" style="font-size:17px;min-width:130px">✋ Parar</button>
+         <button id="bj-hit" class="resp-accept" style="font-size:17px;min-width:140px">${icon('card')} Pedir carta</button>
+         <button id="bj-stand" style="font-size:17px;min-width:140px">${icon('hand')} Parar</button>
        </div>${itemsHtml()}`);
     $('#bj-hit').onclick = () => { sfx.card(); after(L.hit(state)); };
     $('#bj-stand').onclick = () => { sfx.click(); after(L.stand(state)); };
     hud.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
       const r = L.useItem(state, b.dataset.item);
-      if (!r.ok) { toast(r.error || 'Não deu pra usar'); return; }
+      if (!r.ok) { toast(r.error || 'Não deu pra usar', 2600, 'red'); return; }
       sfx.emote(); after(r, true);
     });
   }
@@ -913,22 +952,22 @@ function start21() {
   }
   function after(r, fromItem = false) {
     if (!alive(token)) return;
-    if (r && !r.ok) { toast(r.error || 'Não pode'); return; }
+    if (r && !r.ok) { toast(r.error || 'Não pode', 2600, 'red'); return; }
     const evs = (r && r.events) || [];
-    if (evs.some(e => e.type === 'shieldSaved')) toast('☂️ Guarda-Chuva de Palha te salvou do estouro!');
+    if (evs.some(e => e.type === 'shieldSaved')) toast('Guarda-Chuva de Palha te salvou do estouro!', 2600, 'pink');
     route(fromItem ? 'Item usado! E aí, pede ou para?' : undefined);
   }
   function duelResult() {
     const res = state.lastResult;
-    const title = res.outcome === 'win' ? '🎉 Você venceu o duelo!' : res.outcome === 'draw' ? '🤝 Empate' : '😬 Perdeu o duelo';
+    const title = res.outcome === 'win' ? 'Você venceu o duelo!' : res.outcome === 'draw' ? 'Empate' : 'Perdeu o duelo';
     if (res.outcome === 'win') { sfx.win(); safe(() => world.animateCharacter(0, 'capotar')); }
     else if (res.outcome === 'lose') { sfx.lose(); buzz(120); safe(() => world.animateCharacter(0, 'comemorar')); }
     render(`${title} <span class="small">(${esc(res.reason)})</span>`, '');
-    modal(`<h2>${title}</h2>
+    modal(`<h2>${icon(res.outcome === 'win' ? 'trophy' : res.outcome === 'draw' ? 'users' : 'heart')} ${title}</h2>
       <p>${esc(res.reason)} · Você <b>${res.playerTotal}</b> × <b>${res.dealerTotal}</b> ${esc(state.opponent.name)}</p>
-      <p>Vidas: ${'❤️'.repeat(Math.max(0, state.lives))} · Tampinhas da run: 🍾 ${state.tampinhas}</p>
-      <div class="row"><button class="btn-purple" id="bj-retry">${res.outcome === 'win' ? 'Continuar' : 'Tentar de novo'}</button>
-      <button class="btn-ghost" id="bj-quit">Sair da run</button></div>`);
+      <p>Vidas: ${livesHtml(state.lives)} · Tampinhas da run: ${icon('cap')} ${state.tampinhas}</p>
+      <div class="row"><button class="btn-purple" id="bj-retry">${icon('play')} ${res.outcome === 'win' ? 'Continuar' : 'Tentar de novo'}</button>
+      <button class="btn-ghost" id="bj-quit">${icon('exit')} Sair da run</button></div>`, res.outcome === 'win' ? 'green' : res.outcome === 'draw' ? 'yellow' : 'red');
     $('#bj-retry').onclick = () => {
       closeModal();
       if (state.phase === 'item') return itemOffer();
@@ -938,19 +977,19 @@ function start21() {
     $('#bj-quit').onclick = () => { closeModal(); finishRun(false); };
   }
   function itemOffer() {
-    render('Escolha um item pra seguir na noite 🎒', '');
-    modal(`<h2>🎒 Escolha 1 item</h2>
+    render('Escolha um item pra seguir na noite', '');
+    modal(`<h2>${icon('backpack')} Escolha 1 item</h2>
       <div class="item-cards">${state.itemOffer.map(k => {
         const it = L.ITEMS.find(i => i.key === k);
-        return `<button class="item-card" data-choose="${k}"><span class="t">${esc(it.name)}</span>
+        return `<button class="item-card" data-choose="${k}"><span class="t">${icon('sparkles')} ${esc(it.name)}</span>
           <div class="s">${esc(it.desc)}</div></button>`;
       }).join('')}</div>
-      <div class="row"><button class="btn-ghost" id="bj-skip">Pular item</button></div>`);
+      <div class="row"><button class="btn-ghost" id="bj-skip">${icon('arrowR')} Pular item</button></div>`, 'purple');
     hud.querySelectorAll('[data-choose]'); // (modal fica fora do hud)
     document.querySelectorAll('[data-choose]').forEach(b => b.onclick = () => {
       closeModal(); sfx.chip();
       L.chooseItem(state, b.dataset.choose);
-      route('Item na mochila! Próximo duelo 👊');
+      route('Item na mochila! Próximo duelo');
     });
     $('#bj-skip').onclick = () => { closeModal(); L.skipItem(state); route(); };
   }
@@ -969,12 +1008,12 @@ function start21() {
   function runEnd() {
     const won = !!state.victory;
     if (won) { sfx.win(); buzz([60, 60, 140]); } else { sfx.capotou(); buzz(160); }
-    render(won ? '🏆 Você fechou o boteco!' : '💤 A noite acabou pra você', '');
-    modal(`<h2>${won ? '🏆 Rainha do Fechamento derrotada!' : '💤 Fim da run'}</h2>
+    render(won ? 'Você fechou o boteco!' : 'A noite acabou pra você', '');
+    modal(`<h2>${won ? `${icon('crown')} Rainha do Fechamento derrotada!` : `${icon('moon')} Fim da run`}</h2>
       <p>${won ? 'Você venceu todos os frequentadores. O boteco é seu!' : `Você caiu no duelo ${state.opponentIndex + 1} contra ${esc(state.opponent.name)}.`}</p>
-      <p>Duelos vencidos: <b>${state.wins}</b> · Tampinhas ganhas: <b>🍾 ${state.tampinhas}</b></p>
-      <div class="row"><button class="btn-purple" id="bj-again">Nova run</button>
-      <button class="btn-ghost" id="bj-menu">Menu</button></div>`);
+      <p>Duelos vencidos: <b>${state.wins}</b> · Tampinhas ganhas: <b>${icon('cap')} ${state.tampinhas}</b></p>
+      <div class="row"><button class="btn-purple" id="bj-again">${icon('refresh')} Nova run</button>
+      <button class="btn-ghost" id="bj-menu">${icon('home')} Menu</button></div>`, won ? 'green' : 'purple');
     $('#bj-again').onclick = () => { closeModal(); creditDuel(); if (!rewarded) { rewarded = true; const rest = state.tampinhas - creditedSum; if (rest > 0) reward(uid + ':21bonus', rest, 'pelo fechamento da noite'); } start21(); };
     $('#bj-menu').onclick = () => { closeModal(); finishRun(true); };
   }
@@ -985,20 +1024,20 @@ function start21() {
 let poolCfg = { training: false };
 function sinucaSetup() {
   setScreen('sinuca-setup');
-  panelShell('🎱 Sinuca', `
-    <div class="field"><label>Modo</label>
+  panelShell(`${icon('ball8')} Sinuca`, `
+    <div class="field"><label>${icon('target')} Modo</label>
       <div class="seg">
         <button data-pool="match" class="${!poolCfg.training ? 'on' : ''}">Bola 8 × Seu Nestor</button>
         <button data-pool="training" class="${poolCfg.training ? 'on' : ''}">Treino livre</button>
       </div></div>
-    <p class="small">Arraste na tela pra mirar, ajuste a força e o efeito e taca. Vencer a partida rende 🍾 50 tampinhas.</p>
-    ${[['table', '🪵 Mesa'], ['cue', '🥢 Taco'], ['felt', '🎱 Feltro']].map(([slot, label]) => `
+    <p class="small"><b>No celular:</b> arraste pra mirar, puxe a <b>barra lateral</b> pra baixo pra carregar a força e solte pra tacar. <b>No PC:</b> mire com o mouse, <b>segure Ctrl</b> pra travar a mira, puxe o mouse pra trás e avance pra frente — a velocidade decide a força. Vencer a partida rende ${icon('cap')} 50 tampinhas.</p>
+    ${[['table', `${icon('table')} Mesa`], ['cue', `${icon('cue')} Taco`], ['felt', `${icon('felt')} Feltro`]].map(([slot, label]) => `
       <div class="field"><label>${label}</label><div class="seg">
         ${(L.SHOP_ITEMS || []).filter(i => i.slot === slot && save.owned.includes(i.id)).map(i =>
           `<button data-cosmetic="${slot}:${i.id}" class="${save.equipped[slot] === i.id ? 'on' : ''}">${esc(i.name.replace(/^(Mesa|Taco|Feltro) /, ''))}</button>`).join('')}
       </div></div>`).join('')}
-    <p class="small">Mais mesas, tacos e feltros na 🛍️ Loja.</p>
-    <button class="btn-big btn-blue" id="pool-start" style="justify-content:center"><span class="t">IR PRA MESA</span></button>`);
+    <p class="small">Mais mesas, tacos e feltros na ${icon('shop')} Loja.</p>
+    <button class="btn-big btn-blue" id="pool-start" style="justify-content:center"><span class="mode-ic">${icon('ball8')}</span><span class="t">IR PRA MESA</span></button>`, 'cyan');
   hud.querySelectorAll('[data-pool]').forEach(b => b.onclick = () => { poolCfg.training = b.dataset.pool === 'training'; sinucaSetup(); });
   hud.querySelectorAll('[data-cosmetic]').forEach(b => b.onclick = () => {
     const [slot, id] = b.dataset.cosmetic.split(':');
@@ -1015,6 +1054,49 @@ function startSinuca() {
   const uid = matchUid();
   let angle = -Math.PI / 2, power = 0.65, shooting = false, finished = false;
   let spin = { a: 0, b: 0 }; // ponto de efeito na branca (lateral, vertical)
+  // Controles de tacada v1.9.0: Ctrl+mouse (PC) e barra lateral (celular).
+  // Lógica pura em src/logic/controles.js; aqui só ligamos eventos/HUD/taco.
+  const shotDebug = { locked: false, phase: 'mira', livePower: 0, barFrac: 0,
+    pullGap: null, lastShot: null, shots: 0, cancels: 0, maxBuzzed: false };
+  window.__capotou.poolShot = shotDebug;
+  let ctrlStroke = null, ctrlOffset = 0, ctrlLastY = null, ctrlIdleTimer = null;
+  let barStroke = null, barPointerId = null, barStartY = 0, barPowerBefore = power, barGap = null;
+  let spinPointerId = null;
+  const myTurnNow = () => (training || state.turn === 0) && !shooting && !finished;
+  const cueValidNow = () => !state.ballInHand || L.validCuePlacement(state.balls, cue().x, cue().y);
+  const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
+  function syncPowerUi() {
+    const pw = $('#pool-power');
+    if (pw) { pw.value = String(Math.round(power * 100)); pw.style.setProperty('--fill', Math.round(power * 100) + '%'); }
+    const lbl = $('#pool-power-label');
+    if (lbl) lbl.textContent = Math.round(power * 100) + '%';
+  }
+  function updateShotHud() {
+    const lock = $('#pool-lock'), lockText = $('#pool-lock-text');
+    if (lock) {
+      lock.hidden = !ctrlStroke;
+      if (lockText && ctrlStroke) {
+        lockText.innerHTML = shotDebug.phase === 'avanco'
+          ? `MIRA TRAVADA · <span class="lock-power">FORÇA ${Math.round(shotDebug.livePower * 100)}%</span> — avance!`
+          : shotDebug.phase === 'recuo'
+            ? 'MIRA TRAVADA — avance pra tacar (soltar Ctrl cancela)'
+            : 'MIRA TRAVADA — puxe o mouse pra trás';
+      }
+    }
+    const bar = $('#pool-powerbar');
+    if (bar) {
+      const fill = $('#pool-bar-fill'), pct = $('#pool-bar-pct');
+      let frac, shown;
+      if (barStroke) { frac = shotDebug.barFrac; shown = Math.round(barStroke.release().power * 100) || Math.round(frac * 100); }
+      else if (ctrlStroke) { frac = shotDebug.livePower || ctrlStroke.pullFrac(ctrlOffset); shown = Math.round(frac * 100); }
+      else { frac = power; shown = Math.round(power * 100); }
+      if (fill) fill.style.height = Math.round(clampNum(frac, 0, 1) * 100) + '%';
+      if (pct) pct.textContent = shown + '%';
+      bar.classList.toggle('charging', !!(barStroke || ctrlStroke));
+      bar.classList.toggle('max', frac >= 0.999);
+      bar.classList.toggle('cancel-zone', !!barStroke && shotDebug.barFrac < L.SHOT_CONTROL.barMinFrac);
+    }
+  }
   clearTableVisual();
   safe(() => world.setCameraMode('sinuca'));
   safe(() => world.setCameraSettings(save.settings));
@@ -1045,37 +1127,46 @@ function startSinuca() {
         <div class="score-chip ${state.turn === 1 && !training ? 'turn' : ''}"><div class="nm">${training ? 'Treino' : 'Seu Nestor'}</div>${training ? 'sem adversário' : groupLabel(1)}</div>
       </div>
       <div class="banner">${banner}</div>
+      ${myTurn && !shooting && !finished ? `
+      <div id="pool-lock" hidden>${icon('lock')}<span id="pool-lock-text">MIRA TRAVADA</span></div>
+      <div id="pool-powerbar" class="side-${save.settings.shotBarSide === 'esquerda' ? 'left' : 'right'}" role="slider" aria-label="Barra de força: toque, puxe pra baixo e solte pra tacar">
+        <div class="pb-cue">${icon('cue')}</div>
+        <div class="pb-pct" id="pool-bar-pct">${Math.round(power * 100)}%</div>
+        <div class="pb-track"><div class="pb-fill" id="pool-bar-fill" style="height:${Math.round(power * 100)}%"></div><div class="pb-min"></div></div>
+        <div class="pb-label">FORÇA</div>
+      </div>` : ''}
       <div class="actionbar">
         ${myTurn && !shooting && !finished ? `
           <div class="pool-controls">
-            <button id="pool-left" aria-label="Mirar esquerda">◀</button>
-            <input type="range" id="pool-power" min="2" max="100" value="${Math.round(power * 100)}" aria-label="Força">
-            <button id="pool-right" aria-label="Mirar direita">▶</button>
+            <button id="pool-left" aria-label="Mirar esquerda">${icon('chevL')}</button>
+            <input type="range" id="pool-power" min="2" max="100" value="${Math.round(power * 100)}" aria-label="Força" style="--fill:${Math.round(power * 100)}%">
+            <button id="pool-right" aria-label="Mirar direita">${icon('chevR')}</button>
             <div class="pool-cam-btns">
-              <button id="pool-zoom-in" aria-label="Aproximar câmera">🔍+</button>
-              <button id="pool-zoom-out" aria-label="Afastar câmera">🔍−</button>
-              <button id="pool-cam" aria-label="Trocar câmera">📷</button>
+              <button id="pool-zoom-in" aria-label="Aproximar câmera">${icon('zoomIn')}</button>
+              <button id="pool-zoom-out" aria-label="Afastar câmera">${icon('zoomOut')}</button>
+              <button id="pool-cam" aria-label="Trocar câmera">${icon('camera')}</button>
             </div>
             <div class="spin-box">
               <div id="pool-spin" role="slider" aria-label="Efeito na bola branca" title="Toque pra escolher o efeito">
                 <div id="pool-spin-dot"></div>
               </div>
-              <button id="pool-spin-reset" aria-label="Efeito no centro">centro</button>
+              <button id="pool-spin-reset" aria-label="Efeito no centro">${icon('target', 'ic-sm')} centro</button>
             </div>
           </div>
-          <div class="hint">Arraste pra mirar · força <span id="pool-power-label">${Math.round(power * 100)}%</span> · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
+          <div class="hint">Arraste pra mirar · puxe a barra pra tacar · PC: segure Ctrl · força <span id="pool-power-label">${Math.round(power * 100)}%</span> · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
           ${state.ballInHand ? `<div class="emote-row">
-            <button data-move="left">⬅ branca</button><button data-move="right">branca ➡</button>
-            <button data-move="up">⬆ branca</button><button data-move="down">branca ⬇</button></div>
-            ${cueValid ? '' : '<div class="hint" style="color:#ff9a8a">⚠️ Posição inválida da branca — afaste das outras bolas e das caçapas</div>'}` : ''}
-          <button class="shoot-btn btn-red" id="pool-shoot" ${cueValid ? '' : 'disabled'}>🎱 TACAR!</button>
-          ${training ? '<button class="btn-ghost" id="pool-reset" style="width:100%;margin-top:8px">Rearmar as bolas</button>' : ''}
+            <button data-move="left">${icon('arrowL')} branca</button><button data-move="right">branca ${icon('arrowR')}</button>
+            <button data-move="up">${icon('arrowU')} branca</button><button data-move="down">branca ${icon('arrowD')}</button></div>
+            ${cueValid ? '' : `<div class="hint" style="color:var(--red)">${icon('alert')} Posição inválida da branca — afaste das outras bolas e das caçapas</div>`}` : ''}
+          <button class="shoot-btn btn-red" id="pool-shoot" ${cueValid ? '' : 'disabled'}>${icon('ball8')} TACAR!</button>
+          ${training ? `<button class="btn-ghost" id="pool-reset" style="width:100%;margin-top:8px;min-height:48px">${icon('refresh')} Rearmar as bolas</button>` : ''}
         ` : `<div class="hint">${finished ? '' : 'Seu Nestor tá mirando...'}</div>`}
       </div>`;
     bindHome();
     const pw = $('#pool-power');
     if (pw) pw.oninput = () => {
       power = pw.value / 100;
+      pw.style.setProperty('--fill', pw.value + '%');
       $('#pool-power-label').textContent = pw.value + '%';
       aim(true);
     };
@@ -1119,8 +1210,17 @@ function startSinuca() {
         if (lbl) lbl.textContent = spinLabel();
         aim(true);
       };
-      spinEl.addEventListener('pointerdown', e => { e.preventDefault(); setFromEvent(e); });
-      spinEl.addEventListener('pointermove', e => { if (e.buttons) setFromEvent(e); });
+      spinEl.addEventListener('pointerdown', e => {
+        if (spinPointerId != null || barStroke || ctrlStroke) return;
+        spinPointerId = e.pointerId;
+        e.preventDefault(); e.stopPropagation(); setFromEvent(e);
+      });
+      spinEl.addEventListener('pointermove', e => {
+        if (e.pointerId === spinPointerId && e.buttons) setFromEvent(e);
+      });
+      const spinUp = e => { if (e.pointerId === spinPointerId) spinPointerId = null; };
+      spinEl.addEventListener('pointerup', spinUp);
+      spinEl.addEventListener('pointercancel', spinUp);
     }
     const spinReset = $('#pool-spin-reset');
     if (spinReset) spinReset.onclick = () => {
@@ -1144,7 +1244,15 @@ function startSinuca() {
     if (sh) sh.onclick = () => shoot(angle, power, spin);
     const rs = $('#pool-reset');
     if (rs) rs.onclick = () => { state = L.createPoolState({ players: state.players }); syncBalls(true); render('Bolas rearmadas. Taca!'); };
+    const barEl = $('#pool-powerbar');
+    if (barEl) {
+      barEl.addEventListener('pointerdown', onBarDown);
+      barEl.addEventListener('pointermove', onBarMove);
+      barEl.addEventListener('pointerup', onBarUp);
+      barEl.addEventListener('pointercancel', onBarCancel);
+    }
     aim();
+    updateShotHud();
   }
   function syncBalls(setup = false) {
     if (setup) safe(() => world.poolSetup(state.balls));
@@ -1163,7 +1271,7 @@ function startSinuca() {
   const predKey = () => [angle.toFixed(4), power.toFixed(3),
     spin.a.toFixed(3), spin.b.toFixed(3),
     state.balls.map(b => b.pocketed ? 'x' : `${b.x.toFixed(1)},${b.y.toFixed(1)}`).join(';')].join('|');
-  function aim(force = false) {
+  function aim(force = false, cueGap = null) {
     if (shooting || finished || (!training && state.turn !== 0)) { safe(() => world.poolHideAim()); return; }
     const now = performance.now();
     const key = predKey();
@@ -1177,20 +1285,150 @@ function startSinuca() {
     } else if (lastPredKey !== key && !predTimer) {
       predTimer = setTimeout(() => { predTimer = null; aim(true); }, 60);
     }
-    const guide = L.aimGuide(state.balls, angle);
+    const guide = L.aimGuide(state.balls, angle, { power, spin });
     const freshPred = lastPredKey === key ? lastPred : null;
-    safe(() => world.poolAim(cue(), angle, freshPred, power, spin, assists(), guide));
+    const gap = cueGap != null ? cueGap
+      : barStroke ? barGap
+      : ctrlStroke ? L.cuePullGap(ctrlStroke.pullFrac(ctrlOffset)) : null;
+    safe(() => world.poolAim(cue(), angle, freshPred, power, spin, assists(), guide,
+      gap != null ? { cueGap: gap } : null));
     safe(() => world.poolAimCamera(cue(), angle));
   }
+  // Gestos de tacada v1.9.0 ------------------------------------------------
+  function cancelBarGesture(restore = true) {
+    if (!barStroke) return;
+    barStroke = null; barPointerId = null; barGap = null;
+    shotDebug.barFrac = 0; shotDebug.livePower = 0; shotDebug.pullGap = null;
+    shotDebug.phase = 'mira'; shotDebug.cancels++;
+    if (restore) power = barPowerBefore;
+    safe(() => world.poolCueReset());
+    syncPowerUi(); updateShotHud(); aim();
+  }
+  function onBarDown(e) {
+    // Dedo na barra não mira; 2º dedo não quebra o gesto em curso.
+    if (barPointerId != null || ctrlStroke || !alive(token)) return;
+    if (!myTurnNow() || !cueValidNow()) return;
+    e.preventDefault(); e.stopPropagation();
+    barPointerId = e.pointerId; barStartY = e.clientY;
+    barPowerBefore = power;
+    barStroke = L.createBarStroke(save.settings.barSens || 1);
+    barGap = L.cuePullGap(0);
+    shotDebug.phase = 'barra'; shotDebug.barFrac = 0; shotDebug.livePower = 0;
+    dragPointerId = null; dragX = null; // congela a mira enquanto carrega
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    updateShotHud();
+  }
+  function onBarMove(e) {
+    if (!barStroke || e.pointerId !== barPointerId) return;
+    e.preventDefault();
+    const r = barStroke.pull(e.clientY - barStartY);
+    barGap = L.cuePullGap(r.frac);
+    shotDebug.barFrac = r.frac; shotDebug.livePower = r.power; shotDebug.pullGap = barGap;
+    if (r.hitMax) { buzz(18); shotDebug.maxBuzzed = true; }
+    if (r.power > 0) power = r.power; // previsão já na força carregada
+    syncPowerUi(); updateShotHud();
+    aim(false, barGap); // taco recua junto, mira/predição legíveis
+  }
+  function onBarUp(e) {
+    if (!barStroke || e.pointerId !== barPointerId) return;
+    e.preventDefault();
+    const r = barStroke.release();
+    const gap = barGap;
+    barStroke = null; barPointerId = null; barGap = null;
+    shotDebug.barFrac = 0; shotDebug.pullGap = null;
+    if (r.type === 'shoot') {
+      power = r.power; syncPowerUi();
+      shotDebug.phase = 'tacada';
+      // Taco avança do recuo até o contato visual; força só no contato.
+      shoot(angle, r.power, spin, { fromGap: gap, via: 'barra' });
+    } else {
+      // Voltou ao topo / toque acidental: cancela sem tacar.
+      shotDebug.livePower = 0; shotDebug.phase = 'mira'; shotDebug.cancels++;
+      power = barPowerBefore;
+      safe(() => world.poolCueReset());
+      syncPowerUi(); updateShotHud(); aim();
+    }
+  }
+  function onBarCancel(e) {
+    if (barStroke && e.pointerId === barPointerId) cancelBarGesture();
+  }
+  function lockAim() {
+    if (ctrlStroke || barStroke || !alive(token)) return;
+    if (!myTurnNow() || !cueValidNow()) return;
+    ctrlStroke = L.createMouseStroke(save.settings.shotSens || 1);
+    ctrlOffset = 0; ctrlLastY = null;
+    shotDebug.locked = true; shotDebug.phase = 'travada'; shotDebug.livePower = 0;
+    dragPointerId = null; dragX = null;
+    updateShotHud();
+  }
+  function cancelCtrl(reason) {
+    if (!ctrlStroke) return;
+    ctrlStroke = null; ctrlOffset = 0; ctrlLastY = null;
+    clearTimeout(ctrlIdleTimer);
+    shotDebug.locked = false; shotDebug.phase = 'mira'; shotDebug.livePower = 0;
+    shotDebug.pullGap = null; shotDebug.cancels++;
+    safe(() => world.poolCueReset());
+    updateShotHud(); aim();
+    if (reason === 'lento') toast('Avanço lento demais — tacada cancelada', 2000, 'yellow');
+  }
+  function ctrlMouseMove(e) {
+    e.preventDefault();
+    const dy = e.movementY ? e.movementY
+      : (ctrlLastY == null ? 0 : e.clientY - ctrlLastY);
+    ctrlLastY = e.clientY;
+    ctrlOffset = clampNum(ctrlOffset + dy, 0, L.SHOT_CONTROL.backswingPx + 40);
+    const ev = ctrlStroke.move(ctrlOffset, e.timeStamp || performance.now());
+    if (ev.type === 'contact') {
+      const a = angle, p = ev.power;
+      ctrlStroke = null; ctrlOffset = 0; ctrlLastY = null;
+      clearTimeout(ctrlIdleTimer);
+      shotDebug.locked = false; shotDebug.phase = 'tacada'; shotDebug.livePower = p;
+      power = p; syncPowerUi(); updateShotHud();
+      // Ponta já encostou na branca: contato visual = início da física.
+      shoot(a, p, spin, { fromGap: 0.001, via: 'ctrl', velocity: ev.velocity });
+      return;
+    }
+    if (ev.type === 'cancel-slow') { cancelCtrl('lento'); return; }
+    const gap = L.cuePullGap(ev.pullFrac);
+    shotDebug.pullGap = gap;
+    shotDebug.livePower = ev.livePower || 0;
+    shotDebug.phase = ev.type === 'forward' ? 'avanco'
+      : ctrlOffset > 18 ? 'recuo' : 'travada';
+    safe(() => world.poolCuePull(gap));
+    updateShotHud();
+    // Recuou e parou: taco volta à preparação (mira segue travada
+    // enquanto o Ctrl estiver segurado; puxe de novo pra tacar).
+    clearTimeout(ctrlIdleTimer);
+    if (ctrlOffset > 24) {
+      ctrlIdleTimer = setTimeout(() => {
+        if (!ctrlStroke || !alive(token)) return;
+        ctrlStroke = L.createMouseStroke(save.settings.shotSens || 1);
+        ctrlOffset = 0; shotDebug.phase = 'travada'; shotDebug.livePower = 0;
+        shotDebug.pullGap = null;
+        safe(() => world.poolCueReset());
+        updateShotHud();
+      }, L.SHOT_CONTROL.idleResetMs);
+    }
+  }
   // arrastar pra mirar (listeners removidos ao sair da tela)
-  let dragX = null, dragY = null;
-  const onDown = e => { dragX = e.clientX; dragY = e.clientY; };
+  let dragX = null, dragY = null, dragPointerId = null, dragT = 0;
+  const onDown = e => {
+    if (dragPointerId != null || barStroke || ctrlStroke) return; // 2º dedo não quebra
+    dragPointerId = e.pointerId; dragX = e.clientX; dragY = e.clientY;
+    dragT = e.timeStamp || performance.now();
+  };
   const onMove = e => {
     if (!alive(token)) { cleanupDrag(); return; }
     if (shooting) return;
+    // Ctrl segurado: mira travada — mouse só recua/avança o taco.
+    if (ctrlStroke) {
+      if (e.pointerType === 'mouse') ctrlMouseMove(e);
+      return;
+    }
+    if (barStroke) return; // dedo na mesa não carrega nem mira durante a barra
     // PC: mover o mouse na horizontal sobre a mesa gira a direção da
     // tacada (ajuste fino); arrastar com botão apertado também gira.
-    if (dragX == null && e.pointerType === 'mouse' && e.buttons === 0 &&
+    if (dragPointerId == null && e.pointerType === 'mouse' && e.buttons === 0 &&
         e.target === gl && (training || state.turn === 0) && !finished) {
       const camMode = save.settings.poolCamera || 'tacada';
       if (camMode === 'tacada' || camMode === 'terceira' || camMode === 'fixa') {
@@ -1202,9 +1440,11 @@ function startSinuca() {
       }
       return;
     }
-    if (dragX == null) return;
+    if (dragPointerId == null || e.pointerId !== dragPointerId) return;
     const dx = e.clientX - dragX, dy = e.clientY - dragY;
-    dragX = e.clientX; dragY = e.clientY;
+    const now = e.timeStamp || performance.now();
+    const dt = now - dragT;
+    dragX = e.clientX; dragY = e.clientY; dragT = now;
     const camMode = save.settings.poolCamera || 'tacada';
     if (camMode === 'livre' || camMode === 'primeira' || camMode === 'superior') {
       safe(() => world.poolOrbit(dx, dy, save.settings));
@@ -1213,22 +1453,36 @@ function startSinuca() {
       return;
     }
     if (!training && state.turn !== 0) return;
-    angle += dx * 0.0035 * (save.settings.aimSens || 1);
+    // Mira fina: arrasto lento/curto gira menos por pixel (precisão).
+    angle += L.fineAimDelta(dx, dt, save.settings.aimSens || 1);
     aim();
   };
-  const onUp = () => { dragX = null; dragY = null; };
+  const onUp = e => {
+    if (e.pointerId === dragPointerId) { dragPointerId = null; dragX = null; dragY = null; }
+  };
   gl.addEventListener('pointerdown', onDown);
   gl.addEventListener('pointermove', onMove);
   gl.addEventListener('pointerup', onUp);
   gl.addEventListener('pointercancel', onUp);
   const onWheel = e => {
     if (!alive(token)) return;
-    e.preventDefault();
+    e.preventDefault(); // sem zoom do navegador (Ctrl+scroll incluso)
+    if (e.ctrlKey || ctrlStroke) return; // com Ctrl o scroll não zooma
     safe(() => world.poolZoom(e.deltaY < 0 ? 0.12 : -0.12));
     aim(true);
   };
+  const onContextMenu = e => { if (alive(token)) e.preventDefault(); };
   const onKey = e => {
-    if (!alive(token) || shooting || finished) return;
+    if (!alive(token)) return;
+    // Ctrl trava a mira (PC); atalhos do navegador com Ctrl não disparam.
+    if (e.key === 'Control') { e.preventDefault(); if (!e.repeat) lockAim(); return; }
+    if (e.ctrlKey) { e.preventDefault(); return; }
+    if (e.key === 'Escape') {
+      if (ctrlStroke) cancelCtrl('esc');
+      else if (barStroke) cancelBarGesture();
+      return;
+    }
+    if (shooting || finished || ctrlStroke || barStroke) return;
     const fine = e.shiftKey ? 0.002 : 0.012;
     if (e.key === 'ArrowLeft') { angle -= fine; aim(); }
     else if (e.key === 'ArrowRight') { angle += fine; aim(); }
@@ -1242,15 +1496,33 @@ function startSinuca() {
       aim(true);
     }
   };
+  const onKeyUp = e => {
+    if (!alive(token)) { cleanupDrag(); return; }
+    // Soltar o Ctrl antes do contato destrava sem tacar.
+    if (e.key === 'Control' && ctrlStroke) cancelCtrl('soltou');
+  };
+  const onBlur = () => {
+    if (!alive(token)) return;
+    if (ctrlStroke) cancelCtrl('blur');
+    if (barStroke) cancelBarGesture();
+  };
   gl.addEventListener('wheel', onWheel, { passive: false });
+  gl.addEventListener('contextmenu', onContextMenu);
   window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
   const cleanupDrag = () => {
     gl.removeEventListener('pointerdown', onDown);
     gl.removeEventListener('pointermove', onMove);
     gl.removeEventListener('pointerup', onUp);
     gl.removeEventListener('pointercancel', onUp);
     gl.removeEventListener('wheel', onWheel);
+    gl.removeEventListener('contextmenu', onContextMenu);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+    clearTimeout(ctrlIdleTimer);
+    ctrlStroke = null; barStroke = null; barPointerId = null;
     if (predTimer) { clearTimeout(predTimer); predTimer = null; }
   };
   const CAM_MODES = ['tacada', 'primeira', 'terceira', 'superior', 'livre', 'fixa'];
@@ -1262,13 +1534,18 @@ function startSinuca() {
     save.settings.poolCamera = next;
     persist();
     safe(() => world.setPoolCameraMode(next));
-    toast(`📷 ${CAM_LABELS[next]}`);
+    toast(CAM_LABELS[next], 2600, 'camera');
     aim(true);
   }
 
-  function shoot(a, p, shotSpin) {
+  function shoot(a, p, shotSpin, opts = null) {
     if (shooting || finished) return;
     shooting = true;
+    if (training || state.turn === 0) {
+      shotDebug.lastShot = { power: p, via: (opts && opts.via) || 'botao',
+        velocity: opts && opts.velocity != null ? Math.round(opts.velocity) : null };
+      shotDebug.shots++;
+    }
     render(training ? 'Tacada!' : state.turn === 0 ? 'Sua tacada...' : 'Tacada do Seu Nestor...');
     // A física só começa no contato visual do taco com a branca.
     safe(() => world.poolCueShoot(a, p, shotSpin, () => {
@@ -1308,14 +1585,15 @@ function startSinuca() {
         settle(session.finish());
       };
       requestAnimationFrame(step);
-    }));
+    }, opts));
   }
   function settle(result) {
+    shotDebug.phase = 'mira'; shotDebug.livePower = 0; shotDebug.barFrac = 0;
     const turnBefore = result.training ? state.turn
       : (result.continueTurn || result.winner !== null ? state.turn : 1 - state.turn);
     if (training) {
       syncBalls();
-      render(result.pocketed.length ? `Encaçapou ${result.pocketed.join(', ')}! 🎱`
+      render(result.pocketed.length ? `Encaçapou ${result.pocketed.join(', ')}!`
         : result.scratch ? 'A branca caiu — reposicionada.' : 'Segue o treino!');
       return;
     }
@@ -1326,11 +1604,11 @@ function startSinuca() {
       recordStat('sinuca', iWon);
       reward(uid + ':sinuca', iWon ? 50 : 12, iWon ? 'pela vitória!' : 'pela partida');
       if (iWon) { sfx.win(); buzz([60, 60, 120]); } else sfx.lose();
-      render(iWon ? '🏆 Você venceu a sinuca!' : 'Seu Nestor levou essa 🎱');
-      modal(`<h2>${iWon ? '🏆 Vitória na sinuca!' : '🎱 Seu Nestor venceu'}</h2>
+      render(iWon ? 'Você venceu a sinuca!' : 'Seu Nestor levou essa');
+      modal(`<h2>${iWon ? `${icon('trophy')} Vitória na sinuca!` : `${icon('ball8')} Seu Nestor venceu`}</h2>
         <p>${result.eightDown ? (iWon ? 'Bola 8 no bolso, do jeito certo!' : 'A bola 8 decidiu a partida.') : ''}</p>
-        <div class="row"><button class="btn-blue" id="pool-rematch">Revanche</button>
-        <button class="btn-ghost" id="pool-menu">Menu</button></div>`);
+        <div class="row"><button class="btn-blue" id="pool-rematch">${icon('refresh')} Revanche</button>
+        <button class="btn-ghost" id="pool-menu">${icon('home')} Menu</button></div>`, iWon ? 'green' : 'cyan');
       $('#pool-rematch').onclick = () => { closeModal(); startSinuca(); };
       $('#pool-menu').onclick = () => { closeModal(); showMenu(); };
       return;
@@ -1356,7 +1634,7 @@ function startSinuca() {
       const aimBot = L.botAim(state, 0.55, Math.random);
       // bot mira visível (previsão + taco + presença) antes de tacar
       const pred = L.predictShot(state.balls, aimBot.angle, aimBot.power, null);
-      const guide = L.aimGuide(state.balls, aimBot.angle);
+      const guide = L.aimGuide(state.balls, aimBot.angle, { power: aimBot.power, spin: null });
       safe(() => world.poolAim(cue(), aimBot.angle, pred, aimBot.power, null, assists(), guide));
       safe(() => world.poolAimCamera(cue(), aimBot.angle));
       safe(() => world.animatePoolOpponent('tacar'));
@@ -1379,20 +1657,20 @@ function onlineSetup() {
     : 'ws://localhost:8790';
   const initialAddr = (!savedAddr || savedAddr === 'ws://localhost:8790') ? defaultAddr : savedAddr;
   const savedRoom = (() => { try { return JSON.parse(localStorage.getItem('capotou_room') || 'null'); } catch (e) { return null; } })();
-  panelShell('🌐 Online com amigos', `
+  panelShell(`${icon('globe')} Online com amigos`, `
     <p>O <b>servidor oficial já está no ar</b> neste endereço. Você cria a sala e manda o <b>código de 4 caracteres</b> pros amigos entrarem pelo mesmo link. Bots completam a mesa.</p>
-    <div class="field"><label>Endereço do servidor</label>
+    <div class="field"><label>${icon('wifi')} Endereço do servidor</label>
       <input type="text" id="on-addr" value="${esc(initialAddr)}" placeholder="${esc(defaultAddr)}"></div>
-    <div class="field"><label>Seu nome</label>
+    <div class="field"><label>${icon('profile')} Seu nome</label>
       <input type="text" id="on-name" maxlength="16" value="${esc(save.profile.name || 'Você')}"></div>
-    <div class="field"><label>Assentos na mesa</label>
+    <div class="field"><label>${icon('users')} Assentos na mesa</label>
       <div class="seg">${[4, 5, 6].map(n => `<button data-seats="${n}" class="${n === 4 ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-    <button class="btn-big btn-gold" id="on-create" style="justify-content:center"><span class="t" style="font-size:19px">CRIAR SALA</span></button>
-    <div class="field"><label>Ou entre com o código do amigo</label>
+    <button class="btn-big btn-gold" id="on-create" style="justify-content:center"><span class="mode-ic">${icon('users')}</span><span class="t" style="font-size:19px">CRIAR SALA</span></button>
+    <div class="field"><label>${icon('card')} Ou entre com o código do amigo</label>
       <input type="text" id="on-code" maxlength="4" placeholder="K7PX" style="text-transform:uppercase"></div>
-    <button class="btn-big btn-green" id="on-join" style="justify-content:center"><span class="t" style="font-size:19px">ENTRAR NA SALA</span></button>
-    ${savedRoom ? `<button class="btn-big btn-ghost" id="on-reconnect" style="justify-content:center"><span class="t" style="font-size:17px">↩ Voltar pra sala ${esc(savedRoom.code)}</span></button>` : ''}
-    <p class="small">O endereço acima já vem preenchido com o servidor oficial. Só troque se for usar um servidor próprio.</p>`);
+    <button class="btn-big btn-green" id="on-join" style="justify-content:center"><span class="mode-ic">${icon('play')}</span><span class="t" style="font-size:19px">ENTRAR NA SALA</span></button>
+    ${savedRoom ? `<button class="btn-big btn-ghost" id="on-reconnect" style="justify-content:center"><span class="mode-ic">${icon('back')}</span><span class="t" style="font-size:17px">Voltar pra sala ${esc(savedRoom.code)}</span></button>` : ''}
+    <p class="small">O endereço acima já vem preenchido com o servidor oficial. Só troque se for usar um servidor próprio.</p>`, 'yellow');
   let seats = 4;
   hud.querySelectorAll('[data-seats]').forEach(b => b.onclick = () => {
     seats = +b.dataset.seats;
@@ -1403,7 +1681,7 @@ function onlineSetup() {
   $('#on-create').onclick = () => connectOnline(addr(), { type: 'create', name: name(), seats, specials: true });
   $('#on-join').onclick = () => {
     const code = $('#on-code').value.trim().toUpperCase();
-    if (code.length !== 4) { toast('Código tem 4 caracteres'); return; }
+    if (code.length !== 4) { toast('Código tem 4 caracteres', 2600, 'red'); return; }
     connectOnline(addr(), { type: 'join', code, name: name() });
   };
   const rec = $('#on-reconnect');
@@ -1413,11 +1691,11 @@ function onlineSetup() {
 function connectOnline(address, firstMsg) {
   const token = setScreen('online', true);
   try { localStorage.setItem('capotou_server', address); } catch (e) {}
-  hud.innerHTML = `${topbar()}<div class="banner">Conectando em ${esc(address)}...</div>`;
+  hud.innerHTML = `${topbar()}<div class="banner"><span class="spinner"></span> Conectando em ${esc(address)}...</div>`;
   bindHome();
   let ws;
   try { ws = new WebSocket(address); }
-  catch (e) { toast('Endereço inválido'); onlineSetup(); return; }
+  catch (e) { toast('Endereço inválido', 2600, 'red'); onlineSetup(); return; }
   let me = null, lobby = null, gameState = null, seated = false, rewarded = false;
   const uid = matchUid();
   const send = obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -1447,14 +1725,15 @@ function connectOnline(address, firstMsg) {
   function renderLobby() {
     if (!alive(token) || !lobby) return;
     const isHost = lobby.hostId === me;
-    panelShell(`🌐 Sala ${esc(lobby.code)}`, `
-      <p>Manda esse código pros amigos: <b style="font-size:26px;letter-spacing:3px">${esc(lobby.code)}</b></p>
-      ${lobby.players.map(p => `<div class="rank-line"><span>${p.isBot ? '🤖' : '🧑'} ${esc(p.name)}${p.host ? ' 👑' : ''}${p.id === me ? ' (você)' : ''}</span>
+    panelShell(`${icon('globe')} Sala ${esc(lobby.code)}`, `
+      <p class="center">Manda esse código pros amigos:</p>
+      <div class="room-code center">${esc(lobby.code)}</div>
+      ${lobby.players.map(p => `<div class="rank-line ${p.id === me ? 'you' : ''} ${p.connected === false ? 'absent' : ''}"><span class="who">${icon(p.isBot ? 'bot' : 'profile')} ${esc(p.name)}${p.host ? icon('crown') : ''}${p.id === me ? ' (você)' : ''}</span>
         <span>${p.connected === false ? 'ausente' : 'na mesa'}</span></div>`).join('')}
       <p class="small">${lobby.players.length}/${lobby.seats} na sala · bots completam o resto ao iniciar.</p>
-      ${isHost ? '<button class="btn-big btn-green" id="on-start" style="justify-content:center"><span class="t">INICIAR PARTIDA</span></button>'
+      ${isHost ? `<button class="btn-big btn-green" id="on-start" style="justify-content:center"><span class="mode-ic">${icon('play')}</span><span class="t">INICIAR PARTIDA</span></button>`
                : '<p class="center">Esperando o anfitrião iniciar...</p>'}
-      <button class="btn-big btn-ghost" id="on-leave" style="justify-content:center"><span class="t" style="font-size:16px">Sair da sala</span></button>`);
+      <button class="btn-big btn-ghost" id="on-leave" style="justify-content:center"><span class="mode-ic">${icon('exit')}</span><span class="t" style="font-size:16px">Sair da sala</span></button>`, 'yellow');
     const st = $('#on-start');
     if (st) st.onclick = () => { sfx.deal(); send({ type: 'start' }); };
     $('#on-leave').onclick = () => { send({ type: 'leave' }); ws.close(); showMenu(); };
@@ -1471,17 +1750,17 @@ function connectOnline(address, firstMsg) {
         <div class="bet-row">${Array.from({ length: st.handSize + 1 }, (_, n) =>
           `<button data-onbet="${n}" ${n === st.forbiddenBet ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     } else if (st.phase === 'jogo' && myTurn) {
-      action = `<div class="hint">👆 Sua vez — toque numa carta</div>${handFallbackHtml(myPlayer.hand || [])}`;
+      action = `<div class="hint">${icon('hand')} Sua vez — toque numa carta</div>${handFallbackHtml(myPlayer.hand || [])}`;
     } else if (st.phase === 'fimMao') {
       action = `<div class="hint">Fim da mão — próxima já vem...</div>`;
     } else if (st.phase === 'fimPartida') {
       const winner = st.players.find(p => p.id === st.winnerId);
-      action = `<div class="hint">🏆 ${esc(winner ? winner.name : '')} venceu a mesa!</div>
-        ${st.hostId === me ? '<div class="bet-row"><button id="on-rematch" style="font-size:16px;min-width:150px">Revanche</button></div>' : '<div class="hint">Esperando revanche do anfitrião...</div>'}`;
+      action = `<div class="hint">${icon('trophy')} ${esc(winner ? winner.name : '')} venceu a mesa!</div>
+        ${st.hostId === me ? `<div class="bet-row"><button id="on-rematch" class="resp-accept" style="font-size:16px;min-width:160px">${icon('refresh')} Revanche</button></div>` : '<div class="hint">Esperando revanche do anfitrião...</div>'}`;
     }
     hud.innerHTML = `${topbar()}
       ${scoreboardHtml(st.players, st.turn, p =>
-        `Aposta ${p.bet ?? '—'} · Feitas ${p.made || 0}${p.absent ? ' · ausente' : ''}<br><span class="doses">${'🥃'.repeat(Math.min(4, p.doses || 0))}</span>`)}
+        `Aposta ${p.bet ?? '—'} · Feitas ${p.made || 0}${p.absent ? ' · ausente' : ''}<br>${dosesHtml(p.doses || 0)}`)}
       <div class="banner">${banner || (myTurn ? 'Sua vez!' : st.phase === 'fimPartida' ? 'Fim de partida' : 'Esperando a mesa...')}</div>
       <div class="actionbar">${action}${emoteRowHtml()}</div>`;
     bindHome();
@@ -1500,10 +1779,10 @@ function connectOnline(address, firstMsg) {
     st.players.forEach(p => safe(() => world.setDoses(seatIndex(p.id), p.doses || 0)));
   }
   ws.onopen = () => send(firstMsg);
-  ws.onerror = () => { if (alive(token)) { toast('Não conectou — o servidor está rodando nesse endereço?', 4200); } };
+  ws.onerror = () => { if (alive(token)) { toast('Não conectou — o servidor está rodando nesse endereço?', 4200, 'red'); } };
   ws.onclose = () => {
     if (alive(token) && screen.name === 'online') {
-      toast('Conexão com o servidor caiu. Dá pra reconectar pela tela Online.', 4200);
+      toast('Conexão com o servidor caiu. Dá pra reconectar pela tela Online.', 4200, 'red');
     }
   };
   ws.onmessage = ev => {
@@ -1512,7 +1791,7 @@ function connectOnline(address, firstMsg) {
     if (msg.type === 'welcome') {
       me = msg.playerId;
       try { localStorage.setItem('capotou_room', JSON.stringify({ code: msg.code, token: msg.token })); } catch (e) {}
-      toast(`Você entrou na sala ${msg.code} 🎉`);
+      toast(`Você entrou na sala ${msg.code}`, 2600, 'green');
     } else if (msg.type === 'lobby') {
       lobby = msg;
       if (!gameState) renderLobby();
@@ -1537,8 +1816,8 @@ function connectOnline(address, firstMsg) {
           const w = gameState?.players.find(p => p.id === e.pid);
           if (w) toast(`Vaza de ${w.name}!`);
         }
-        if (e.type === 'capotou') { sfx.capotou(); const p = gameState?.players.find(x => x.id === e.pid); if (p) toast(`💤 ${p.name} capotou!`); }
-        if (e.type === 'viraTrocou') toast('✨ O vira trocou!');
+        if (e.type === 'capotou') { sfx.capotou(); const p = gameState?.players.find(x => x.id === e.pid); if (p) toast(`${p.name} capotou!`, 2600, 'pink'); }
+        if (e.type === 'viraTrocou') toast('O vira trocou!', 2600, 'pink');
       }
     } else if (msg.type === 'emote') {
       if (msg.playerId !== me) {
@@ -1547,7 +1826,7 @@ function connectOnline(address, firstMsg) {
       }
       sfx.emote();
     } else if (msg.type === 'error') {
-      toast(msg.message || 'Erro no servidor');
+      toast(msg.message || 'Erro no servidor', 2600, 'red');
       if (msg.code === 'room_not_found' || msg.code === 'bad_token') onlineSetup();
     }
   };

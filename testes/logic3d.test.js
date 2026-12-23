@@ -602,7 +602,9 @@ test('sinuca simulateShot: encaçapa e continua; falta dá bola na mão e passa 
   assert.equal(s.turn, 0); // continua
 
   const s2 = poolScenario([ball(0, 180, 500), ball(1, 180, 200), ball(8, 300, 500)]);
-  const r2 = L.simulateShot(s2, Math.PI / 2, 0.4); // mira pra baixo, não acerta nada
+  // mira pra baixo, não acerta nada (0,25: com o feltro v1.7.0, a 0,4 o
+  // rebote na tabela voltava e acertava a bola 1 — cenário refeito)
+  const r2 = L.simulateShot(s2, Math.PI / 2, 0.25);
   assert.equal(r2.foul, true);
   assert.equal(s2.turn, 1);
   assert.equal(s2.ballInHand, true);

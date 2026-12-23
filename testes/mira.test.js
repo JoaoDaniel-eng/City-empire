@@ -145,7 +145,8 @@ test('mira v1.3.1 cenário 2: direto em outra bola, fantasma exata a 2R', () => 
 test('mira v1.3.1 cenário 3: em ângulo, direção do alvo e pós-colisão', () => {
   const balls = [ball(0, 110, 470), ball(3, 215, 300), ball(11, 90, 200)];
   const angle = Math.atan2(300 - 470, 215 - 110) + 0.045;
-  const g = L.aimGuide(balls, angle);
+  // v1.7.0: guia recebe power/spin (squirt) — mesma tacada da previsão.
+  const g = L.aimGuide(balls, angle, { power: 0.55, spin: { a: 0.25, b: 0.2 } });
   assert.equal(g.targetId, 3);
   const pred = L.predictShot(balls, angle, 0.55, { a: 0.25, b: 0.2 });
   assert.equal(pred.targetId, 3);

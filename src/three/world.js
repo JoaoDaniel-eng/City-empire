@@ -25,7 +25,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAST } from './cast.js';
 import {
-  cardFaceTexture, cardBackTexture, faceTexture, floorMaps, tileMaps,
+  buildCharacter, applyCharacterLod, setCharacterExpression, tickCharacterFace,
+} from './characters.js';
+import {
+  cardFaceTexture, cardBackTexture, floorMaps, tileMaps,
   wallMaps, neonTexture, chalkboardTexture, posterTexture, skyTexture,
   sandTexture, umbrellaTexture, ballTexture, speechTexture, emoteTexture,
   feltMaps, woodMaps, contactShadowTexture, fabricMaps, leatherMaps,
@@ -134,6 +137,28 @@ export class BotecoWorld {
     this._mergeStatic(this.vinteumGroup);
     this._mergeStatic(this.poolGroup);
     this._buildPost();
+    // Salão CC0 (modelos originais, v1.6.0): parse sob demanda depois
+    // do primeiro frame pra não travar a abertura; se falhar, o boteco
+    // procedural continua jogável sem ele.
+    this.cc0Ready = false;
+    this.cc0Promise = new Promise((resolve) => {
+      const start = () => import('./cc0.js')
+        .then(({ loadCc0Hall }) => loadCc0Hall(this, this.botecoGroup))
+        .then(({ hall, detail }) => {
+          this.cc0Group = hall;
+          this.cc0Detail = detail;
+          detail.visible = this._tier !== 'baixa';
+          this.cc0Ready = true;
+          this._precompile();
+          resolve(true);
+        })
+        .catch((err) => {
+          console.warn('[capotou] salão CC0 não carregou:', err?.message || err);
+          resolve(false);
+        });
+      if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2500 });
+      else setTimeout(start, 600);
+    });
 
     this._applyQualityTier('media');
     this._resize();
@@ -152,6 +177,7 @@ export class BotecoWorld {
     if (Object.keys(extra).every((k) => ['metalness', 'envMapIntensity', 'flatShading'].includes(k))
         && this._matCache.has(key)) return this._matCache.get(key);
     const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02, ...extra });
+    m.userData.shared = true;
     this._matCache.set(key, m);
     return m;
   }
@@ -176,10 +202,11 @@ export class BotecoWorld {
           if (!groups.has(key)) {
             groups.set(key, {
               material: child.material, cast: child.castShadow,
-              receive: child.receiveShadow, order: child.renderOrder, geos: [],
+              receive: child.receiveShadow, order: child.renderOrder, geos: [], sources: [],
             });
           }
           groups.get(key).geos.push(geo);
+          groups.get(key).sources.push(child);
           toRemove.push(child);
         } else if (child.children && child.children.length) {
           walk(child);
@@ -187,16 +214,28 @@ export class BotecoWorld {
       }
     };
     walk(root);
-    for (const child of toRemove) child.parent?.remove(child);
     for (const g of groups.values()) {
       if (!g.geos.length) continue;
       const merged = g.geos.length === 1 ? g.geos[0] : mergeGeometries(g.geos, false);
-      if (!merged) continue;
+      if (!merged) {
+        // merge falhou: mantém as peças originais em cena (nada some)
+        for (const geo of g.geos) geo.dispose();
+        continue;
+      }
       const mesh = new THREE.Mesh(merged, g.material);
       mesh.castShadow = g.cast;
       mesh.receiveShadow = g.receive;
       mesh.renderOrder = g.order;
+      const lods = new Set(g.sources.map((o) => o.userData.characterLod).filter(Boolean));
+      if (lods.size === 1 && g.sources.every((o) => o.userData.characterLod)) {
+        mesh.userData.characterLod = [...lods][0];
+      }
       root.add(mesh);
+      for (const src of g.sources) {
+        src.parent?.remove(src);
+        src.geometry?.dispose();
+      }
+      if (g.geos.length > 1) for (const geo of g.geos) geo.dispose();
     }
   }
   // Vidro físico barato: transmission é caro no celular; reflexo de
@@ -412,6 +451,12 @@ export class BotecoWorld {
     this._envIntensity = tier === 'baixa' ? 0.4 : tier === 'media' ? 0.7 : 0.95;
     for (const entry of this.poolBalls.values())
       entry.mesh.material.envMapIntensity = this._envIntensity;
+    if (this.cc0Detail) this.cc0Detail.visible = tier !== 'baixa';
+    for (const ch of [...this.players,
+      ...(this.opponent ? [this.opponent] : []),
+      ...(this.poolOpponent ? [this.poolOpponent] : [])]) {
+      applyCharacterLod(ch, tier);
+    }
     this._resize();
     this._precompile();
   }
@@ -428,6 +473,8 @@ export class BotecoWorld {
     if (this.festaLight) this.festaLight.visible = festa && tier !== 'baixa';
     if (this.lampLight) this.lampLight.visible = !praia;
     if (this.poolLight) this.poolLight.visible = !praia;
+    if (this.tableFillLight) this.tableFillLight.visible = tier !== 'baixa';
+    if (this.poolFillLight) this.poolFillLight.visible = tier !== 'baixa' && !praia;
   }
   // Quem projeta sombra depende do cenário: no boteco os spots das mesas;
   // na praia o sol. Baixa: ninguém (shadowMap desligado).
@@ -726,6 +773,15 @@ export class BotecoWorld {
     this.windowLight = new THREE.PointLight(0x6f9fd8, 4.5, 7, 1.8);
     this.windowLight.position.set(4.9, 2.4, -5.3);
     this.scene.add(this.windowLight);
+    // Preenchimento de retrato dos personagens v1.5.0: luz suave vinda do
+    // jogador para rosto/olhos não caírem em sombra sob as luminárias.
+    // Sem sombra e só Média/Alta (Baixa preserva o orçamento do A55).
+    this.tableFillLight = new THREE.PointLight(0xffd9b0, 2.4, 5.5, 1.9);
+    this.tableFillLight.position.set(TABLE.x - 1.15, 2.15, TABLE.z + 2.35);
+    this.scene.add(this.tableFillLight);
+    this.poolFillLight = new THREE.PointLight(0xcfe4ff, 2.0, 5, 1.9);
+    this.poolFillLight.position.set(POOL.x + 0.4, 2.0, POOL.z + 2.2);
+    this.scene.add(this.poolFillLight);
   }
 
   _loop() {
@@ -1500,288 +1556,46 @@ export class BotecoWorld {
   _member(id) {
     return CAST.find((m) => m.id === id) || CAST[0];
   }
-  // Personagem com volume e material (v1.4.0): tecido com trama, pele com
-  // brilho suave, cabelo/barba/óculos em 3D, mãos com dedos segurando o
-  // copo. Mesma estrutura de articulações de antes (upper/head/armL/armR)
-  // — animações existentes intactas. standing=true: em pé (Nestor na
-  // sinuca), pernas retas e tronco mais alto.
+  // Personagens v1.5.0: construtor procedural detalhado em characters.js
+  // (rosto esculpido, olhos/pálpebras, cabelo/barba em cards, figurino em
+  // camadas, mãos articuladas e LOD). Mesma estrutura de articulações e
+  // animações de antes; standing=true para o Nestor na sinuca.
   _buildCharacter(member, { standing = false } = {}) {
-    const fabric = fabricMaps();
-    const skin = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(member.skin), roughness: 0.52, envMapIntensity: 0.5,
-    });
-    const shirt = new THREE.MeshStandardMaterial({
-      ...fabric, color: new THREE.Color(member.shirt), roughness: 0.92,
-      envMapIntensity: 0.35,
-    });
-    const pants = new THREE.MeshStandardMaterial({
-      ...fabric, color: new THREE.Color(member.pants), roughness: 0.95,
-      envMapIntensity: 0.3,
-    });
-    const hairMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(member.hair.color), roughness: 0.62,
-      envMapIntensity: 0.65,
-    });
-    const group = new THREE.Group();
-    const shoeMat = this._mat(0x2b2118, 0.55, { envMapIntensity: 0.6 });
-    const soleMat = this._mat(0xe8e0cc, 0.8);
-    if (standing) {
-      // pernas retas, quadril alto
-      for (const sd of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.62, 4, 12), pants);
-        leg.position.set(sd * 0.14, 0.48, 0);
-        leg.castShadow = true; group.add(leg);
-        const shoe = this._box(group, 0.13, 0.075, 0.28, shoeMat, sd * 0.14, 0.055, 0.05);
-        shoe.castShadow = true;
-        this._box(group, 0.135, 0.03, 0.29, soleMat, sd * 0.14, 0.015, 0.05);
-      }
-    } else {
-      // pernas sentado: coxa horizontal, canela vertical, sapato com sola
-      for (const sd of [-1, 1]) {
-        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.108, 0.3, 4, 12), pants);
-        thigh.position.set(sd * 0.16, 0.47, 0.22);
-        thigh.rotation.x = Math.PI / 2 - 0.12;
-        thigh.castShadow = true; group.add(thigh);
-        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.28, 4, 12), pants);
-        shin.position.set(sd * 0.17, 0.24, 0.44);
-        shin.castShadow = true; group.add(shin);
-        const shoe = this._box(group, 0.13, 0.075, 0.27, shoeMat, sd * 0.17, 0.055, 0.52);
-        shoe.castShadow = true;
-        this._box(group, 0.135, 0.03, 0.28, soleMat, sd * 0.17, 0.015, 0.52);
-      }
-    }
-    // quadril + cinto
-    const baseUpperY = standing ? 0.92 : 0.5;
-    const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.14, 4, 14), pants);
-    hips.position.y = baseUpperY + 0.02;
-    hips.scale.set(1.12, 0.72, 0.85);
-    hips.castShadow = true; group.add(hips);
-    // tronco (upper = pivô no quadril, p/ capotar/comemorar)
-    const upper = new THREE.Group(); upper.position.y = baseUpperY; group.add(upper);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.285, 0.34, 6, 18), shirt);
-    torso.position.y = 0.3; torso.scale.set(1.08, 1, 0.8);
-    torso.castShadow = true; torso.receiveShadow = true; upper.add(torso);
-    // barriga/peito com volume (silhueta menos "cápsula")
-    const belly = this._sph(upper, 0.26, shirt, 0, 0.16, 0.05, 18);
-    belly.scale.set(1.05, 0.9, 0.85);
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 22),
-      this._mat(0x3a2a1a, 0.6, { envMapIntensity: 0.5 }));
-    belt.rotation.x = Math.PI / 2; belt.position.y = 0.05;
-    belt.scale.set(1.08, 0.82, 1); upper.add(belt);
-    const buckle = this._box(upper, 0.09, 0.06, 0.02,
-      this._mat(0xc9a15e, 0.3, { metalness: 0.85, envMapIntensity: 1.2 }), 0, 0.05, 0.235);
-    void buckle;
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 20),
-      new THREE.MeshPhysicalMaterial({
-        ...fabric, color: new THREE.Color(member.shirt).multiplyScalar(0.72),
-        roughness: 0.92, sheen: 0.4, sheenRoughness: 0.65,
-      }));
-    collar.position.y = 0.62; collar.rotation.x = Math.PI / 2 - 0.25; upper.add(collar);
-    // botões da camisa
-    for (let i = 0; i < 3; i++) {
-      this._sph(upper, 0.016, this._mat(0xf2e3c6, 0.4), 0, 0.52 - i * 0.13, 0.225 - i * 0.012, 8);
-    }
-    // pescoço + cabeça
-    const neck = this._cyl(upper, 0.085, 0.1, 0.16, skin, 0, 0.66, 0, 14);
-    neck.castShadow = true;
-    const head = new THREE.Group(); head.position.y = 0.88; upper.add(head);
-    const skull = this._sph(head, 0.215, skin, 0, 0, 0, 26);
-    skull.scale.set(0.94, 1.05, 0.98); skull.castShadow = true;
-    // queixo/mandíbula e bochechas com volume
-    const jaw = this._sph(head, 0.15, skin, 0, -0.13, 0.045, 18);
-    jaw.scale.set(0.92, 0.75, 0.9);
-    for (const sd of [-1, 1]) {
-      const cheek = this._sph(head, 0.075, skin, sd * 0.125, -0.055, 0.13, 14);
-      cheek.scale.set(1, 0.85, 0.8);
-      // orelhas
-      const ear = this._sph(head, 0.052, skin, sd * 0.2, -0.01, 0, 12);
-      ear.scale.set(0.45, 1, 0.75);
-    }
-    // nariz com volume
-    const nose = this._sph(head, 0.042, skin, 0, -0.035, 0.205, 12);
-    nose.scale.set(0.85, 1.15, 0.9);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.33),
-      new THREE.MeshStandardMaterial({ map: faceTexture(member), transparent: true, roughness: 0.65 }));
-    // à frente da superfície do crânio, senão o centro do rosto fica escondido
-    face.position.set(0, -0.015, 0.218); head.add(face);
-    // barba em volume (além da pintada no rosto)
-    if (member.beard) {
-      const beard = this._sph(head, 0.185, hairMat, 0, -0.16, 0.075, 20);
-      beard.scale.set(1.02, 1.05, 0.95);
-      const chin = this._sph(head, 0.11, hairMat, 0, -0.27, 0.1, 16);
-      chin.scale.set(0.95, 1.15, 0.9);
-    }
-    // óculos em 3D (armação + lente com reflexo)
-    if (member.glasses) {
-      const frameMat = this._mat(0x2b2b33, 0.35, { metalness: 0.4, envMapIntensity: 0.9 });
-      for (const sd of [-1, 1]) {
-        const lens = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 8, 22), frameMat);
-        lens.position.set(sd * 0.082, 0.015, 0.2);
-        head.add(lens);
-        const glass = new THREE.Mesh(new THREE.CircleGeometry(0.058, 22),
-          this._glassMat(0xd8ecf5, 0.16));
-        glass.position.set(sd * 0.082, 0.015, 0.198);
-        head.add(glass);
-        const temple = this._box(head, 0.014, 0.014, 0.2, frameMat, sd * 0.19, 0.03, 0.1);
-        temple.rotation.y = sd * 0.12;
-      }
-      this._box(head, 0.05, 0.014, 0.014, frameMat, 0, 0.03, 0.2);
-    }
-    // cabelo / chapéu (inclinado pra trás, sem cobrir o rosto)
-    const style = member.hair.style;
-    if (style === 'curto' || style === 'coque' || style === 'careca') {
-      if (style !== 'careca') {
-        const cap = new THREE.Mesh(
-          new THREE.SphereGeometry(0.232, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.46), hairMat);
-        cap.position.set(0, 0.07, -0.05);
-        cap.rotation.x = 0.32;
-        cap.scale.set(0.97, 1.03, 1);
-        cap.castShadow = true;
-        head.add(cap);
-        // laterais do cabelo
-        for (const sd of [-1, 1]) {
-          const side = this._sph(head, 0.1, hairMat, sd * 0.17, 0.06, -0.06, 14);
-          side.scale.set(0.55, 1.1, 1.15);
-        }
-      } else {
-        // careca com laterais grisalhas (Zé do Balcão)
-        for (const sd of [-1, 1]) {
-          const side = this._sph(head, 0.09, hairMat, sd * 0.175, 0.02, -0.05, 14);
-          side.scale.set(0.5, 0.95, 1.2);
-        }
-      }
-    }
-    if (style === 'coque') {
-      const bun = this._sph(head, 0.115, hairMat, 0, 0.22, -0.17, 16);
-      bun.castShadow = true;
-      const pin = this._sph(head, 0.03,
-        this._mat(0xf4c542, 0.3, { metalness: 0.8, envMapIntensity: 1.2 }), 0.07, 0.27, -0.2, 10);
-      void pin;
-    }
-    if (style === 'bone') {
-      // boné virado: aba pra trás, rosto livre, botão e costuras
-      const capMat = new THREE.MeshPhysicalMaterial({
-        ...fabric, color: 0x27355e, roughness: 0.9, sheen: 0.4, sheenRoughness: 0.6,
-      });
-      const brim = this._cyl(head, 0.16, 0.185, 0.03, capMat, 0, 0.13, -0.26, 18);
-      brim.scale.z = 1.3; brim.rotation.x = -0.12;
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.238, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.4), capMat);
-      dome.position.set(0, 0.085, -0.045); dome.rotation.x = 0.3;
-      dome.castShadow = true; head.add(dome);
-      this._sph(head, 0.032, this._mat(0xe84a5f, 0.7), 0, 0.3, -0.1, 10);
-    }
-    if (style === 'chapeu') {
-      const straw = new THREE.MeshPhysicalMaterial({
-        ...fabric, color: 0xc9a15e, roughness: 0.9, sheen: 0.5, sheenRoughness: 0.6,
-      });
-      const brim = this._cyl(head, 0.35, 0.37, 0.03, straw, 0, 0.14, 0, 28);
-      brim.castShadow = true;
-      brim.rotation.x = 0.06;
-      this._cyl(head, 0.185, 0.215, 0.2, straw, 0, 0.25, 0, 22).castShadow = true;
-      this._cyl(head, 0.22, 0.22, 0.065,
-        new THREE.MeshPhysicalMaterial({
-          ...leatherMaps(), color: 0x6e3b2a, roughness: 1,
-          clearcoat: 0.3, clearcoatRoughness: 0.55,
-        }), 0, 0.175, 0, 22);
-    }
-    if (style === 'moicano') {
-      // crista com volume (cones achatados em fileira)
-      for (let i = 0; i < 5; i++) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26 - Math.abs(i - 2) * 0.035, 10), hairMat);
-        spike.scale.z = 0.45;
-        spike.position.set(0, 0.27, 0.16 - i * 0.1);
-        spike.rotation.x = -0.25 + i * 0.14;
-        spike.castShadow = true;
-        head.add(spike);
-      }
-      for (const sd of [-1, 1]) {
-        const side = this._sph(head, 0.09, this._mat(0x2b2b33, 0.85), sd * 0.175, 0.05, -0.03, 12);
-        side.scale.set(0.45, 0.95, 1.2);
-      }
-    }
-    // braços com ombro/cotovelo articulados, manga com punho, mão com dedos
-    const makeArm = (side) => {
-      const shoulder = new THREE.Group();
-      shoulder.position.set(side * 0.315, 0.5, 0.02);
-      upper.add(shoulder);
-      const sleeve = this._sph(shoulder, 0.13, shirt, 0, -0.03, 0, 16);
-      sleeve.scale.y = 1.2; sleeve.castShadow = true;
-      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.084, 0.2, 4, 12), skin);
-      upperArm.position.y = -0.2; upperArm.castShadow = true; shoulder.add(upperArm);
-      const elbow = new THREE.Group(); elbow.position.y = -0.35; shoulder.add(elbow);
-      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.071, 0.18, 4, 12), skin);
-      fore.position.y = -0.15; fore.castShadow = true; elbow.add(fore);
-      // mão: palma + 4 dedos curvados + polegar (segura copo/carta/taco)
-      const hand = new THREE.Group();
-      hand.position.set(0, -0.33, 0.01);
-      elbow.add(hand);
-      const palm = this._sph(hand, 0.078, skin, 0, 0, 0, 14);
-      palm.scale.set(0.92, 1.12, 0.95);
-      palm.castShadow = true;
-      for (let f = 0; f < 4; f++) {
-        const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.045, 3, 8), skin);
-        finger.position.set(-0.045 + f * 0.03, -0.075, 0.028);
-        finger.rotation.x = 0.85;
-        hand.add(finger);
-      }
-      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.04, 3, 8), skin);
-      thumb.position.set(side * -0.07, -0.03, 0.035);
-      thumb.rotation.z = side * 0.7; thumb.rotation.x = 0.4;
-      hand.add(thumb);
-      shoulder.rotation.x = -0.52;
-      shoulder.rotation.z = side * 0.14;
-      elbow.rotation.x = -0.55;
-      return { shoulder, elbow, hand };
-    };
-    const armL = makeArm(-1);
-    const armR = makeArm(1);
-    // copinho de vidro na mão direita (dose com espuma)
-    const cup = new THREE.Group(); cup.position.set(0, -0.37, 0.045); armR.elbow.add(cup);
-    this._cyl(cup, 0.046, 0.036, 0.115, this._glassMat(0xd8ecf5, 0.32), 0, 0.03, 0, 16);
-    this._cyl(cup, 0.041, 0.033, 0.072,
-      new THREE.MeshPhysicalMaterial({
-        color: 0xf0a832, roughness: 0.15, transparent: true, opacity: 0.94,
-        clearcoat: 0.6, envMapIntensity: 0.8,
-      }), 0, 0.016, 0, 16);
-    this._cyl(cup, 0.044, 0.044, 0.026, this._mat(0xfff6e0, 0.95), 0, 0.066, 0, 16);
-    this._contact(group, 0, 0.012, standing ? 0 : 0.18, 0.42, 0.42, 0.45);
-
-    // funde as pecinhas de cada articulação por material (dedos, botões,
-    // orelhas viram 1 draw call por material) sem travar a animação:
-    // os grupos articulados continuam existindo, só os meshes internos fundem.
-    for (const container of [group, upper, head,
-      armL.shoulder, armR.shoulder, armL.elbow, armR.elbow,
-      armL.hand, armR.hand, cup]) {
-      const keep = new Set();
-      container.traverse((o) => {
-        if (o === upper || o === head || o === armL.shoulder || o === armR.shoulder
-            || o === armL.elbow || o === armR.elbow || o === armL.hand || o === armR.hand
-            || o === cup || o === face) keep.add(o);
-      });
-      this._mergeStatic(container, keep);
-    }
-    group.scale.setScalar(member.scale || 1);
-    return {
-      member, group, upper, head, face, armL, armR,
-      phase: Math.random() * Math.PI * 2,
-      slumped: false, busy: false, blinkT: 2 + Math.random() * 3,
-      zzzT: 0, speechSprite: null, baseUpperX: 0, baseUpperY,
-    };
+    return buildCharacter(this, member, { standing });
   }
   _disposeCharacter(ch) {
     if (!ch) return;
     this.scene.remove(ch.group);
+    const materials = new Set();
     ch.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) {
-        if (o.material.map) o.material.map.dispose();
-        o.material.dispose();
-      }
+      const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      for (const m of mats) materials.add(m);
     });
+    for (const m of materials) {
+      if (m.userData?.shared) continue;
+      for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap',
+        'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) {
+        const t = m[key];
+        if (t && !t.userData?.shared) t.dispose();
+      }
+      m.dispose();
+    }
   }
   seatPlayers(castIds) {
     this._clearSpeech();
+    const wanted = (castIds || []).slice(0, 7);
+    if (wanted.length === this.players.length
+        && wanted.every((id, i) => this.players[i].member.id === id)) {
+      for (const ch of this.players) {
+        ch.slumped = false; ch.busy = false;
+        ch.upper.rotation.set(ch.baseUpperX || 0, 0, 0);
+        ch.head.rotation.set(0, 0, 0);
+        setCharacterExpression(ch, 'neutro');
+      }
+      this._layoutChairs(wanted.length);
+      return;
+    }
     for (const p of this.players) this._disposeCharacter(p);
     this.players = [];
     const ids = (castIds || []).slice(0, 7);
@@ -1830,9 +1644,9 @@ export class BotecoWorld {
         color: 0x33526e, roughness: 0.38, clearcoat: 0.85, clearcoatRoughness: 0.25,
       }), 0, 0, -0.72, 12);
     butt.rotation.x = Math.PI / 2;
-    cueG.position.set(0.34, 1.02, 0.42);
-    cueG.rotation.set(0.32, -0.18, 0.12);
-    ch.group.add(cueG);
+    cueG.position.set(0, -0.92, 0.04);
+    cueG.rotation.set(1.52, -0.12, 0.08);
+    ch.armR.elbow.add(cueG);
     ch.armR.shoulder.rotation.x = -0.85;
     ch.armR.elbow.rotation.x = -0.35;
     ch.armL.shoulder.rotation.x = -0.7;
@@ -1840,6 +1654,7 @@ export class BotecoWorld {
     ch.group.position.set(POOL.x + 1.35, 0, POOL.z - 1.35);
     ch.group.rotation.y = Math.atan2(POOL.x - (POOL.x + 1.35), POOL.z - (POOL.z - 1.35));
     ch.seatIndex = -3;
+    setCharacterExpression(ch, 'carta');
     this.scene.add(ch.group);
     this.poolOpponent = ch;
   }
@@ -1847,8 +1662,17 @@ export class BotecoWorld {
     const ch = this.poolOpponent;
     if (!ch) return;
     if (action === 'tacar') {
+      setCharacterExpression(ch, 'pensar');
+      ch.busy = true;
       const upper = ch.upper;
-      this._tween(0.45, (k) => { upper.rotation.x = Math.sin(k * Math.PI) * 0.42; }, easeInOut);
+      const baseX = ch.baseUpperX || 0;
+      this._tween(0.45, (k) => {
+        upper.rotation.x = baseX + Math.sin(k * Math.PI) * 0.42;
+      }, easeInOut).then(() => {
+        upper.rotation.x = baseX;
+        ch.busy = false;
+        setCharacterExpression(ch, 'carta');
+      });
     }
   }
   // Câmera da sinuca — modo principal: CÂMERA DE TACADA (atrás da branca,
@@ -1974,7 +1798,7 @@ export class BotecoWorld {
     if (!ch) return Promise.resolve();
     if (action === 'idle') return Promise.resolve(); // idle é o loop ambiente
     const { upper, head, armL, armR } = ch;
-    const rest = { ux: 0, hx: 0, hz: 0, ls: -0.52, le: -0.55, rs: -0.52, re: -0.55 };
+    const rest = { ux: ch.baseUpperX || 0, hx: 0, hz: 0, ls: -0.52, le: -0.55, rs: -0.52, re: -0.55 };
     const snap = () => ({
       ux: upper.rotation.x, hx: head.rotation.x, hz: head.rotation.z,
       ls: armL.shoulder.rotation.x, le: armL.elbow.rotation.x,
@@ -1994,7 +1818,14 @@ export class BotecoWorld {
       });
     };
     ch.busy = true;
-    const done = (p) => p.then(() => { ch.busy = false; });
+    setCharacterExpression(ch, {
+      jogarCarta: 'carta', beber: 'beber', comemorar: 'comemorar',
+      capotar: 'capotar', levantar: 'neutro', pensar: 'pensar',
+    }[action] || 'neutro');
+    const done = (p) => p.then(() => {
+      ch.busy = false;
+      if (!ch.slumped) setCharacterExpression(ch, 'neutro');
+    });
     switch (action) {
       case 'jogarCarta':
         return done(poseTo({ ux: 0.22, rs: -1.3, re: -0.25 }, 0.34)
@@ -2039,8 +1870,9 @@ export class BotecoWorld {
       const t = this.time + ch.phase;
       if (!ch.busy && !ch.slumped) {
         ch.upper.position.y = (ch.baseUpperY ?? 0.5) + Math.sin(t * 1.7) * 0.012;
+        ch.upper.rotation.x = (ch.baseUpperX || 0) + Math.sin(t * 1.7) * 0.012;
         ch.head.rotation.y = Math.sin(t * 0.55) * 0.16;
-        ch.head.rotation.x = -0.08; // rosto levantado pra câmera/jogador
+        ch.head.rotation.x = -0.08 + Math.sin(t * 0.83) * 0.025; // rosto p/ jogador
         const restL = ch === this.poolOpponent ? -0.7 : -0.52;
         const restR = ch === this.poolOpponent ? -0.85 : -0.52;
         ch.armL.shoulder.rotation.x = restL + Math.sin(t * 1.7) * 0.045;
@@ -2056,14 +1888,7 @@ export class BotecoWorld {
             new THREE.Vector3(0.12, 0.35, 0), 0.22, 1.8);
         }
       }
-      // piscar
-      ch.blinkT -= dt;
-      if (ch.blinkT <= 0) {
-        ch.blinkT = 2.2 + Math.random() * 3.4;
-        const face = ch.face;
-        this._tween(0.22, (k, raw) => { face.scale.y = 1 - Math.sin(raw * Math.PI) * 0.5; }, (k) => k)
-          .then(() => { face.scale.y = 1; });
-      }
+      tickCharacterFace(ch, dt, this.time, ch === this.poolOpponent);
     }
   }
 
@@ -2951,7 +2776,7 @@ export class BotecoWorld {
   // no frame do arrasto); prediction = previsão pelo stepper (refina
   // pós-colisão/rebote). Sem prediction válida, a mira analítica já mostra
   // linha + fantasma + direção do alvo — nunca linha atrasada/congelada.
-  poolAim(cue, angle, prediction, power = 0.5, spin = null, assists = null, guide = null) {
+  poolAim(cue, angle, prediction, power = 0.5, spin = null, assists = null, guide = null, opts = null) {
     const a = assists || { line: true, ghost: true, target: true, rebound: true };
     const pred = prediction || null;
     const g = guide || null;
@@ -3030,10 +2855,12 @@ export class BotecoWorld {
     }
     this._cueState = { x: cue.x, y: cue.y, angle, power, spin };
     this._cueAimGap = 0.02 + clamp(power, 0, 1) * 0.05;
-    this._placeCue(this._cueAimGap);
+    // opts.cueGap: gesto de tacada (Ctrl/barra) manda na posição do taco
+    this._placeCue(opts && opts.cueGap != null ? clamp(opts.cueGap, 0.001, 0.34) : this._cueAimGap);
     this.cue.visible = true;
   }
   _placeCue(gap) {
+    this._cueGapNow = gap;
     if (!this._cueState) return;
     const { x, y, angle, spin } = this._cueState;
     const dx = Math.cos(angle), dy = Math.sin(angle);
@@ -3054,9 +2881,33 @@ export class BotecoWorld {
     this.cue.visible = false;
     this._cueState = null;
   }
+  // Controles de tacada v1.9.0: o gesto (Ctrl+mouse / barra lateral)
+  // posiciona o taco em tempo real; a ponta nunca atravessa a branca
+  // (gap mínimo 0,001 m = contato visual).
+  poolCuePull(gap) {
+    if (!this._cueState) return;
+    this._cueTweenId = (this._cueTweenId || 0) + 1; // cancela reset em curso
+    this._cueGapNow = clamp(gap, 0.001, 0.34);
+    this._placeCue(this._cueGapNow);
+    this.cue.visible = true;
+  }
+  // Cancelou o gesto: taco volta suave pra posição de preparação.
+  poolCueReset() {
+    if (!this._cueState) return;
+    const id = this._cueTweenId = (this._cueTweenId || 0) + 1;
+    const from = this._cueGapNow ?? this._cueAimGap ?? 0.05;
+    const to = this._cueAimGap ?? 0.05;
+    this._tween(0.28, (k) => {
+      if (this._cueTweenId !== id) return;
+      this._cueGapNow = from + (to - from) * k;
+      this._placeCue(this._cueGapNow);
+    }, easeOut);
+  }
   // Animação da tacada: recuo proporcional à força, avanço até o contato
   // visual exato — onStrike dispara NO contato (a física começa aí).
-  poolCueShoot(angle, power = 0.6, spin = null, onStrike = null) {
+  // opts.fromGap: taco já recuado pelo gesto (barra) — avança dali sem
+  // recuar de novo; fromGap≈0 (Ctrl+mouse) = contato imediato.
+  poolCueShoot(angle, power = 0.6, spin = null, onStrike = null, opts = null) {
     if (!this._cueState) {
       const white = this.poolBalls.get(0);
       if (white) {
@@ -3071,15 +2922,27 @@ export class BotecoWorld {
     }
     this._hideAimVisuals();
     this.cue.visible = true;
+    this._cueTweenId = (this._cueTweenId || 0) + 1;
     const startGap = 0.02 + clamp(power, 0, 1) * 0.05;
     const pull = 0.05 + clamp(power, 0, 1) * 0.19;
     let struck = false;
     const strike = () => { if (!struck) { struck = true; if (onStrike) onStrike(); } };
+    const followThrough = () => { strike(); return this._tween(0.12, (k) => this._placeCue(0.001 + k * 0.05), easeOut); };
+    const finish = () => this._tween(0.3, (k) => this._placeCue(0.05 + k * 0.22), easeOut)
+      .then(() => { this.cue.visible = false; this._cueState = null; this._cueGapNow = null; });
+    if (opts && opts.fromGap != null) {
+      const fromGap = clamp(opts.fromGap, 0.001, 0.34);
+      if (fromGap <= 0.004) // Ctrl+mouse: ponta já encostou — contato agora
+        return Promise.resolve().then(followThrough).then(finish);
+      // Barra lateral: taco avança do recuo até o contato visual.
+      const dur = clamp(fromGap / (0.55 + clamp(power, 0, 1) * 2.4), 0.05, 0.3);
+      return this._tween(dur, (k) => this._placeCue(fromGap * (1 - k) + 0.001 * k), (v) => v * v)
+        .then(followThrough).then(finish);
+    }
     return this._tween(0.3, (k) => this._placeCue(startGap + k * pull), easeOut)
       .then(() => this._tween(0.08, (k) => this._placeCue((startGap + pull) * (1 - k) + 0.001 * k), (v) => v * v))
-      .then(() => { strike(); return this._tween(0.12, (k) => this._placeCue(0.001 + k * 0.05), easeOut); })
-      .then(() => this._tween(0.3, (k) => this._placeCue(0.05 + k * 0.22), easeOut))
-      .then(() => { this.cue.visible = false; this._cueState = null; });
+      .then(followThrough)
+      .then(finish);
   }
 
   dispose() {

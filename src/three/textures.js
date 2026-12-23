@@ -1,8 +1,8 @@
 // Texturas desenhadas por canvas — nenhum arquivo externo.
 // Identidade visual própria do Capotou! (nada de outro jogo).
-// v1.4.0 (pacote gráfico): conjuntos PBR procedurais (cor + normal +
-// roughness) gerados em código — técnica adaptada do Claude of Duty
-// (tudo procedural, MIT), reimplementada aqui sem copiar código dele.
+// v1.4.0/v1.5.0: conjuntos PBR procedurais (cor + normal + roughness)
+// gerados em código — técnica adaptada do Claude of Duty (tudo
+// procedural, MIT), reimplementada aqui sem copiar código dele.
 import * as THREE from 'three';
 
 function canvas(w, h) {
@@ -17,6 +17,7 @@ function tex(c, { srgb = true } = {}) {
   return t;
 }
 // Ruído determinístico (mesma textura a cada abertura, sem Math.random).
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
 function hashNoise(x, y, seed = 0) {
   let h = (x * 374761393 + y * 668265263 + seed * 974634211) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -70,6 +71,7 @@ export function contactShadowTexture() {
   g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   _contactTex = tex(c, { srgb: false });
+  _contactTex.userData.shared = true;
   return _contactTex;
 }
 // Tecido genérico (camisa/calça): trama fina em cinza, tingido pela cor
@@ -90,9 +92,11 @@ export function fabricMaps() {
     _fabricTex = tex(c);
     _fabricTex.wrapS = _fabricTex.wrapT = THREE.RepeatWrapping;
     _fabricTex.repeat.set(3, 3);
+    _fabricTex.userData.shared = true;
     _fabricNormal = normalFromHeight(128,
       (u, v) => 0.5 + 0.5 * Math.sin(u * Math.PI * 64) * Math.sin(v * Math.PI * 64), 0.7);
     _fabricNormal.repeat.set(3, 3);
+    _fabricNormal.userData.shared = true;
   }
   return { map: _fabricTex, normalMap: _fabricNormal };
 }
@@ -114,10 +118,197 @@ export function leatherMaps() {
         + hashNoise(Math.floor(u * 110), Math.floor(v * 110), 3) * 0.4, 1.1);
     const roughnessMap = roughnessFromFn(128,
       (u, v) => 0.55 + hashNoise(Math.floor(u * 30), Math.floor(v * 30), 11) * 0.35);
+    for (const t of [map, normalMap, roughnessMap]) t.userData.shared = true;
     _leatherMaps = { map, normalMap, roughnessMap };
   }
   return _leatherMaps;
 }
+
+// ---------- Personagens v1.5.0 ----------
+// Pele, cabelo e figurino procedurais por frequentador. As texturas são
+// compartilhadas/cacheadas (userData.shared) e nunca descartadas ao trocar
+// quem senta na mesa; a geometria esculpida fica em characters.js.
+const _skinCache = new Map();
+export function skinMaps(member) {
+  const key = member.id || member.name;
+  if (_skinCache.has(key)) return _skinCache.get(key);
+  const age = member.look?.age ?? 0.4;
+  const seed = [...String(key)].reduce((a, ch) => a + ch.charCodeAt(0) * 17, 11);
+  const [c, x] = canvas(256, 256);
+  x.fillStyle = '#f4e7dc'; x.fillRect(0, 0, 256, 256);
+  // variação larga de tom + rubor muito sutil (tingido pela cor da pele)
+  for (let i = 0; i < 90; i++) {
+    const px = hashNoise(i, seed, 1) * 256, py = hashNoise(seed, i, 2) * 256;
+    const r = 14 + hashNoise(i, seed, 3) * 38;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    const warm = i % 3 !== 0;
+    g.addColorStop(0, warm ? 'rgba(214,132,96,0.10)' : 'rgba(255,255,255,0.10)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+  }
+  // poros e microtextura determinísticos
+  for (let i = 0; i < 5200; i++) {
+    const px = hashNoise(i, seed, 4) * 256, py = hashNoise(seed, i, 5) * 256;
+    x.fillStyle = i % 4 ? 'rgba(105,62,38,0.075)' : 'rgba(255,255,255,0.09)';
+    x.fillRect(px, py, 1.15, 1.15);
+  }
+  // sardas/manchinhas próprias, mais visíveis com a idade
+  for (let i = 0; i < 70; i++) {
+    const px = hashNoise(i, seed, 6) * 256, py = hashNoise(seed, i, 7) * 256;
+    x.fillStyle = `rgba(105,58,34,${0.05 + age * 0.10})`;
+    x.beginPath(); x.ellipse(px, py, 1 + (i % 3), 0.8 + (i % 2), i, 0, 7); x.fill();
+  }
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2); map.userData.shared = true;
+  const normalMap = normalFromHeight(160, (u, v) => {
+    const pore = hashNoise(Math.floor(u * 150), Math.floor(v * 150), seed);
+    const wrinkle = age > 0.55
+      ? Math.max(0, Math.sin((u * 3 + v * 19) * Math.PI * 2)) * (age - 0.5) * 0.35 : 0;
+    return 0.48 + pore * 0.22 + wrinkle
+      + Math.sin(u * Math.PI * 90) * Math.sin(v * Math.PI * 90) * 0.025;
+  }, 0.85);
+  normalMap.repeat.set(2, 2); normalMap.userData.shared = true;
+  const roughnessMap = roughnessFromFn(128, (u, v) =>
+    0.46 + hashNoise(Math.floor(u * 90), Math.floor(v * 90), seed + 2) * 0.18
+    + Math.max(0, Math.sin(v * Math.PI)) * 0.05);
+  roughnessMap.repeat.set(2, 2); roughnessMap.userData.shared = true;
+  const out = { map, normalMap, roughnessMap };
+  _skinCache.set(key, out);
+  return out;
+}
+
+let _hairStrandTex = null;
+export function hairStrandTexture() {
+  if (_hairStrandTex) return _hairStrandTex;
+  const [c, x] = canvas(128, 256);
+  x.clearRect(0, 0, 128, 256);
+  x.lineCap = 'round';
+  for (let i = 0; i < 92; i++) {
+    const sx = 5 + hashNoise(i, 31, 1) * 118;
+    const drift = (hashNoise(i, 31, 2) - 0.5) * 22;
+    const light = i % 5 === 0;
+    x.strokeStyle = light ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.42)';
+    x.lineWidth = i % 7 === 0 ? 2.2 : 1.25;
+    x.beginPath(); x.moveTo(sx, -4);
+    x.bezierCurveTo(sx + drift * 0.25, 72, sx + drift * 0.75, 168, sx + drift, 258);
+    x.stroke();
+  }
+  // pontas irregulares: o alpha some antes da borda do card
+  const fade = x.createLinearGradient(0, 190, 0, 256);
+  fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out';
+  x.fillStyle = fade; x.fillRect(0, 190, 128, 66);
+  x.globalCompositeOperation = 'source-over';
+  _hairStrandTex = tex(c);
+  _hairStrandTex.wrapS = _hairStrandTex.wrapT = THREE.RepeatWrapping;
+  _hairStrandTex.userData.shared = true;
+  return _hairStrandTex;
+}
+
+const _clothCache = new Map();
+export function clothingMaps(member) {
+  const pattern = member.look?.pattern || 'liso';
+  // O mapa é multiplicado pela cor da camisa; compensa o accent para ele
+  // aparecer perto da cor declarada no cast.js.
+  const accentRaw = new THREE.Color(member.look?.accent || '#ffffff');
+  const shirtCol = new THREE.Color(member.shirt || '#ffffff');
+  const accent = '#' + accentRaw.clone().setRGB(
+    clamp01(accentRaw.r / Math.max(0.08, shirtCol.r)),
+    clamp01(accentRaw.g / Math.max(0.08, shirtCol.g)),
+    clamp01(accentRaw.b / Math.max(0.08, shirtCol.b)),
+  ).getHexString();
+  const key = `${pattern}|${member.shirt}|${accent}`;
+  if (_clothCache.has(key)) return _clothCache.get(key);
+  const [c, x] = canvas(256, 256);
+  x.fillStyle = '#ece7df'; x.fillRect(0, 0, 256, 256);
+  // trama base
+  for (let i = 0; i < 256; i += 2) {
+    x.fillStyle = i % 4 ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.07)';
+    x.fillRect(i, 0, 1, 256); x.fillRect(0, i, 256, 1);
+  }
+  x.globalAlpha = 0.5;
+  if (pattern === 'listras') {
+    x.fillStyle = accent;
+    for (let i = 0; i < 256; i += 42) x.fillRect(i, 0, 9, 256);
+  } else if (pattern === 'xadrez') {
+    x.fillStyle = accent;
+    for (let i = 0; i < 256; i += 52) { x.fillRect(i, 0, 13, 256); x.fillRect(0, i, 256, 13); }
+    x.globalAlpha = 0.22; x.fillStyle = '#201812';
+    for (let i = 26; i < 256; i += 52) { x.fillRect(i, 0, 4, 256); x.fillRect(0, i, 256, 4); }
+  } else if (pattern === 'floral') {
+    for (let i = 0; i < 42; i++) {
+      const px = hashNoise(i, 71, 1) * 256, py = hashNoise(71, i, 2) * 256;
+      x.fillStyle = i % 3 ? accent : '#ffffff';
+      for (let p = 0; p < 5; p++) {
+        const a = p / 5 * Math.PI * 2;
+        x.beginPath();
+        x.ellipse(px + Math.cos(a) * 6, py + Math.sin(a) * 6, 5.5, 3.2, a, 0, 7);
+        x.fill();
+      }
+      x.fillStyle = '#f4c542'; x.beginPath(); x.arc(px, py, 2.6, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(46,125,91,0.55)'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(px, py + 5); x.quadraticCurveTo(px + 8, py + 16, px + 15, py + 20); x.stroke();
+    }
+  } else if (pattern === 'faixa') {
+    x.fillStyle = accent; x.fillRect(0, 92, 256, 34); x.fillRect(0, 140, 256, 10);
+  } else if (pattern === 'grafico') {
+    x.strokeStyle = accent; x.lineWidth = 7;
+    for (let i = 0; i < 7; i++) {
+      x.beginPath(); x.arc(36 + (i % 3) * 88, 44 + Math.floor(i / 3) * 86, 24 + (i % 2) * 8, 0, 7); x.stroke();
+    }
+    x.fillStyle = accent;
+    for (let i = 0; i < 28; i++) x.fillRect(hashNoise(i, 91, 1) * 256, hashNoise(91, i, 2) * 256, 5, 5);
+  } else if (pattern === 'militar') {
+    const cols = [accent, '#42502e', '#77683f', '#2f3a24'];
+    for (let i = 0; i < 95; i++) {
+      x.fillStyle = cols[i % cols.length];
+      const px = hashNoise(i, 101, 1) * 256, py = hashNoise(101, i, 2) * 256;
+      x.beginPath();
+      x.ellipse(px, py, 13 + hashNoise(i, 101, 3) * 25, 7 + hashNoise(i, 101, 4) * 15, i * 0.7, 0, 7);
+      x.fill();
+    }
+  }
+  x.globalAlpha = 1;
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2); map.userData.shared = true;
+  const fabric = fabricMaps();
+  const out = { map, normalMap: fabric.normalMap };
+  _clothCache.set(key, out);
+  return out;
+}
+
+const _irisCache = new Map();
+export function irisTexture(color = '#4a2c17') {
+  if (_irisCache.has(color)) return _irisCache.get(color);
+  const [c, x] = canvas(128, 128);
+  const g = x.createRadialGradient(64, 64, 5, 64, 64, 62);
+  g.addColorStop(0, '#120b06'); g.addColorStop(0.34, color);
+  g.addColorStop(0.78, color); g.addColorStop(1, '#160d07');
+  x.fillStyle = g; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill();
+  for (let i = 0; i < 110; i++) {
+    const a = hashNoise(i, 17, 1) * Math.PI * 2;
+    const r0 = 17 + hashNoise(i, 17, 2) * 10, r1 = 48 + hashNoise(i, 17, 3) * 12;
+    x.strokeStyle = i % 4 ? 'rgba(255,230,190,0.20)' : 'rgba(0,0,0,0.28)';
+    x.lineWidth = 1.1;
+    x.beginPath();
+    x.moveTo(64 + Math.cos(a) * r0, 64 + Math.sin(a) * r0);
+    x.lineTo(64 + Math.cos(a + 0.05) * r1, 64 + Math.sin(a + 0.05) * r1);
+    x.stroke();
+  }
+  x.fillStyle = '#050505'; x.beginPath(); x.arc(64, 64, 19, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,0.95)';
+  x.beginPath(); x.arc(82, 43, 8, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,0.5)';
+  x.beginPath(); x.arc(46, 84, 4.5, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(0,0,0,0.75)'; x.lineWidth = 5;
+  x.beginPath(); x.arc(64, 64, 59, 0, 7); x.stroke();
+  const t = tex(c); t.userData.shared = true;
+  _irisCache.set(color, t);
+  return t;
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -363,78 +554,6 @@ export function cardBackTexture(style = 'classico') {
   }
   x.restore();
   return tex(c);
-}
-
-// ---------- Rosto ----------
-const _faceCache = new Map();
-export function faceTexture(member) {
-  const faceKey = member.id || member.name;
-  if (_faceCache.has(faceKey)) return _faceCache.get(faceKey);
-  const [c, x] = canvas(256, 256);
-  x.clearRect(0, 0, 256, 256);
-  const ink = '#26201c';
-  // sobrancelhas
-  x.strokeStyle = ink; x.lineWidth = 9; x.lineCap = 'round';
-  x.beginPath(); x.moveTo(58, 92); x.quadraticCurveTo(84, 80, 108, 90); x.stroke();
-  x.beginPath(); x.moveTo(148, 90); x.quadraticCurveTo(172, 80, 198, 92); x.stroke();
-  // olhos
-  x.fillStyle = '#ffffff';
-  x.beginPath(); x.ellipse(83, 118, 19, 14, 0, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(173, 118, 19, 14, 0, 0, 7); x.fill();
-  x.fillStyle = ink;
-  x.beginPath(); x.arc(86, 119, 10, 0, 7); x.fill();
-  x.beginPath(); x.arc(170, 119, 10, 0, 7); x.fill();
-  x.fillStyle = '#fff';
-  x.beginPath(); x.arc(89, 116, 3, 0, 7); x.arc(173, 116, 3, 0, 7); x.fill();
-  // nariz
-  x.strokeStyle = 'rgba(90,55,30,0.75)'; x.lineWidth = 6;
-  x.beginPath(); x.moveTo(128, 124); x.quadraticCurveTo(138, 146, 126, 154); x.stroke();
-  // bochechas
-  x.fillStyle = 'rgba(232,110,90,0.35)';
-  x.beginPath(); x.ellipse(56, 158, 20, 12, 0, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(200, 158, 20, 12, 0, 0, 7); x.fill();
-  if (member.beard) {
-    x.fillStyle = member.hair.color;
-    x.beginPath();
-    x.moveTo(44, 132);
-    x.quadraticCurveTo(50, 238, 128, 246);
-    x.quadraticCurveTo(206, 238, 212, 132);
-    x.quadraticCurveTo(186, 188, 128, 192);
-    x.quadraticCurveTo(70, 188, 44, 132);
-    x.fill();
-    // boca dentro da barba
-    x.strokeStyle = '#7a3b2e'; x.lineWidth = 8;
-    x.beginPath(); x.arc(128, 184, 20, 0.3, Math.PI - 0.3); x.stroke();
-  } else {
-    x.strokeStyle = '#8a4632'; x.lineWidth = 9;
-    x.beginPath(); x.arc(128, 168, 30, 0.35, Math.PI - 0.35); x.stroke();
-    x.fillStyle = '#ffffff';
-    x.beginPath(); x.arc(128, 172, 24, 0.45, Math.PI - 0.45); x.lineTo(128, 172); x.fill();
-  }
-  if (member.glasses) {
-    x.strokeStyle = '#2b2b33'; x.lineWidth = 8;
-    roundRect(x, 48, 96, 72, 52, 16); x.stroke();
-    roundRect(x, 136, 96, 72, 52, 16); x.stroke();
-    x.beginPath(); x.moveTo(120, 112); x.lineTo(136, 112); x.stroke();
-    x.beginPath(); x.moveTo(48, 108); x.lineTo(22, 100); x.stroke();
-    x.beginPath(); x.moveTo(208, 108); x.lineTo(234, 100); x.stroke();
-  }
-  // sardas/manchinhas próprias de cada frequentador (determinístico pelo id)
-  const seed = [...String(member.id || member.name || 'x')].reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  x.fillStyle = 'rgba(120,70,40,0.4)';
-  for (let i = 0; i < 14; i++) {
-    const fx = 78 + ((seed * (i + 3) * 37) % 100);
-    const fy = 142 + ((seed * (i + 5) * 23) % 26);
-    x.beginPath(); x.arc(fx, fy, 1.8, 0, 7); x.fill();
-  }
-  if (member.glasses) {
-    x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 5; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(62, 140); x.lineTo(92, 104); x.stroke();
-    x.beginPath(); x.moveTo(150, 140); x.lineTo(180, 104); x.stroke();
-  }
-  const t = tex(c);
-  _faceCache.set(faceKey, t);
-  return t;
 }
 
 // ---------- Ambiente ----------

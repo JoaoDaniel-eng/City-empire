@@ -117,28 +117,40 @@ test('física: atrito — distâncias livres monotônicas, toque suave, parada c
       t += L.PHYSICS.dt;
     }
     assert.equal(b.vx, 0); assert.equal(b.vy, 0);
-    assert.ok(t < 12, `para em tempo finito (${t}s)`);
+    // mesa infinita sem tabela: força máxima livre dura ~19s (v1.7.0);
+    // na mesa real as tabelas dissipam e a tacada acaba bem antes.
+    assert.ok(t < 21, `para em tempo finito (${t}s)`);
     distances.push(dist);
   }
   for (let i = 1; i < distances.length; i++)
     assert.ok(distances[i] > distances[i - 1], 'distância cresce com a força');
   assert.ok(distances[0] < 45, `toque suave anda pouco (${distances[0].toFixed(0)} un.)`);
-  assert.ok(distances[2] < 560 * 2.2, 'meia força sob controle');
+  // v1.7.0: rolamento Coulomb puro 75 un/s² (antes 130+viscoso) — a
+  // distância livre de meia força cresce de propósito (feltro realista,
+  // parada ∝ v²); âncora nova medida, não afrouxamento silencioso.
+  assert.ok(distances[2] < 560 * 3.6, 'meia força sob controle');
 });
 
 test('física: follow avança após frontal, draw volta, centro desliza e rola', () => {
+  // Mede a EXCURSÃO da branca (menor y alcançado): com o feltro v1.7.0
+  // o alvo rebate na tabela e pode voltar a bater na branca, então a
+  // posição final não mede mais follow/draw — a excursão mede.
   const scenario = (spin) => {
     const balls = [ball(0, 180, 420), ball(1, 180, 300)];
     L.strikeCue(balls[0], -Math.PI / 2, 0.45, spin);
-    runUntilStop(balls);
-    return balls;
+    let minY = balls[0].y, t = 0;
+    while (L.ballsMoving(balls) && t < 25) {
+      L.stepPhysics(balls, L.PHYSICS.dt); t += L.PHYSICS.dt;
+      minY = Math.min(minY, balls[0].y);
+    }
+    return { balls, minY };
   };
   const follow = scenario({ a: 0, b: 0.45 });
   const draw = scenario({ a: 0, b: -0.45 });
   const centro = scenario(null);
-  assert.ok(follow[0].y < 250, `follow avança (y=${follow[0].y.toFixed(0)})`);
-  assert.ok(draw[0].y > 350, `draw volta (y=${draw[0].y.toFixed(0)})`);
-  assert.ok(centro[0].y > follow[0].y && centro[0].y < draw[0].y,
+  assert.ok(follow.minY < 250, `follow avança além do contato (minY=${follow.minY.toFixed(0)})`);
+  assert.ok(draw.minY > 300, `draw não avança além do contato (minY=${draw.minY.toFixed(0)})`);
+  assert.ok(centro.minY > follow.minY && centro.minY < draw.minY,
     'centro fica entre follow e draw');
 });
 
@@ -160,12 +172,16 @@ test('física: efeito lateral altera a saída da tabela pro lado certo e decai',
   assert.ok(direita.vy > semEfeito.vy + 30, `efeito direito empurra pra baixo (vy=${direita.vy.toFixed(0)})`);
   assert.ok(esquerda.vy < semEfeito.vy - 30, `efeito esquerdo empurra pra cima (vy=${esquerda.vy.toFixed(0)})`);
 
-  // spin residual em bola parada morre em tempo finito
+  // v1.7.0: spinning residual NÃO segura a tacada (ballsMoving ignora
+  // wz sozinho) e decai LINEAR a 10,9 rad/s² com clamp em zero.
   const spinning = ball(0, 180, 320);
   spinning.wz = 40;
-  const t = runUntilStop([spinning]);
-  assert.equal(spinning.wz, 0);
-  assert.ok(t < 6, `giro morre (${t.toFixed(1)}s)`);
+  assert.equal(L.ballsMoving([spinning]), false, 'giro residual não segura a tacada');
+  for (let i = 0; i < 480; i++) L.stepPhysics([spinning], L.PHYSICS.dt);
+  assert.ok(Math.abs(spinning.wz - (40 - 10.9)) < 0.05,
+    `decaimento linear 1s: 40 -> ${spinning.wz.toFixed(2)}`);
+  for (let i = 0; i < 480 * 4; i++) L.stepPhysics([spinning], L.PHYSICS.dt);
+  assert.equal(spinning.wz, 0, 'giro morre em tempo finito (clamp)');
 });
 
 test('física: raspão registra contato; sobreposição exata resolve sem explodir', () => {

@@ -1,39 +1,72 @@
-// sinuca.js — Sinuca bola 8 simplificado + física realista (v1.2).
-// Lógica pura, estado JSON serializável e determinístico.
+// sinuca.js — Sinuca bola 8 simplificado + física avançada (v1.7.0 LOCAL).
+// Lógica pura, estado JSON serializável e determinístico (mesma engine JS;
+// determinismo bit-exato multiplataforma NÃO é garantido em JS puro —
+// Math.exp/pow/hypot variam entre engines; ver README v1.7.0).
+//
+// ATRIBUIÇÃO / LICENÇAS (Fase 0): os resolvedores de física desta versão
+// foram REIMPLEMENTADOS em JS idiomático, nas unidades do jogo, a partir
+// das fórmulas publicadas na literatura e nos projetos OpenBilliards
+// (Meta Platforms, Inc. and affiliates — licença MIT) e pooltool
+// (Copyright (c) Evan Kiefl and contributors — Apache License 2.0), do
+// qual os resolvedores do OpenBilliards derivam. Trechos adaptados dessas
+// fórmulas foram MODIFICADOS para o Capotou em 2026 (Apache 2.0 §4b).
+// Textos completos das licenças e do NOTICE em THIRD_PARTY_NOTICES.md na
+// raiz do projeto e na tela "Créditos / Sobre" dentro do jogo (arquivo
+// único). Citação científica: Kiefl (2024), JOSS 9(101), 7301,
+// doi:10.21105/joss.07301. Nenhuma marca OpenBilliards/pooltool é usada
+// como nome do jogo nem sugere endosso. Fonte citada por função abaixo.
 //
 // GEOMETRIA (unidades próprias): mesa 360×640, tabela (rail) de 40 em volta.
 // O retângulo entre as faces das tabelas é 280×560 (2:1 exato), então o
-// mapeamento pra cena 3D é ISOTRÓPICO: 1 unidade = 1,14m/280 ≈ 4,07 mm.
-// Bola R=8 un. (Ø ≈ 65 mm), área de centros x∈[48,312], y∈[48,592].
-// Origem no canto superior esquerdo, x pra direita, y pra BAIXO (tela).
-// Ângulo de tacada: 0 = +x, positivo gira em direção a +y.
-// Caçapas nos cantos do retângulo das tabelas e no meio das laterais, com
-// "mandíbulas" (jaw circles) nas bocas — a bola pode raspar e sair.
+// mapeamento pra cena 3D é ISOTRÓPICO: 1 unidade = 1,14m/280 ≈ 4,07 mm
+// (feltro físico 1,14×2,28 m). Bola R=8 un. (Ø ≈ 65 mm), área de centros
+// x∈[48,312], y∈[48,592]. Origem no canto superior esquerdo, x pra
+// direita, y pra BAIXO (tela). Ângulo de tacada: 0 = +x, positivo gira em
+// direção a +y. Caçapas nos cantos do retângulo das tabelas e no meio das
+// laterais, com "mandíbulas" (jaw circles) nas bocas — a bola pode raspar
+// na mandíbula e sair (mesmo resolvedor da tabela, normal radial).
 //
-// FÍSICA (modelo clássico de bola sólida, I = 2/5·m·R²):
+// FÍSICA AVANÇADA v1.7.0 (modelo clássico de bola sólida, I = 2/5·m·R²;
+// plano em docs/fisica-avancada-auditoria-plano.md, Fases 0–5; Fase 6
+// massé/elevação NÃO implementada — decisão pendente do Daniel):
 // - Estado da bola: {x,y,vx,vy, wx,wy,wz, pocketed} — wx,wy = rotação
-//   horizontal (follow/draw/rolamento), wz = giro vertical (efeito lateral).
-//   Campos de spin opcionais (default 0) p/ compatibilidade com saves/testes.
-// - Timestep fixo de 1/480 s com acumulador: resultado idêntico a qualquer
-//   taxa de renderização (30/60/120 Hz), sem tunneling (vel. máx. ≈ 1900
-//   un/s = 4 un/passo, janela de detecção = 16 un.).
-// - Atrito com o feltro em dois regimes: DESLIZAMENTO (atrito cinético
-//   μs·g ≈ 420 un/s² oposto ao deslizamento do ponto de contato — é o que
-//   faz follow avançar e draw voltar depois do contato) até a rotação casar
-//   com a translação; depois ROLAMENTO (desaceleração progressiva
-//   130 + 0,22·v un/s² até a parada completa, sem tremedeira).
-// - Giro lateral (wz) decai por atrito próprio (τ ≈ 1,1 s + corte seco) e
-//   atua na tabela (efeito de tabela) e no throw entre bolas.
-// - Bola-bola: impulso de massas iguais, restituição 0,96, conservação de
-//   quantidade de movimento; transferência conforme o ângulo de impacto
-//   (frontal transfere quase tudo, corte fino transfere pouco); throw por
-//   atrito entre bolas pequeno e limitado (μ=0,06 do impulso normal).
-// - Tabela: restituição 0,75, atrito tangencial μ=0,18 do impulso normal
-//   com influência do giro lateral no ângulo de saída, sem ganhar energia.
-// - Tacada: velocidade = 70 + 1830·power^1,55 un/s (toque suave de verdade
-//   no início do slider); ponto de contato (a=lateral, b=vertical, em raios,
-//   limite de miscue 0,5) gera ω = (5b/2)(v/R) de follow/draw e
-//   wz = (5a/2)(v/R) de efeito lateral, como no impacto real do taco.
+//   horizontal (follow/draw/rolamento), wz = giro vertical (english).
+//   Sem z/vz: sem jump, sem massé aéreo, sem bola no ar.
+// - Timestep fixo de 1/480 s com acumulador + CCD bola-bola dentro do
+//   subpasso (tempo exato de contato por quadrática p/ pares próximos):
+//   contato resolvido no instante exato, sem penetração nem troca de
+//   sinal do throw em alta velocidade.
+// - Feltro em 3 regimes (pooltool/OpenBilliards, evolve.rs): DESLIZAMENTO
+//   μs≈0,20 (slideAccel=480 un/s²) oposto ao deslizamento do ponto de
+//   contato; ROLAMENTO Coulomb puro (sem termo viscoso) rollDecel=75
+//   un/s² (μr≈0,031 — compromisso de ritmo p/ mesa curta: o real 0,01
+//   faria a tacada durar ~28 s; 75 é o topo da faixa 55–75 do plano,
+//   escolhido p/ manter o ritmo jogável e a parada previsível v²);
+//   giro lateral wz com decaimento LINEAR α=10,9 rad/s² (spinning,
+//   u_sp de Kiefl) com clamp em zero. Spinning residual NÃO segura a
+//   tacada: ballsMoving ignora wz sozinho (só translação/deslizamento).
+// - Bola-bola: impulso de massas iguais, restituição 0,96, momento
+//   exato; throw de Alciatore (TP A-5/A-14 via pooltool ball_ball.rs)
+//   μ(v)=0,009951+0,108·exp(−1,088·v_ms), regimes stick/slip com teto
+//   1/7 do deslizamento superficial (gearing english cancela o throw),
+//   Δω coerente nas duas bolas.
+// - Tabela Han 2005 c/ correções de Kiefl (pooltool cushion.rs):
+//   contato no nariz acima do centro (sinθ=0,27), regimes grip/slip,
+//   e0=0,82, μ_tabela=0,19; follow/draw e english afetam o rebote.
+//   Mandíbulas usam o MESMO resolvedor com normal radial.
+// - Caçapas SEM sucção: geometria de boca/mandíbula + captura por
+//   posição, velocidade e ângulo de entrada; generosidade casual num
+//   parâmetro só (pocketForgiveness).
+// - Tacada com squirt por endmass (Alciatore TP A-31 via pooltool
+//   strike.rs): ψ(a)≈1,8° no english máximo, direção inicial desviando
+//   pro lado oposto do efeito; mira (aimGuide) mira no ângulo efetivo e
+//   desenha a seta do alvo já com o throw estimado; predictShot herda
+//   tudo (mesmo strikeCue/stepper — a mira É o mesmo modelo).
+// - Registro de sessão em createShot {versão física, ângulo, power,
+//   spin, posições iniciais} p/ replay/depuração. A sinuca NÃO é online
+//   (só o Capote é, por código de sala); se um dia for, o desenho é o
+//   SERVIDOR simular com este mesmo sinuca.js em Node e devolver
+//   eventos/estado — nada de confiar em re-simulação cruzada bit-exata.
 //
 // Regras simplificadas (inalteradas): mesa aberta até encaçapar a 1ª bola
 // (define lisas/listradas); falta = encaçapar a branca, não acertar bola,
@@ -60,20 +93,49 @@ export const POOL_GEOM = {
   jawR: 3,                              // raio das mandíbulas
 };
 
+export const PHYSICS_VERSION = 'fisica-1.7.0';
+export const UNIT_M = 1.14 / 280; // 1 un. ≈ 4,07 mm (feltro 1,14×2,28 m)
+
 export const PHYSICS = {
-  dt: 1 / 480,                 // timestep fixo
-  restitutionBall: 0.96,
-  restitutionRail: 0.75,
-  restitutionJaw: 0.7,
-  slideAccel: 420,             // atrito cinético feltro (un/s²)
-  rollDecel: 130,               // rolamento: termo constante (un/s²)
-  rollViscous: 0.22,           // rolamento: termo proporcional a v (1/s)
-  spinDecayTau: 1.1,           // decaimento do giro lateral (s)
-  ballFriction: 0.06,          // throw entre bolas (fração do impulso normal)
-  railFriction: 0.18,          // atrito na tabela (fração do impulso normal)
+  dt: 1 / 480,                 // timestep fixo (CCD dentro do subpasso)
+  restitutionBall: 0.96,       // bola-bola (literatura: 0,95)
+  slideAccel: 480,             // deslizamento μs≈0,20 (un/s²)
+  rollDecel: 75,               // rolamento Coulomb puro μr≈0,031 (un/s²)
+  spinDecayAlpha: 10.9,        // decaimento LINEAR do wz (rad/s², Kiefl)
+  railE0: 0.82,                // restituição da tabela Han (e0)
+  railMu: 0.19,                // atrito bola-tabela (Han/Kiefl)
+  railSinTheta: 0.27,          // contato acima do centro: sinθ (Han)
+  pocketForgiveness: 1.0,      // generosidade casual da caçapa (1 parâmetro)
+  squirtMaxDeg: 1.8,           // squirt no english máximo |a|=0,5 (TP A-31)
   stopSpeed: 7,                // abaixo disso (rolando) a bola para de vez
   maxSpeed: 1900,
 };
+
+/** μ(v) do throw entre bolas — Alciatore TP A-5/A-14 via pooltool
+ *  (ball_ball.rs, Apache 2.0, adaptado): v = velocidade superficial
+ *  relativa no contato em m/s. Cai de ~0,118 (v→0) a ~0,01 (v alto). */
+export function throwMu(vMs) {
+  return 0.009951 + 0.108 * Math.exp(-1.088 * Math.max(0, vMs));
+}
+
+/** Ângulo de squirt ψ(a) em radianos — endmass do taco, Alciatore
+ *  TP A-31 via pooltool (strike.rs, Apache 2.0, adaptado p/ calibração
+ *  casual): ψ(0,5)=squirtMaxDeg, forma atan (cresce e satura). */
+export function squirtAngle(a) {
+  const k = Math.tan((PHYSICS.squirtMaxDeg * Math.PI) / 180) / 0.5;
+  return Math.atan(k * a); // sinal de `a`; direção desvia p/ o oposto
+}
+
+/** Raio efetivo de captura da caçapa (un.) p/ velocidade e alinhamento
+ *  de entrada: encolhe com a velocidade (bola rápida mal centrada bate
+ *  na mandíbula e sai) e com entrada tangencial. Sem sucção — é só o
+ *  critério de captura sobre a geometria boca/mandíbula existente.
+ *  `toward` = cosseno entre velocidade e direção ao centro da caçapa. */
+export function pocketCaptureRadius(speed, toward = 1) {
+  const base = Math.max(8.5, Math.min(15.5, 16.5 - speed * 0.0042));
+  const angleFactor = 0.6 + 0.4 * Math.max(0, Math.min(1, toward));
+  return base * angleFactor * PHYSICS.pocketForgiveness;
+}
 
 /** Velocidade inicial da branca a partir da força normalizada 0..1. */
 export function cueSpeed(power) {
@@ -149,8 +211,16 @@ export function createPoolState({ players = [{ name: 'Você' }, { name: 'Seu Nes
 }
 
 export function ballsMoving(balls) {
-  return balls.some((b) => !b.pocketed &&
-    (b.vx !== 0 || b.vy !== 0 || Math.abs(b.wz || 0) > 0.5));
+  // Spinning residual (wz sozinho, bola parada girando) NÃO segura a
+  // tacada — com decaimento linear de 10,9 rad/s² ele duraria segundos.
+  // Conta translação e deslizamento horizontal (draw/follow com v≈0
+  // ainda vai gerar movimento pelo atrito do feltro).
+  return balls.some((b) => {
+    if (b.pocketed) return false;
+    if (b.vx !== 0 || b.vy !== 0) return true;
+    const ux = -BALL_R * (b.wy || 0), uy = BALL_R * (b.wx || 0);
+    return Math.hypot(ux, uy) > 2;
+  });
 }
 
 function ensureSpin(b) {
@@ -170,14 +240,18 @@ export function strikeCue(cue, angle, power, spin = null) {
   const m = Math.hypot(a, b);
   if (m > 0.5) { a *= 0.5 / m; b *= 0.5 / m; }
   const speed = cueSpeed(power) * (1 - 0.12 * (a * a + b * b) / 0.25);
-  const fx = Math.cos(angle), fy = Math.sin(angle);
-  const rx = -fy, ry = fx; // direita do jogador mirando na direção f
+  // Squirt (TP A-31): com english a branca sai desviada pro lado OPOSTO
+  // do efeito — a>0 (direita) desvia pra esquerda do ângulo mirado.
+  const squirt = squirtAngle(a);
+  const effAngle = angle - squirt;
+  const fx = Math.cos(effAngle), fy = Math.sin(effAngle);
+  const rx = -Math.sin(angle), ry = Math.cos(angle); // direita de quem mira
   cue.vx = fx * speed; cue.vy = fy * speed;
   // ω horizontal ao longo do eixo "direita": b=0,4 => rolamento puro imediato
   const wFollow = (2.5 * b * speed) / BALL_R;
   cue.wx = rx * wFollow; cue.wy = ry * wFollow;
   cue.wz = (2.5 * a * speed) / BALL_R;
-  return { speed, a, b };
+  return { speed, a, b, squirt, effectiveAngle: effAngle };
 }
 
 /**
@@ -202,7 +276,7 @@ export function advancePhysics(balls, seconds) {
 }
 
 function substep(balls, dt, events) {
-  const { W, H, rail, ballR, pocketR } = TABLE;
+  const { W, H, rail, ballR } = TABLE;
   const minX = rail + ballR, maxX = W - rail - ballR;
   const minY = rail + ballR, maxY = H - rail - ballR;
   const mouth = POOL_GEOM.mouthHalf;
@@ -211,47 +285,74 @@ function substep(balls, dt, events) {
     if (b.pocketed) continue;
     ensureSpin(b);
     integrateFriction(b, dt);
-    b.x += b.vx * dt; b.y += b.vy * dt;
+  }
 
-    // Caçapas: captura por distância do centro; em velocidade alta só cai
-    // se passar perto do centro (raspão rápido na borda pode não cair).
+  // Movimento com CCD bola-bola: avança até o instante EXATO do próximo
+  // contato (quadrática p/ pares próximos), resolve, continua o resto do
+  // subpasso. Sem penetração => normal exata, throw sem troca de sinal
+  // em alta velocidade. 480 Hz mantido; só pares próximos pagam a conta.
+  let remaining = dt;
+  let guard = 0;
+  while (remaining > 1e-12 && guard++ < 96) {
+    const hit = earliestBallContact(balls, remaining);
+    const advance = hit ? Math.min(hit.t, remaining) : remaining;
+    if (advance > 0) {
+      for (const b of balls) {
+        if (b.pocketed) continue;
+        b.x += b.vx * advance; b.y += b.vy * advance;
+      }
+      remaining -= advance;
+    }
+    if (!hit) break;
+    resolveBallBall(hit.a, hit.b, events);
+    if (advance === 0 && remaining > 1e-12) {
+      // Contato em t=0 resolvido (velocidade normal já separando);
+      // o próximo scan avança o tempo — guard evita laço infinito.
+      continue;
+    }
+  }
+  if (remaining > 1e-12) {
+    // Guard estourado (cluster extremo): avança o resto e resolve
+    // sobreposições pelo caminho clássico — nunca trava nem explode.
+    for (const b of balls) {
+      if (b.pocketed) continue;
+      b.x += b.vx * remaining; b.y += b.vy * remaining;
+    }
+    resolveOverlaps(balls, events);
+  }
+
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    // Caçapas SEM sucção: captura por posição dentro do raio efetivo
+    // (velocidade + ângulo de entrada); fora dele quem decide é a
+    // geometria da boca/mandíbula abaixo.
     let captured = false;
-    for (const p of POCKETS) {
-      const dx = p.x - b.x, dy = p.y - b.y;
+    const sp = Math.hypot(b.vx, b.vy);
+    for (const pk of POCKETS) {
+      const dx = pk.x - b.x, dy = pk.y - b.y;
       const d = Math.hypot(dx, dy);
-      const sp = Math.hypot(b.vx, b.vy);
-      if (d < pocketR && (sp < 1150 || d < pocketR * 0.68)) {
+      if (d > POCKET_R + 4) continue;
+      const toward = sp > 0 && d > 0.01 ? (b.vx * dx + b.vy * dy) / (sp * d) : 1;
+      if (toward < -0.2 && d > 7) continue; // saindo da boca: não captura
+      if (d < pocketCaptureRadius(sp, toward)) {
         b.pocketed = true; b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0; b.wz = 0;
         events.push({ type: 'pocket', id: b.id });
         captured = true;
         break;
       }
-      // Sucção suave da boca: dentro do raio de influência e indo pra
-      // caçapa, a bola é puxada pro centro (como ao passar da borda).
-      if (d < pocketR + 7 && d > 0.01 && sp > 0) {
-        const toward = (b.vx * dx + b.vy * dy) / (sp * d);
-        if (toward > 0.35) {
-          const pull = 520 * dt;
-          b.vx += (dx / d) * pull; b.vy += (dy / d) * pull;
-        }
-      }
     }
     if (captured) continue;
 
-    // Mandíbulas da boca (círculos): raspar nelas desvia a bola.
+    // Mandíbulas da boca: mesmo resolvedor Han da tabela, normal radial
+    // (n = direção da bola pro centro da mandíbula, pra onde ela entra).
     for (const j of JAWS) {
       const dx = b.x - j.x, dy = b.y - j.y;
       const min = ballR + POOL_GEOM.jawR;
       const d2 = dx * dx + dy * dy;
       if (d2 < min * min && d2 > 0) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
-        b.x = j.x + nx * min; b.y = j.y + ny * min;
-        const vn = b.vx * nx + b.vy * ny;
-        if (vn < 0) {
-          const e = PHYSICS.restitutionJaw;
-          b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
-          events.push({ type: 'rail', id: b.id, impact: -vn });
-        }
+        const d = Math.sqrt(d2), ux = dx / d, uy = dy / d;
+        b.x = j.x + ux * min; b.y = j.y + uy * min;
+        resolveCushion(b, -ux, -uy, events);
       }
     }
 
@@ -260,14 +361,14 @@ function substep(balls, dt, events) {
     const nearEndPocketY = b.y < rail + mouth || b.y > H - rail - mouth;
     const nearEndPocketX = b.x < rail + mouth || b.x > W - rail - mouth;
     if (b.x < minX && !nearSidePocket && !nearEndPocketY) {
-      b.x = minX; railBounce(b, -1, 0, events);
+      b.x = minX; resolveCushion(b, -1, 0, events);
     } else if (b.x > maxX && !nearSidePocket && !nearEndPocketY) {
-      b.x = maxX; railBounce(b, 1, 0, events);
+      b.x = maxX; resolveCushion(b, 1, 0, events);
     }
     if (b.y < minY && !nearEndPocketX) {
-      b.y = minY; railBounce(b, 0, -1, events);
+      b.y = minY; resolveCushion(b, 0, -1, events);
     } else if (b.y > maxY && !nearEndPocketX) {
-      b.y = maxY; railBounce(b, 0, 1, events);
+      b.y = maxY; resolveCushion(b, 0, 1, events);
     }
     // Segurança absoluta: nunca escapar da mesa pelas bocas.
     if (b.x < rail - 6) { b.x = rail - 6; if (b.vx < 0) b.vx = -b.vx * 0.5; }
@@ -275,48 +376,96 @@ function substep(balls, dt, events) {
     if (b.y < rail - 6) { b.y = rail - 6; if (b.vy < 0) b.vy = -b.vy * 0.5; }
     if (b.y > H - rail + 6) { b.y = H - rail + 6; if (b.vy > 0) b.vy = -b.vy * 0.5; }
   }
+}
 
-  // Colisões bola-bola (impulso, massas iguais).
-  const min = ballR * 2;
+// CCD: menor t ∈ [0, dt] em que dois centros ficam a 2R se aproximando.
+// Quadrática |d + rv·t|² = (2R)²; broadphase por distância alcançável.
+function earliestBallContact(balls, dt) {
+  const min = BALL_R * 2, min2 = min * min;
+  let best = null;
   for (let i = 0; i < balls.length; i++) {
     const a = balls[i]; if (a.pocketed) continue;
     for (let j = i + 1; j < balls.length; j++) {
       const b = balls[j]; if (b.pocketed) continue;
-      let dx = b.x - a.x, dy = b.y - a.y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= min * min) continue;
-      let d = Math.sqrt(d2), nx, ny;
-      if (d < 1e-9) {
-        // Sobreposição exata: normal pela velocidade relativa (ou +x).
-        const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-        const rm = Math.hypot(rvx, rvy);
-        if (rm > 0) { nx = rvx / rm; ny = rvy / rm; } else { nx = 1; ny = 0; }
-        d = 0;
-      } else { nx = dx / d; ny = dy / d; }
-      const overlap = (min - d) / 2;
-      a.x -= nx * overlap; a.y -= ny * overlap;
-      b.x += nx * overlap; b.y += ny * overlap;
+      const dx = b.x - a.x, dy = b.y - a.y;
       const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
-      const vn = rvx * nx + rvy * ny;
-      const relSpeed = Math.hypot(rvx, rvy);
-      if (vn < 0) {
-        const e = PHYSICS.restitutionBall;
-        const imp = (-(1 + e) * vn) / 2; // impulso por unidade de massa
-        a.vx -= imp * nx; a.vy -= imp * ny;
-        b.vx += imp * nx; b.vy += imp * ny;
-        applyThrow(a, b, nx, ny, imp);
-        events.push({ type: 'hit', a: a.id, b: b.id, impact: -vn });
-      } else if (relSpeed > 25 && overlap > 0.05) {
-        // Contato raspante: as bolas se tocaram e se empurraram mesmo sem
-        // aproximação normal neste subpasso — registra o contato (senão
-        // vira falta injusta de "não acertou nenhuma bola").
-        events.push({ type: 'hit', a: a.id, b: b.id, impact: Math.max(0, -vn) });
+      const reach = min + (Math.abs(rvx) + Math.abs(rvy)) * dt;
+      if (dx > reach || dx < -reach || dy > reach || dy < -reach) continue;
+      const d2 = dx * dx + dy * dy;
+      const approaching = dx * rvx + dy * rvy;
+      if (d2 <= min2) {
+        // Já tocando/sobrepostas: contato agora se aproximando (ou
+        // sobreposição real, que precisa separar mesmo sem aproximação).
+        if (approaching < -1e-9 || d2 < (min - 0.02) * (min - 0.02)) {
+          if (!best || 0 < best.t) best = { t: 0, a, b };
+        }
+        continue;
       }
+      if (approaching >= 0) continue;
+      const qa = rvx * rvx + rvy * rvy;
+      if (qa < 1e-12) continue;
+      const qb = 2 * approaching;
+      const qc = d2 - min2;
+      const disc = qb * qb - 4 * qa * qc;
+      if (disc < 0) continue;
+      const t = (-qb - Math.sqrt(disc)) / (2 * qa);
+      if (t < 0 || t > dt) continue;
+      if (!best || t < best.t) best = { t, a, b };
+    }
+  }
+  return best;
+}
+
+// Resolve um contato bola-bola no instante exato: impulso normal de
+// massas iguais (momento exato) + throw Alciatore μ(v) stick/slip.
+function resolveBallBall(a, b, events) {
+  const min = BALL_R * 2;
+  let dx = b.x - a.x, dy = b.y - a.y;
+  let d = Math.hypot(dx, dy), nx, ny;
+  if (d < 1e-9) {
+    const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+    const rm = Math.hypot(rvx, rvy);
+    if (rm > 0) { nx = rvx / rm; ny = rvy / rm; } else { nx = 1; ny = 0; }
+    d = 0;
+  } else { nx = dx / d; ny = dy / d; }
+  if (d < min) { // separa sobreposição residual (spawn/cluster)
+    const overlap = (min - d) / 2;
+    a.x -= nx * overlap; a.y -= ny * overlap;
+    b.x += nx * overlap; b.y += ny * overlap;
+  }
+  const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) {
+    // Raspão sem aproximação normal neste instante: registra o contato
+    // (senão vira falta injusta de "não acertou nenhuma bola").
+    if (Math.hypot(rvx, rvy) > 25)
+      events.push({ type: 'hit', a: a.id, b: b.id, impact: 0 });
+    return;
+  }
+  const e = PHYSICS.restitutionBall;
+  const imp = (-(1 + e) * vn) / 2; // impulso normal por unidade de massa
+  a.vx -= imp * nx; a.vy -= imp * ny;
+  b.vx += imp * nx; b.vy += imp * ny;
+  applyThrow(a, b, nx, ny, imp);
+  events.push({ type: 'hit', a: a.id, b: b.id, impact: -vn });
+}
+
+// Fallback clássico de sobreposição (só se o guard do CCD estourar).
+function resolveOverlaps(balls, events) {
+  const min = BALL_R * 2;
+  for (let i = 0; i < balls.length; i++) {
+    const a = balls[i]; if (a.pocketed) continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const b = balls[j]; if (b.pocketed) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (dx * dx + dy * dy < min * min) resolveBallBall(a, b, events);
     }
   }
 }
 
-// Atrito com o feltro: deslizamento -> rolamento -> parada completa.
+// Atrito com o feltro em 3 regimes — pooltool/OpenBilliards evolve.rs
+// (Apache 2.0, reimplementado): deslizamento μs, rolamento μr Coulomb
+// puro, spinning com decaimento linear de wz.
 function integrateFriction(b, dt) {
   const R = BALL_R;
   // Deslizamento do ponto de contato: u = v - ω×(contato) no plano.
@@ -325,18 +474,20 @@ function integrateFriction(b, dt) {
   const slip = Math.hypot(ux, uy);
   const speed = Math.hypot(b.vx, b.vy);
   if (slip > 1.5) {
-    // Atrito cinético oposto ao deslizamento; o deslizamento decai a
-    // 3,5×a (translação + rotação), com teto pra não passar do rolamento.
-    const a = PHYSICS.slideAccel;
-    const scale = Math.min(1, slip / (3.5 * a * dt));
-    const ax = -a * (ux / slip) * scale, ay = -a * (uy / slip) * scale;
+    // DESLIZAMENTO: atrito cinético μs·g oposto ao deslizamento; o
+    // deslizamento decai a 3,5×a (translação + rotação, Coriolis),
+    // com teto pra não passar do rolamento. Tacada no centro entra em
+    // rolamento a 5/7·v0, como manda a teoria.
+    const acc = PHYSICS.slideAccel;
+    const scale = Math.min(1, slip / (3.5 * acc * dt));
+    const ax = -acc * (ux / slip) * scale, ay = -acc * (uy / slip) * scale;
     b.vx += ax * dt; b.vy += ay * dt;
     b.wx += (2.5 / R) * ay * dt;
     b.wy -= (2.5 / R) * ax * dt;
   } else if (speed > 0) {
-    // Rolamento: desaceleração progressiva até parar de vez.
-    const dec = (PHYSICS.rollDecel + PHYSICS.rollViscous * speed) * dt;
-    const ns = speed - dec;
+    // ROLAMENTO: Coulomb puro (desaceleração constante μr·g, sem termo
+    // viscoso) — distância de parada ∝ v², safety previsível.
+    const ns = speed - PHYSICS.rollDecel * dt;
     if (ns < PHYSICS.stopSpeed) {
       b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
     } else {
@@ -347,47 +498,91 @@ function integrateFriction(b, dt) {
   } else {
     b.wx = 0; b.wy = 0;
   }
-  // Giro lateral decai por atrito próprio e morre em tempo finito.
+  // SPINNING: giro lateral decai LINEAR (torque de atrito de spinning
+  // ≈ constante, α = 5·u_sp·g/(2R) ≈ 10,9 rad/s² — Kiefl), clamp em 0.
   if (b.wz !== 0) {
-    b.wz *= Math.exp(-dt / PHYSICS.spinDecayTau);
-    if (Math.abs(b.wz) < 0.6) b.wz = 0;
+    const dec = PHYSICS.spinDecayAlpha * dt;
+    b.wz = Math.abs(b.wz) <= dec ? 0 : b.wz - Math.sign(b.wz) * dec;
   }
 }
 
-// Throw: atrito tangencial entre bolas (pequeno, limitado, conserva momento).
+// Throw entre bolas — Alciatore TP A-5/A-14 via pooltool ball_ball.rs
+// (Apache 2.0, reimplementado): μ(v) dependente da velocidade
+// superficial relativa, regimes stick/slip com teto 1/7.
+// Convenção de sinal do jogo: wz>0 = giro anti-horário visto de cima
+// (english direito, como no visual 3D); superfície de A no contato anda
+// −R·wz na tangente t, a de B anda +R·wz. rel = surfB − surfA;
+// Δrel = 7·jt (translação dos
+// dois lados + Δω dos dois lados), daí o stick jt = −rel/7 — gearing
+// english (rel=0) cancela o throw exatamente.
 function applyThrow(a, b, nx, ny, normalImpulse) {
   const R = BALL_R;
   const tx = -ny, ty = nx; // tangente
-  // Velocidade superficial relativa no contato (inclui giro lateral).
   const surfA = (a.vx * tx + a.vy * ty) - R * a.wz;
   const surfB = (b.vx * tx + b.vy * ty) + R * b.wz;
   const rel = surfB - surfA;
   if (Math.abs(rel) < 1) return;
-  const maxThrow = PHYSICS.ballFriction * normalImpulse * 2;
-  const jt = Math.max(-maxThrow, Math.min(maxThrow, -rel * 0.18));
+  const mu = throwMu(Math.abs(rel) * UNIT_M);
+  const jtSlip = -Math.sign(rel) * mu * normalImpulse;
+  const jtStick = -rel / 7;
+  const jt = Math.abs(jtStick) <= Math.abs(jtSlip) ? jtStick : jtSlip;
   a.vx -= jt * tx; a.vy -= jt * ty;
   b.vx += jt * tx; b.vy += jt * ty;
-  a.wz -= (2.5 / R) * jt;
-  b.wz -= (2.5 / R) * jt;
+  a.wz += (2.5 / R) * jt;
+  b.wz += (2.5 / R) * jt;
 }
 
-// Rebote na tabela: restituição + atrito tangencial + efeito do giro lateral.
-// (nx,ny) = normal externa (pra onde a bola estava indo).
-function railBounce(b, nx, ny, events) {
+// Rebote na tabela/mandíbula — Han 2005 com correções de Kiefl, via
+// pooltool cushion.rs (Apache 2.0, reimplementado e simplificado p/ 2D
+// sem vz): o nariz da tabela toca ACIMA do centro (sinθ=0,27), então a
+// velocidade normal do ponto de contato é un = vn + sinθ·R·ωt — follow
+// (ωt a favor) rebote mais vivo, draw (ωt contra) morre na tabela,
+// deslizando sem spin rebote mais morto que rolando. Restituição e0
+// sobre un com a bola saindo rolando na componente normal (contato com
+// o feltro mantido durante o impacto, como em Han): vn' = −e0·un/(1+sinθ).
+// Tangencial: deslizamento do contato ut = vt − R(cosθ·wz + sinθ·ωn);
+// grip zera ut (jt = −ut/3,5: translação + Δωz/Δωn) se couber no cone
+// de atrito μ·Pn, senão slip com jt = −sign(ut)·μ·Pn.
+// (nx,ny) = normal externa (pra onde a bola estava indo: pra dentro da
+// tabela/mandíbula). Sem ganho de energia: e0<1 e atrito dissipa.
+function resolveCushion(b, nx, ny, events) {
+  const R = BALL_R;
   const vn = b.vx * nx + b.vy * ny;
   if (vn <= 0) return;
-  const e = PHYSICS.restitutionRail;
   const tx = -ny, ty = nx;
   const vt = b.vx * tx + b.vy * ty;
-  // Deslizamento tangencial do ponto de contato com a tabela.
-  const slipT = vt - BALL_R * b.wz;
-  const maxFriction = PHYSICS.railFriction * (1 + e) * vn;
-  let dvt = -Math.sign(slipT) * Math.min(maxFriction, Math.abs(slipT) * 0.55);
-  if (!Number.isFinite(dvt)) dvt = 0;
-  const vnOut = -e * vn;
-  b.vx = nx * vnOut + tx * (vt + dvt);
-  b.vy = ny * vnOut + ty * (vt + dvt);
-  b.wz -= (2.5 / BALL_R) * dvt;
+  const wn = b.wx * nx + b.wy * ny;   // spin horizontal ao longo da normal
+  const wt = b.wx * tx + b.wy * ty;   // spin horizontal ao longo da tangente
+  const s = PHYSICS.railSinTheta;
+  const c = Math.sqrt(1 - s * s);
+  const un = vn + s * R * wt;         // vel. normal do ponto de contato
+  const e0 = PHYSICS.railE0;
+  let vnOut;
+  let pn; // impulso normal estimado (p/ o cone de atrito)
+  if (un > 0) {
+    vnOut = (-e0 * un) / (1 + s);
+    pn = ((1 + e0) * un) / (1 + s);
+  } else {
+    // Draw tão forte que o ponto de contato já se afasta: sem impulso
+    // normal (a tabela não puxa), a bola para na face e o atrito do
+    // feltro puxa de volta pelo spin.
+    vnOut = 0;
+    pn = vn;
+  }
+  const ut = vt - R * (c * b.wz + s * wn);
+  const jtGrip = -ut / 3.5;
+  const jtMax = PHYSICS.railMu * pn;
+  const jt = Math.max(-jtMax, Math.min(jtMax, jtGrip));
+  const vtOut = vt + jt;
+  b.vx = nx * vnOut + tx * vtOut;
+  b.vy = ny * vnOut + ty * vtOut;
+  // Spin depois: ωt casa com o rolamento da componente normal; english
+  // e ωn recebem o torque do atrito tangencial no ponto de contato.
+  const wtOut = vnOut / R;
+  const wnOut = wn - (2.5 * s / R) * jt;
+  b.wx = nx * wnOut + tx * wtOut;
+  b.wy = ny * wnOut + ty * wtOut;
+  b.wz -= (2.5 * c / R) * jt;
   events.push({ type: 'rail', id: b.id, impact: vn });
 }
 
@@ -399,7 +594,7 @@ function railBounce(b, nx, ny, events) {
  * a previsão completa (predictShot) roda o stepper e refina pós-colisão.
  * -> {t, type:'ball'|'rail'|'pocket'|'jaw', ball?, pocket?, end:{x,y}}
  */
-export function aimRay(balls, x, y, dx, dy, ignoreId = 0) {
+export function aimRay(balls, x, y, dx, dy, ignoreId = 0, speed = 600) {
   const minX = RAIL + BALL_R, maxX = TABLE_W - RAIL - BALL_R;
   const minY = RAIL + BALL_R, maxY = TABLE_H - RAIL - BALL_R;
   const mouth = POOL_GEOM.mouthHalf;
@@ -429,14 +624,15 @@ export function aimRay(balls, x, y, dx, dy, ignoreId = 0) {
     if (perp2 >= min * min) continue;
     consider(proj - Math.sqrt(min * min - perp2), 'jaw', { jaw: j });
   }
-  // Caçapas: se o centro passa perto o bastante do centro da caçapa, a
-  // física captura — a linha termina dentro da caçapa, não na tabela.
+  // Caçapas: captura prevista = MESMO raio efetivo da física à
+  // velocidade estimada de chegada (sem sucção): centro passando dentro
+  // dele cai; fora, quem para é mandíbula/tabela.
   POCKETS.forEach((pk, pocketIndex) => {
     const ox = pk.x - x, oy = pk.y - y;
     const proj = ox * dx + oy * dy;
     if (proj <= 0) return;
     const perp2 = ox * ox + oy * oy - proj * proj;
-    const cap = POCKET_R * 0.92;
+    const cap = pocketCaptureRadius(speed, 0.92) * 0.98;
     if (perp2 >= cap * cap) return;
     consider(proj - Math.sqrt(cap * cap - perp2), 'pocket', { pocket: pk, pocketIndex });
   });
@@ -471,28 +667,66 @@ export function aimRay(balls, x, y, dx, dy, ignoreId = 0) {
  * tabela, mandíbula ou caçapa), bola fantasma EXATA no contato (centros a
  * 2R), ponto de contato, direção inicial do alvo e seta do alvo já
  * cortada pelo primeiro obstáculo. Mesma geometria da partida.
+ * v1.7.0: recebe {power, spin} — mira no ÂNGULO EFETIVO (squirt do
+ * english aplicado, igual ao strikeCue) e a seta do alvo já gira pelo
+ * throw estimado (Alciatore μ(v) stick/slip à velocidade de impacto
+ * estimada). Sem opts, assume power 0,5 sem efeito (compatibilidade).
  */
-export function aimGuide(balls, angle) {
-  const cue = balls.find((b) => b.id === 0);
-  const dx = Math.cos(angle), dy = Math.sin(angle);
-  const hit = aimRay(balls, cue.x, cue.y, dx, dy, 0);
+export function aimGuide(balls, angle, opts = {}) {
+  const power = opts.power ?? 0.5;
+  const spin = opts.spin || null;
+  let a = spin ? (spin.a || 0) : 0;
+  let b = spin ? (spin.b || 0) : 0;
+  const m = Math.hypot(a, b);
+  if (m > 0.5) { a *= 0.5 / m; b *= 0.5 / m; }
+  const squirt = squirtAngle(a);
+  const effAngle = angle - squirt;
+  const cue = balls.find((bb) => bb.id === 0);
+  const dx = Math.cos(effAngle), dy = Math.sin(effAngle);
+  const v0 = cueSpeed(power);
+  const hit = aimRay(balls, cue.x, cue.y, dx, dy, 0, v0 * 0.85);
   if (hit.type === 'ball') {
     const gx = hit.end.x, gy = hit.end.y;
     let tx = hit.ball.x - gx, ty = hit.ball.y - gy;
     const tm = Math.hypot(tx, ty) || 1; tx /= tm; ty /= tm;
     let px = -ty, py = tx;
     if (px * dx + py * dy < 0) { px = -px; py = -py; }
-    // Seta do alvo: até 84 un. ou o primeiro obstáculo (sem atravessar nada).
-    const arrow = aimRay(balls, hit.ball.x, hit.ball.y, tx, ty, hit.ball.id);
+    // Throw estimado: velocidade de impacto aprox. pelo atrito do feltro
+    // (deslizando decai forte, rolando devagar), rel superficial com o
+    // english residual, jt stick/slip igual ao resolvedor.
+    const decEff = PHYSICS.rollDecel +
+      (PHYSICS.slideAccel - PHYSICS.rollDecel) *
+      Math.max(0, Math.min(1, 1 - b / 0.4));
+    const vImp = Math.sqrt(Math.max(60 * 60, v0 * v0 - 2 * decEff * hit.t));
+    const tX = -ty, tY = tx; // tangente do contato
+    const wz0 = (2.5 * a * v0) / BALL_R;
+    const travelT = hit.t / Math.max(80, (v0 + vImp) / 2);
+    const wzImp = Math.sign(wz0) *
+      Math.max(0, Math.abs(wz0) - PHYSICS.spinDecayAlpha * travelT);
+    const surfCue = vImp * (dx * tX + dy * tY) - BALL_R * wzImp;
+    const surfTgt = BALL_R * (hit.ball.wz || 0);
+    const rel = surfTgt - surfCue;
+    const imp = 0.98 * vImp * Math.max(0.02, dx * tx + dy * ty);
+    const jtSlip = -Math.sign(rel) * throwMu(Math.abs(rel) * UNIT_M) * imp;
+    const jtStick = -rel / 7;
+    const jt = Math.abs(jtStick) <= Math.abs(jtSlip) ? jtStick : jtSlip;
+    const throwAngle = Math.atan2(jt, imp);
+    const cosT = Math.cos(throwAngle), sinT = Math.sin(throwAngle);
+    const dirX = tx * cosT + tX * sinT, dirY = ty * cosT + tY * sinT;
+    // Seta do alvo (com throw): até 84 un. ou o primeiro obstáculo.
+    const arrow = aimRay(balls, hit.ball.x, hit.ball.y, dirX, dirY,
+      hit.ball.id, imp * 0.9);
     const arrowLen = Math.min(84, arrow.t);
     return {
       end: { x: gx, y: gy }, ghost: { x: gx, y: gy },
       contactPoint: { x: (gx + hit.ball.x) / 2, y: (gy + hit.ball.y) / 2 },
       targetId: hit.ball.id, targetPos: { x: hit.ball.x, y: hit.ball.y },
-      targetDir: { x: tx, y: ty }, tangentDir: { x: px, y: py },
-      targetArrowEnd: { x: hit.ball.x + tx * arrowLen, y: hit.ball.y + ty * arrowLen },
+      targetDir: { x: dirX, y: dirY }, tangentDir: { x: px, y: py },
+      targetArrowEnd: { x: hit.ball.x + dirX * arrowLen, y: hit.ball.y + dirY * arrowLen },
       targetArrowType: arrow.type,
       endType: 'ball', hitRail: false, distance: hit.t,
+      aimAngle: angle, effectiveAngle: effAngle, squirt,
+      throwAngle, impactSpeed: vImp,
     };
   }
   return {
@@ -501,6 +735,8 @@ export function aimGuide(balls, angle) {
     targetArrowEnd: null, targetArrowType: null,
     endType: hit.type, pocketIndex: hit.pocketIndex ?? null,
     hitRail: hit.type === 'rail' || hit.type === 'jaw', distance: hit.t,
+    aimAngle: angle, effectiveAngle: effAngle, squirt,
+    throwAngle: 0, impactSpeed: v0,
   };
 }
 
@@ -611,10 +847,21 @@ export function createShot(state, angle, power, opts = {}) {
   }
   for (const b of state.balls) ensureSpin(b);
   const clearedBefore = clearedGroup(state, state.turn);
+  // Registro da tacada (replay local/depuração): versão da física +
+  // parâmetros + posições iniciais. Sinuca não é online; num futuro
+  // online o servidor simula com este mesmo sinuca.js a partir daqui.
+  const record = {
+    physicsVersion: PHYSICS_VERSION,
+    angle, power,
+    spin: opts.spin ? { a: opts.spin.a || 0, b: opts.spin.b || 0 } : null,
+    initialPositions: state.balls.map((b) =>
+      ({ id: b.id, x: b.x, y: b.y, pocketed: !!b.pocketed })),
+  };
   strikeCue(cue, angle, power, opts.spin || null);
 
   let acc = 0, elapsed = 0, finished = false;
   const session = {
+    record,
     events: [], firstContact: null, pocketed: [], scratch: false,
     get done() { return finished || !ballsMoving(state.balls) || elapsed > 30; },
     advance(frameDt) {
@@ -647,7 +894,7 @@ export function createShot(state, angle, power, opts = {}) {
           cue.pocketed = false; cue.x = pos.x; cue.y = pos.y;
         }
         session.result = {
-          ok: true, training: true, pocketed: session.pocketed,
+          ok: true, training: true, record, pocketed: session.pocketed,
           firstContact: session.firstContact, scratch: session.scratch,
           foul: false, reason: '', winner: null, continueTurn: true,
         };
@@ -670,9 +917,9 @@ export function createShot(state, angle, power, opts = {}) {
         cue.pocketed = false; cue.x = pos.x; cue.y = pos.y;
         cue.vx = 0; cue.vy = 0; cue.wx = 0; cue.wy = 0; cue.wz = 0;
       }
-      state.log.push({ type: 'shot', pocketed: session.pocketed, foul: result.foul, reason: result.reason });
+      state.log.push({ type: 'shot', pocketed: session.pocketed, foul: result.foul, reason: result.reason, record });
       session.result = {
-        ok: true, events: session.events, pocketed: session.pocketed,
+        ok: true, record, events: session.events, pocketed: session.pocketed,
         firstContact: session.firstContact, scratch: session.scratch, ...result,
       };
       return session.result;
@@ -697,7 +944,11 @@ export function simulateShot(state, angle, power, opts = {}) {
 
 /**
  * Mira do bot: bola fantasma com erro conforme a skill, penalizando caminho
- * bloqueado (branca->fantasma e alvo->caçapa). Sem efeito (spin) por desenho.
+ * bloqueado (branca->fantasma e alvo->caçapa). Sem efeito (spin) por desenho
+ * — logo sem squirt pra compensar; compensa o THROW estimado girando a
+ * normal do contato no sentido contrário (mesma conta do aimGuide).
+ * Power recalibrado pro feltro v1.7.0 (rolamento 75 vs 130+viscoso:
+ * a bola anda mais, então menos força pra mesma distância).
  * -> {angle, power, targetId, pocketIndex, spin:null}
  */
 export function botAim(state, skill = 0.5, rng) {
@@ -728,8 +979,25 @@ export function botAim(state, skill = 0.5, rng) {
     pockets().forEach((p, pocketIndex) => {
       const dx = p.x - t.x, dy = p.y - t.y;
       const distTP = Math.hypot(dx, dy);
-      const gx = t.x - (dx / distTP) * BALL_R * 2;
-      const gy = t.y - (dy / distTP) * BALL_R * 2;
+      const ndx = dx / distTP, ndy = dy / distTP;
+      // Compensação simples de throw: estima o desvio do alvo e gira a
+      // normal do contato pro outro lado, pra direção real (com throw)
+      // apontar pra caçapa.
+      const distCG0 = Math.hypot(t.x - cue.x, t.y - cue.y);
+      const powerEst = Math.max(0.16, Math.min(0.78, 0.13 + (distCG0 + distTP) / 1400));
+      const vImp = cueSpeed(powerEst) * 0.78;
+      const aimDx = (t.x - cue.x) / (distCG0 || 1), aimDy = (t.y - cue.y) / (distCG0 || 1);
+      const vtCue = vImp * (aimDx * -ndy + aimDy * ndx);
+      const rel = -vtCue;
+      const imp = 0.98 * vImp * Math.max(0.05, aimDx * ndx + aimDy * ndy);
+      const jtSlip = -Math.sign(rel) * throwMu(Math.abs(rel) * UNIT_M) * imp;
+      const jtStick = -rel / 7;
+      const jt = Math.abs(jtStick) <= Math.abs(jtSlip) ? jtStick : jtSlip;
+      const throwAngle = Math.atan2(jt, imp);
+      const cosT = Math.cos(-throwAngle), sinT = Math.sin(-throwAngle);
+      const cnx = ndx * cosT + (-ndy) * sinT, cny = ndy * cosT + ndx * sinT;
+      const gx = t.x - cnx * BALL_R * 2;
+      const gy = t.y - cny * BALL_R * 2;
       const distCG = Math.hypot(gx - cue.x, gy - cue.y);
       const cut = Math.abs(Math.atan2(gy - cue.y, gx - cue.x) - Math.atan2(dy, dx));
       const cutPenalty = Math.min(cut, Math.PI * 2 - cut);
@@ -744,7 +1012,7 @@ export function botAim(state, skill = 0.5, rng) {
   const errScale = (1 - Math.max(0, Math.min(1, skill))) * 0.055;
   const gauss = (nextRandom(null, rng) + nextRandom(null, rng) + nextRandom(null, rng) - 1.5) / 1.5;
   angle += gauss * errScale;
-  const power = Math.max(0.18, Math.min(0.85, 0.16 + best.dist / 1100));
+  const power = Math.max(0.16, Math.min(0.78, 0.13 + best.dist / 1400));
   return { angle, power, targetId: best.target.id, pocketIndex: best.pocketIndex, spin: null };
 }
 

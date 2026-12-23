@@ -86,8 +86,10 @@ async function goHome(page) {
     }).catch(() => false);
     if (placed) { betDone = true; break; }
     const btn = await page.$("[data-bet]:not([disabled])");
-    if (btn) { try { await btn.tap({ timeout: 4000, force: true }); } catch (e) {} }
-    else await sleep(600);
+    // SwiftShader a ~1fps: o tap pode estourar o timeout mas o clique
+    // cair depois (provado pelo estado). Toca uma vez e espera o estado.
+    if (btn && i % 12 === 0) { try { await btn.tap({ timeout: 8000, force: true }); } catch (e) {} }
+    else await sleep(800);
   }
   check("apostou pelo botão real", betDone);
   let played = false;
@@ -104,8 +106,8 @@ async function goHome(page) {
     }).catch(() => 99);
     if (now < hand0) { played = true; break; }
     const card = await page.$("[data-handcard]");
-    if (card) { try { await card.tap({ timeout: 4000, force: true }); } catch (e) {} }
-    else await sleep(600);
+    if (card && i % 12 === 0) { try { await card.tap({ timeout: 8000, force: true }); } catch (e) {} }
+    else await sleep(800);
   }
   check("jogou carta pela interface", played);
   await sleep(1600);

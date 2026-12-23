@@ -7,6 +7,7 @@ export * from './cards.js';
 export * from './vinteum.js';
 export * from './sinuca.js';
 export * from './save.js';
+export * from './controles.js';
 
 export * as capote from './capote.js';
 export * as truco from './truco.js';
