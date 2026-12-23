@@ -399,8 +399,8 @@ function showHelp() {
     <p>Mesa aberta até encaçapar a primeira bola (define lisas × listradas). Encaçapou do seu grupo sem falta, continua. Falta (branca na caçapa, não acertar bola, acertar grupo errado primeiro) passa a vez e dá <b>bola na mão</b> reposicionável. A <b>bola 8</b> só depois de limpar seu grupo — 8 cedo, 8 com falta ou 8 junto com a branca é derrota. Sem regra de tabela após contato e sem anunciar caçapa da 8 (simplificações declaradas).</p>
     <p><b>Mira:</b> arraste pra girar (no PC, mover o mouse na horizontal também gira; ajuste fino nas setas, segurar repete). A <b>faixa amarela</b> sai do centro da branca até o primeiro contato, a <b>bola fantasma amarela</b> marca onde a branca encosta, o anel ciano destaca a primeira bola atingida e a <b>faixa ciano</b> mostra pra onde ela vai; laranja é a branca depois do contato e magenta são os rebotes nas tabelas. A previsão usa a mesma física da partida. Dá pra desligar cada ajuda nos Ajustes.</p>
     <p><b>Tacar no celular:</b> arraste o dedo na mesa pra mirar (arrasto lento/curto é ajuste fino). Pra tacar, toque na <b>barra de força lateral</b> e <b>puxe pra baixo</b> — o taco recua junto e o medidor mostra a força em %; <b>solte pra tacar</b>. Voltar o dedo ao topo antes de soltar cancela, e toque curto acidental não taca. O lado da barra (destro/canhoto) e a sensibilidade ficam nos Ajustes.</p>
-    <p><b>Tacar no PC:</b> mire movendo o mouse na horizontal. <b>Segure Ctrl pra travar a mira</b> (aparece "MIRA TRAVADA"), arraste o mouse <b>pra trás</b> pra recuar o taco e <b>avance pra frente</b> pra tacar — a <b>velocidade do avanço</b> decide a força: devagar é toque suave, rápido é quebra. Soltar o Ctrl antes do contato ou apertar <b>Esc</b> cancela sem tacar; avançar devagar demais também cancela (não vira tacada acidental). Slider de força + botão TACAR continuam como alternativa nos dois.</p>
-    <p><b>Efeito:</b> toque no círculo da branca pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. Com english a branca sai levemente desviada pro lado oposto (squirt, como no real) — a mira já mostra a direção de verdade, com o desvio do alvo (throw) na seta ciano. <b>Câmera:</b> botão de câmera ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; botões de zoom ou scroll/pinça aproximam.</p>
+    <p><b>Tacar no PC:</b> mire movendo o mouse na horizontal. <b>Segure Ctrl pra travar a mira</b> (aparece "MIRA TRAVADA"), arraste o mouse <b>pra trás</b> pra recuar o taco e <b>avance pra frente</b> pra tacar — a <b>velocidade do avanço</b> decide a força: devagar é toque suave, rápido é quebra. Soltar o Ctrl antes do contato ou apertar <b>Esc</b> cancela sem tacar; avançar devagar demais também cancela (não vira tacada acidental).</p>
+    <p><b>Efeito:</b> toque no círculo da branca, logo abaixo da barra de força, pra escolher onde o taco bate — em cima segue (follow), embaixo puxa (draw), dos lados gira (english) e muda a saída da tabela. Com english a branca sai levemente desviada pro lado oposto (squirt, como no real) — a mira já mostra a direção de verdade, com o desvio do alvo (throw) na seta ciano. <b>Câmera:</b> botão de câmera ou tecla C alterna tacada (principal), 1ª pessoa, 3ª pessoa, superior, livre e fixa; botões de zoom ou scroll/pinça aproximam.</p>
 `);
 }
 
@@ -1065,12 +1065,8 @@ function startSinuca() {
   const myTurnNow = () => (training || state.turn === 0) && !shooting && !finished;
   const cueValidNow = () => !state.ballInHand || L.validCuePlacement(state.balls, cue().x, cue().y);
   const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
-  function syncPowerUi() {
-    const pw = $('#pool-power');
-    if (pw) { pw.value = String(Math.round(power * 100)); pw.style.setProperty('--fill', Math.round(power * 100) + '%'); }
-    const lbl = $('#pool-power-label');
-    if (lbl) lbl.textContent = Math.round(power * 100) + '%';
-  }
+  // v1.9.1: sem slider inferior — a força só aparece na barra lateral.
+  function syncPowerUi() { updateShotHud(); }
   function updateShotHud() {
     const lock = $('#pool-lock'), lockText = $('#pool-lock-text');
     if (lock) {
@@ -1122,54 +1118,47 @@ function startSinuca() {
     const myTurn = training || state.turn === 0;
     const cueValid = !state.ballInHand || L.validCuePlacement(state.balls, cue().x, cue().y);
     hud.innerHTML = `${topbar()}
-      <div class="scoreboard">
+      <div class="scoreboard pool-score">
         <div class="score-chip ${state.turn === 0 ? 'turn' : ''}"><div class="nm">Você</div>${groupLabel(0)}</div>
         <div class="score-chip ${state.turn === 1 && !training ? 'turn' : ''}"><div class="nm">${training ? 'Treino' : 'Seu Nestor'}</div>${training ? 'sem adversário' : groupLabel(1)}</div>
       </div>
-      <div class="banner">${banner}</div>
+      <div class="banner pool-banner">${banner}</div>
       ${myTurn && !shooting && !finished ? `
       <div id="pool-lock" hidden>${icon('lock')}<span id="pool-lock-text">MIRA TRAVADA</span></div>
-      <div id="pool-powerbar" class="side-${save.settings.shotBarSide === 'esquerda' ? 'left' : 'right'}" role="slider" aria-label="Barra de força: toque, puxe pra baixo e solte pra tacar">
-        <div class="pb-cue">${icon('cue')}</div>
-        <div class="pb-pct" id="pool-bar-pct">${Math.round(power * 100)}%</div>
-        <div class="pb-track"><div class="pb-fill" id="pool-bar-fill" style="height:${Math.round(power * 100)}%"></div><div class="pb-min"></div></div>
-        <div class="pb-label">FORÇA</div>
+      <div id="pool-shot-side" class="side-${save.settings.shotBarSide === 'esquerda' ? 'left' : 'right'}">
+        <div id="pool-powerbar" role="slider" aria-label="Barra de força: toque, puxe pra baixo e solte pra tacar">
+          <div class="pb-cue">${icon('cue')}</div>
+          <div class="pb-pct" id="pool-bar-pct">${Math.round(power * 100)}%</div>
+          <div class="pb-track"><div class="pb-fill" id="pool-bar-fill" style="height:${Math.round(power * 100)}%"></div><div class="pb-min"></div></div>
+          <div class="pb-label">FORÇA</div>
+        </div>
+        <div class="spin-box">
+          <div id="pool-spin" role="slider" aria-label="Efeito na bola branca" title="Toque pra escolher o efeito">
+            <div id="pool-spin-dot"></div>
+          </div>
+          <button id="pool-spin-reset" aria-label="Efeito no centro">${icon('target', 'ic-sm')} centro</button>
+        </div>
       </div>` : ''}
-      <div class="actionbar">
+      <div class="actionbar pool-action">
         ${myTurn && !shooting && !finished ? `
           <div class="pool-controls">
             <button id="pool-left" aria-label="Mirar esquerda">${icon('chevL')}</button>
-            <input type="range" id="pool-power" min="2" max="100" value="${Math.round(power * 100)}" aria-label="Força" style="--fill:${Math.round(power * 100)}%">
             <button id="pool-right" aria-label="Mirar direita">${icon('chevR')}</button>
             <div class="pool-cam-btns">
               <button id="pool-zoom-in" aria-label="Aproximar câmera">${icon('zoomIn')}</button>
               <button id="pool-zoom-out" aria-label="Afastar câmera">${icon('zoomOut')}</button>
               <button id="pool-cam" aria-label="Trocar câmera">${icon('camera')}</button>
             </div>
-            <div class="spin-box">
-              <div id="pool-spin" role="slider" aria-label="Efeito na bola branca" title="Toque pra escolher o efeito">
-                <div id="pool-spin-dot"></div>
-              </div>
-              <button id="pool-spin-reset" aria-label="Efeito no centro">${icon('target', 'ic-sm')} centro</button>
-            </div>
           </div>
-          <div class="hint">Arraste pra mirar · puxe a barra pra tacar · PC: segure Ctrl · força <span id="pool-power-label">${Math.round(power * 100)}%</span> · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
+          <div class="hint">Arraste pra mirar · puxe a barra e solte pra tacar · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
           ${state.ballInHand ? `<div class="emote-row">
             <button data-move="left">${icon('arrowL')} branca</button><button data-move="right">branca ${icon('arrowR')}</button>
             <button data-move="up">${icon('arrowU')} branca</button><button data-move="down">branca ${icon('arrowD')}</button></div>
             ${cueValid ? '' : `<div class="hint" style="color:var(--red)">${icon('alert')} Posição inválida da branca — afaste das outras bolas e das caçapas</div>`}` : ''}
-          <button class="shoot-btn btn-red" id="pool-shoot" ${cueValid ? '' : 'disabled'}>${icon('ball8')} TACAR!</button>
-          ${training ? `<button class="btn-ghost" id="pool-reset" style="width:100%;margin-top:8px;min-height:48px">${icon('refresh')} Rearmar as bolas</button>` : ''}
+          ${training ? `<button class="btn-ghost pool-reset-btn" id="pool-reset">${icon('refresh')} Rearmar as bolas</button>` : ''}
         ` : `<div class="hint">${finished ? '' : 'Seu Nestor tá mirando...'}</div>`}
       </div>`;
     bindHome();
-    const pw = $('#pool-power');
-    if (pw) pw.oninput = () => {
-      power = pw.value / 100;
-      pw.style.setProperty('--fill', pw.value + '%');
-      $('#pool-power-label').textContent = pw.value + '%';
-      aim(true);
-    };
     const holdRepeat = (el, fn) => {
       if (!el) return;
       let timer = null, delay = null;
@@ -1240,8 +1229,6 @@ function startSinuca() {
       syncBalls();
       render(banner);
     });
-    const sh = $('#pool-shoot');
-    if (sh) sh.onclick = () => shoot(angle, power, spin);
     const rs = $('#pool-reset');
     if (rs) rs.onclick = () => { state = L.createPoolState({ players: state.players }); syncBalls(true); render('Bolas rearmadas. Taca!'); };
     const barEl = $('#pool-powerbar');
@@ -1490,7 +1477,7 @@ function startSinuca() {
     else if (e.key === '-') { safe(() => world.poolZoom(-0.12)); aim(true); }
     else if (e.key === 'c' || e.key === 'C') cycleCamera();
     else if ((e.key === ' ' || e.key === 'Enter') && (training || state.turn === 0)) {
-      e.preventDefault(); shoot(angle, power, spin);
+      e.preventDefault(); if (cueValidNow()) shoot(angle, power, spin);
     } else if ('wasdWASD'.includes(e.key)) {
       safe(() => world.poolMove(e.key.toLowerCase(), save.settings));
       aim(true);

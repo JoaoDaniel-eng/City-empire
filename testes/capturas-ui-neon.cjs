@@ -85,7 +85,7 @@ async function runViewport(browser, label, ctxOpts) {
   await tap("#bj-stand"); await page.waitForSelector(".modal-back", { timeout: 60000 }); await sleep(700); await shot("15-modal-21");
   await tap("#bj-quit"); await page.waitForSelector("#m-capote", { timeout: 30000 }); await sleep(500);
   await tap("#m-sinuca"); await shot("16-sinuca-setup");
-  await tap("#pool-start"); await page.waitForSelector("#pool-shoot", { timeout: 60000 }); await sleep(2000); await shot("17-sinuca-hud");
+  await tap("#pool-start"); await page.waitForSelector("#pool-powerbar", { timeout: 60000 }); await sleep(2000); await shot("17-sinuca-hud");
   await home();
 
   // Online: servidor local serve o build da raiz; endereço digitado na tela

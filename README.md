@@ -145,6 +145,24 @@ node testes/verificar-3d.cjs         # interface real mobile+desktop
 node testes/controles-tacada.cjs     # gestos de tacada PC+celular (v1.9.0)
 npm run build                        # regenera capotou-3d.html
 ```
+**v1.9.2 (mesa e bolas maiores + caçapa sem anel, 2026-12-23, local —
+NÃO publicada; produção segue v1.9.0)**: pedido do Daniel — mesa e
+bolas 25% maiores proporcionalmente (feltro 1,14×2,28 → 1,425×2,85 m,
+bola Ø65 → Ø81 mm) escalando só o mapeamento lógica→3D
+(`POOL_GROW=1,25` em `src/three/world.js`): física lógica, regras,
+mira pelo mesmo stepper, HUD 1.9.1, controles e saves intactos, e a
+jogabilidade relativa idêntica. Corpo/pernas/tabelas/caçapas/taco/
+mira/luminária acompanham a escala; câmeras recuam menos que 25% pra
+mesa ocupar mais tela (superior segue limitada pelo teto do salão). Anel
+metálico e lábio de couro ao redor das caçapas removidos (só visual;
+captura física igual), boca rente ao feltro.
+**v1.9.1 (HUD da sinuca enxuto, 2026-12-23, local — NÃO publicada;
+produção segue v1.9.0)**: pedido do Daniel após o playtest — removidos
+o slider de força inferior e o botão TACAR (a barra lateral já mostra
+a força e taca ao soltar); bolinha de efeito logo abaixo da barra
+lateral; placar/banner/controles inferiores menores. Física, mira
+preditiva, câmera de tacada, Ctrl+mouse, barra com cancelamento no
+topo, multiplayer e saves intactos.
 **v1.9.0 (controles de tacada, 2026-12-22, publicada e verificada em
 produção com autorização do Daniel — fila completa v1.5.0 personagens,
 v1.6.0 ambiente CC0, v1.7.0 física avançada, v1.8.0 interface neon e

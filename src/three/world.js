@@ -4,7 +4,10 @@
 //
 // MAPEAMENTO DA SINUCA (lógica -> 3D) — transform único e ISOTRÓPICO:
 //   lógica: mesa 360x640, tabela 40; retângulo das faces 280x560 un.
-//   3D:     feltro de 1.14 x 2.28 m; 1 un. = 1.14/280 m nos dois eixos
+//   3D:     feltro de 1,425 x 2,85 m (v1.9.2: mesa+bolas +25% vs
+//           1,14x2,28 m, mesma proporção — só o mapeamento escala, a
+//           física lógica e a jogabilidade relativa não mudam);
+//           1 un. = 1,425/280 m nos dois eixos
 //   x3d = POOL.x + (x-180) * S    z3d = POOL.z + (y-320) * S
 //   A face visual da tabela coincide com o limite físico e a caçapa
 //   visual fica sobre a caçapa física (sem parede invisível).
@@ -46,9 +49,14 @@ import {
 
 const TABLE = { x: 0, z: 1.0, r: 1.12, topY: 0.80 };          // mesa redonda de cartas
 const VINTEUM = { x: -4.6, z: 3.05, topY: 0.78 };               // mesinha do 21
-const POOL = { x: 4.9, z: 0.15, w: 1.14, l: 2.28, topY: 0.84 }; // sinuca
+// v1.9.2 (pedido do Daniel): mesa e bolas 25% maiores, proporcionalmente.
+// POOL.w/l alimentam POOL_SCALE -> BALL_R, caçapas, bocas, mira, taco e
+// câmeras derivam daqui, então física visual e lógica seguem coincidentes.
+const POOL_GROW = 1.25;
+const POOL = { x: 4.9, z: 0.15, w: 1.14 * POOL_GROW, l: 2.28 * POOL_GROW, topY: 0.84 }; // sinuca
 const POOL_SCALE = POOL.w / 280; // m por unidade lógica (isotrópico)
 const BALL_R = 8 * POOL_SCALE;   // raio físico da bola (8 un.) em metros
+export const POOL_3D = { grow: POOL_GROW, w: POOL.w, l: POOL.l, ballR: BALL_R, scale: POOL_SCALE };
 const FELTS = { verde: 0x1e6e46, vinho: 0x6e1e2e, azul: 0x1e4a7a, roxo: 0x4a2a6e, preto: 0x23262b };
 export const FELT_COLORS = Object.keys(FELTS);
 export const CARD_BACK_STYLES = ['classico', 'vermelho', 'dourado', 'praia', 'azulejo', 'neon', 'junina'];
@@ -706,7 +714,7 @@ export class BotecoWorld {
                 new THREE.Vector3(VINTEUM.x, 0.9, VINTEUM.z - 0.3)];
       case 'sinuca':
         if (this._poolCamGoal) return this._poolCamGoal;
-        return [new THREE.Vector3(POOL.x, 2.85, POOL.z + 3.15),
+        return [new THREE.Vector3(POOL.x, 3.0, POOL.z + 3.45),
                 new THREE.Vector3(POOL.x, 0.78, POOL.z - 0.25)];
       default: { // lobby passeando
         if (this.scenario === 'praia') {
@@ -750,7 +758,7 @@ export class BotecoWorld {
     this.scene.add(this.lampLight, this.lampLight.target);
     // Luz principal da sinuca: spot da luminária de 3 cúpulas cobrindo a
     // mesa inteira — é ela que desenha a sombra das bolas no feltro.
-    this.poolLight = new THREE.SpotLight(0xffd9a8, 10.5, 9, 0.82, 0.48, 1.65);
+    this.poolLight = new THREE.SpotLight(0xffd9a8, 10.5, 9, 0.92, 0.48, 1.65);
     this.poolLight.position.set(POOL.x, 2.32, POOL.z);
     this.poolLight.target.position.set(POOL.x, POOL.topY, POOL.z);
     this.poolLight.shadow.camera.near = 0.5;
@@ -780,7 +788,7 @@ export class BotecoWorld {
     this.tableFillLight.position.set(TABLE.x - 1.15, 2.15, TABLE.z + 2.35);
     this.scene.add(this.tableFillLight);
     this.poolFillLight = new THREE.PointLight(0xcfe4ff, 2.0, 5, 1.9);
-    this.poolFillLight.position.set(POOL.x + 0.4, 2.0, POOL.z + 2.2);
+    this.poolFillLight.position.set(POOL.x + 0.4, 2.0, POOL.z + 2.5);
     this.scene.add(this.poolFillLight);
   }
 
@@ -1511,9 +1519,9 @@ export class BotecoWorld {
   }
   setTableStyle(styleKey) {
     const styles = {
-      classica: { wood: 0xc79a68, dark: 0x8a6238, cush: 0x17603a, rim: 0xc9a15e },
-      rustica: { wood: 0xe0b98a, dark: 0xb98a5e, cush: 0x2e7d4f, rim: 0x8a8f96 },
-      noite: { wood: 0x3a3f47, dark: 0x23262b, cush: 0x2a2e35, rim: 0xf4c542 },
+      classica: { wood: 0xc79a68, dark: 0x8a6238, cush: 0x17603a },
+      rustica: { wood: 0xe0b98a, dark: 0xb98a5e, cush: 0x2e7d4f },
+      noite: { wood: 0x3a3f47, dark: 0x23262b, cush: 0x2a2e35 },
     };
     const st = styles[styleKey];
     if (!st) throw new Error(`mesa desconhecida: ${styleKey}`);
@@ -1521,7 +1529,6 @@ export class BotecoWorld {
     if (this.poolWoodMat) this.poolWoodMat.color.setHex(st.wood);
     if (this.poolWoodDarkMat) this.poolWoodDarkMat.color.setHex(st.dark);
     if (this.poolCushMat) this.poolCushMat.color.setHex(st.cush);
-    if (this.poolRimMat) this.poolRimMat.color.setHex(st.rim);
   }
   setCue(styleKey) {
     const styles = {
@@ -1634,15 +1641,15 @@ export class BotecoWorld {
     const ch = this._buildCharacter(this._member(castId), { standing: true });
     // taco na mão direita, apontado pra mesa (pose de quem espera a vez)
     const cueG = new THREE.Group();
-    const shaft = this._cyl(cueG, 0.011, 0.017, 1.05,
+    const shaft = this._cyl(cueG, 0.011 * POOL_GROW, 0.017 * POOL_GROW, 1.05 * POOL_GROW,
       new THREE.MeshPhysicalMaterial({
         color: 0xd9b48f, roughness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.22,
       }), 0, 0, 0, 12);
     shaft.rotation.x = Math.PI / 2;
-    const butt = this._cyl(cueG, 0.018, 0.022, 0.42,
+    const butt = this._cyl(cueG, 0.018 * POOL_GROW, 0.022 * POOL_GROW, 0.42 * POOL_GROW,
       new THREE.MeshPhysicalMaterial({
         color: 0x33526e, roughness: 0.38, clearcoat: 0.85, clearcoatRoughness: 0.25,
-      }), 0, 0, -0.72, 12);
+      }), 0, 0, -0.72 * POOL_GROW, 12);
     butt.rotation.x = Math.PI / 2;
     cueG.position.set(0, -0.92, 0.04);
     cueG.rotation.set(1.52, -0.12, 0.08);
@@ -1651,8 +1658,8 @@ export class BotecoWorld {
     ch.armR.elbow.rotation.x = -0.35;
     ch.armL.shoulder.rotation.x = -0.7;
     ch.armL.elbow.rotation.x = -0.5;
-    ch.group.position.set(POOL.x + 1.35, 0, POOL.z - 1.35);
-    ch.group.rotation.y = Math.atan2(POOL.x - (POOL.x + 1.35), POOL.z - (POOL.z - 1.35));
+    ch.group.position.set(POOL.x + 1.68, 0, POOL.z - 1.55);
+    ch.group.rotation.y = Math.atan2(POOL.x - (POOL.x + 1.68), POOL.z - (POOL.z - 1.55));
     ch.seatIndex = -3;
     setCharacterExpression(ch, 'carta');
     this.scene.add(ch.group);
@@ -1715,7 +1722,7 @@ export class BotecoWorld {
   }
   _clampPoolCam(pos) {
     pos.x = clamp(pos.x, -7.6, 7.6);
-    pos.y = clamp(pos.y, 1.02, 4.05);
+    pos.y = clamp(pos.y, 1.02, 4.05); // abaixo do teto
     pos.z = clamp(pos.z, -5.6, 6.3);
     // nunca dentro da geometria da mesa de sinuca
     if (Math.abs(pos.x - POOL.x) < POOL.w / 2 + 0.22 &&
@@ -1742,7 +1749,7 @@ export class BotecoWorld {
     } else if (mode === 'superior') {
       pos = new THREE.Vector3(
         POOL.x + Math.sin(orbit.yaw) * 0.55,
-        4.55 / zoom,
+        4.55 / zoom, // clamp segura abaixo do teto (4,32 m)
         POOL.z + Math.cos(orbit.yaw) * 0.55 + 0.85);
       target = new THREE.Vector3(POOL.x, POOL.topY, POOL.z);
     } else if (mode === 'livre') {
@@ -1782,7 +1789,7 @@ export class BotecoWorld {
     const pos = new THREE.Vector3(
       POOL.x + (f.x - POOL.x) * 0.35,
       2.75,
-      POOL.z + 2.9 + (f.z - POOL.z) * 0.25);
+      POOL.z + 3.15 + (f.z - POOL.z) * 0.25);
     const target = new THREE.Vector3(f.x, POOL.topY, f.z);
     this._poolCamGoal = [this._clampPoolCam(pos), target];
   }
@@ -2329,6 +2336,7 @@ export class BotecoWorld {
 
   // ---------- sinuca ----------
   _buildPoolTable() {
+    const G = POOL_GROW; // escala horizontal da mesa/bolas (v1.9.2)
     const g = new THREE.Group(); g.position.set(POOL.x, 0, POOL.z); this.scene.add(g);
     this.poolGroup = g;
     // Madeira nobre envernizada (veios + normal + roughness do verniz
@@ -2350,42 +2358,43 @@ export class BotecoWorld {
       envMapIntensity: 0.3,
     });
     // corpo + pernas
-    this._box(g, POOL.w + 0.34, 0.24, POOL.l + 0.34, wood, 0, POOL.topY - 0.16, 0).castShadow = true;
+    this._box(g, POOL.w + 0.34 * G, 0.24, POOL.l + 0.34 * G, wood, 0, POOL.topY - 0.16, 0).castShadow = true;
     // avental com friso + gaveta de bolas
-    this._box(g, POOL.w + 0.38, 0.045, POOL.l + 0.38, woodDark, 0, POOL.topY - 0.30, 0);
-    this._box(g, 0.52, 0.13, 0.03, woodDark, 0, POOL.topY - 0.17, POOL.l / 2 + 0.185);
-    this._sph(g, 0.022, this._mat(0xc9a15e, 0.35, { metalness: 0.6 }), 0, POOL.topY - 0.17, POOL.l / 2 + 0.21, 10);
+    this._box(g, POOL.w + 0.38 * G, 0.045, POOL.l + 0.38 * G, woodDark, 0, POOL.topY - 0.30, 0);
+    this._box(g, 0.52 * G, 0.13, 0.03, woodDark, 0, POOL.topY - 0.17, POOL.l / 2 + 0.185 * G);
+    this._sph(g, 0.022, this._mat(0xc9a15e, 0.35, { metalness: 0.6 }), 0, POOL.topY - 0.17, POOL.l / 2 + 0.21 * G, 10);
     // pernas torneadas (lathe) com pé e colar
     const legProfile = [
       [0.085, 0], [0.11, 0.03], [0.075, 0.09], [0.062, 0.22], [0.085, 0.32],
       [0.065, 0.42], [0.1, 0.5], [0.11, 0.54],
-    ].map(([r, y]) => new THREE.Vector2(r, y));
+    ].map(([r, y]) => new THREE.Vector2(r * G, y));
     const legGeo = new THREE.LatheGeometry(legProfile, 20);
-    for (const [lx, lz] of [[-0.55, -1.05], [0.55, -1.05], [-0.55, 1.05], [0.55, 1.05]]) {
+    const legX = POOL.w / 2 - 0.02, legZ = POOL.l / 2 - 0.09;
+    for (const [lx, lz] of [[-legX, -legZ], [legX, -legZ], [-legX, legZ], [legX, legZ]]) {
       const leg = new THREE.Mesh(legGeo, woodDark);
       leg.position.set(lx, 0, lz);
       leg.castShadow = true; leg.receiveShadow = true;
       g.add(leg);
     }
-    this._contact(g, 0, 0.012, 0, 1.15, 1.65, 0.6);
+    this._contact(g, 0, 0.012, 0, 1.15 * G, 1.65 * G, 0.6);
     // travessas inferiores
-    this._box(g, 0.07, 0.09, 2.1, woodDark, -0.55, 0.16, 0);
-    this._box(g, 0.07, 0.09, 2.1, woodDark, 0.55, 0.16, 0);
+    this._box(g, 0.07, 0.09, legZ * 2, woodDark, -legX, 0.16, 0);
+    this._box(g, 0.07, 0.09, legZ * 2, woodDark, legX, 0.16, 0);
     const felt = this._box(g, POOL.w, 0.05, POOL.l, this.poolFeltMat, 0, POOL.topY - 0.025, 0);
     felt.receiveShadow = true;
     // marcações clássicas: linha de saída (head string), D e ponto do rack
     const lineMat = new THREE.MeshBasicMaterial({
       color: 0xf2f7ee, transparent: true, opacity: 0.34, depthWrite: false });
-    const headLine = new THREE.Mesh(new THREE.PlaneGeometry(POOL.w, 0.006), lineMat);
+    const headLine = new THREE.Mesh(new THREE.PlaneGeometry(POOL.w, 0.006 * G), lineMat);
     headLine.rotation.x = -Math.PI / 2;
     headLine.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
     headLine.renderOrder = 3; g.add(headLine);
-    const dArc = new THREE.Mesh(new THREE.RingGeometry(0.155, 0.161, 40, 1, 0, Math.PI), lineMat);
+    const dArc = new THREE.Mesh(new THREE.RingGeometry(0.155 * G, 0.161 * G, 40, 1, 0, Math.PI), lineMat);
     dArc.rotation.x = -Math.PI / 2; dArc.rotation.z = Math.PI;
     dArc.position.set(0, POOL.topY + 0.0016, POOL.l * 0.25);
     dArc.renderOrder = 3; g.add(dArc);
     for (const [mx, mz] of [[0, -POOL.l * 0.25], [0, 0], [0, POOL.l * 0.25]]) {
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.008, 16), lineMat);
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.008 * G, 16), lineMat);
       dot.rotation.x = -Math.PI / 2;
       dot.position.set(mx, POOL.topY + 0.0016, mz);
       dot.renderOrder = 3; g.add(dot);
@@ -2412,19 +2421,14 @@ export class BotecoWorld {
       this._cushion(g, POOL.w - mouth * 2, cushMat, 0, sgn * POOL.l / 2,
         sgn > 0 ? -Math.PI / 2 : Math.PI / 2);
       // madeira externa (atrás das tabelas e das caçapas)
-      this._box(g, 0.17, 0.1, POOL.l + 0.34, wood, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.01, 0);
-      this._box(g, POOL.w + 0.43, 0.1, 0.17, wood, 0, POOL.topY + 0.01, sgn * (POOL.l / 2 + 0.13));
+      this._box(g, 0.17 * G, 0.1, POOL.l + 0.34 * G, wood, sgn * (POOL.w / 2 + 0.13 * G), POOL.topY + 0.01, 0);
+      this._box(g, POOL.w + 0.43 * G, 0.1, 0.17 * G, wood, 0, POOL.topY + 0.01, sgn * (POOL.l / 2 + 0.13 * G));
     }
     // caçapas sobre os centros físicos (cantos e meios do feltro):
-    // boca de couro, rede afunilando e aro metálico com brilho
-    const pocketLeather = new THREE.MeshPhysicalMaterial({
-      ...leatherMaps(), color: 0x2a180a, roughness: 1,
-      clearcoat: 0.15, clearcoatRoughness: 0.6, envMapIntensity: 0.3,
-      side: THREE.DoubleSide,
-    });
+    // garganta escura profunda + rede, boca rente ao feltro SEM anel
+    // (v1.9.2: Daniel pediu pra tirar o aro metálico e o lábio de couro
+    // ao redor da boca — era só visual; a captura física não muda).
     const pocketMat = this._mat(0x0d0d10, 0.95);
-    const rimMat = this._mat(0xc9a15e, 0.26, { metalness: 0.88, envMapIntensity: 1.35 });
-    this.poolRimMat = rimMat;
     const netMat = new THREE.MeshBasicMaterial({
       color: 0xd8cdb4, wireframe: true, transparent: true, opacity: 0.5 });
     for (const [px, pz] of [
@@ -2432,25 +2436,15 @@ export class BotecoWorld {
       [-POOL.w / 2, 0], [POOL.w / 2, 0],
       [-POOL.w / 2, POOL.l / 2], [POOL.w / 2, POOL.l / 2],
     ]) {
-      // garganta escura profunda
-      const throat = this._cyl(g, 0.06, 0.038, 0.17, pocketMat, px, POOL.topY - 0.055, pz, 20);
+      // garganta escura profunda, topo rente ao feltro (sem anel saliente)
+      const throat = this._cyl(g, 0.06 * G, 0.038 * G, 0.17, pocketMat, px, POOL.topY - 0.083, pz, 20);
       throat.material = pocketMat;
-      const inner = this._cyl(g, 0.04, 0.04, 0.012, this._mat(0x030303, 1), px, POOL.topY - 0.135, pz, 18);
+      const inner = this._cyl(g, 0.04 * G, 0.04 * G, 0.012, this._mat(0x030303, 1), px, POOL.topY - 0.135, pz, 18);
       inner.receiveShadow = false;
       // rede visível dentro da garganta
-      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.032, 0.13, 9, 4, true), netMat);
-      net.position.set(px, POOL.topY - 0.06, pz);
+      const net = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * G, 0.032 * G, 0.13, 9, 4, true), netMat);
+      net.position.set(px, POOL.topY - 0.07, pz);
       g.add(net);
-      // lábio de couro ao redor da boca
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.015, 10, 24), pocketLeather);
-      lip.rotation.x = Math.PI / 2;
-      lip.position.set(px, POOL.topY + 0.018, pz);
-      lip.castShadow = true; lip.receiveShadow = true;
-      g.add(lip);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.008, 8, 26), rimMat);
-      rim.rotation.x = Math.PI / 2;
-      rim.position.set(px, POOL.topY + 0.032, pz);
-      g.add(rim);
     }
     // luminária principal sobre a mesa (3 cúpulas de metal esmaltado)
     const shadeMat = new THREE.MeshPhysicalMaterial({
@@ -2464,8 +2458,8 @@ export class BotecoWorld {
     });
     const brassMat = this._mat(0xc9a15e, 0.28, { metalness: 0.88, envMapIntensity: 1.35 });
     this._cyl(g, 0.014, 0.014, 1.0, this._mat(0x222222, 0.6, { metalness: 0.6 }), 0, POOL.topY + 1.85, 0, 6);
-    this._box(g, 0.05, 0.04, 1.5, brassMat, 0, POOL.topY + 1.38, 0);
-    for (const lz of [-0.68, 0, 0.68]) {
+    this._box(g, 0.05, 0.04, 1.5 * G, brassMat, 0, POOL.topY + 1.38, 0);
+    for (const lz of [-0.68 * G, 0, 0.68 * G]) {
       this._cyl(g, 0.011, 0.011, 0.14, brassMat, 0, POOL.topY + 1.31, lz, 8);
       const shadeGeo = new THREE.CylinderGeometry(0.045, 0.16, 0.16, 26, 1, true);
       const shade = new THREE.Mesh(shadeGeo, shadeMat);
@@ -2488,12 +2482,12 @@ export class BotecoWorld {
     for (let i = 1; i <= 3; i++) {
       for (const sgn of [-1, 1]) {
         const z = -POOL.l / 2 + (i * POOL.l) / 4;
-        const d1 = this._box(g, 0.04, 0.014, 0.04, sightMat, sgn * (POOL.w / 2 + 0.13), POOL.topY + 0.065, z);
+        const d1 = this._box(g, 0.04 * G, 0.014, 0.04 * G, sightMat, sgn * (POOL.w / 2 + 0.13 * G), POOL.topY + 0.065, z);
         d1.rotation.y = Math.PI / 4;
       }
       for (const sgn of [-1, 1]) {
         const x = -POOL.w / 2 + (i * POOL.w) / 4;
-        const d2 = this._box(g, 0.04, 0.014, 0.04, sightMat, x, POOL.topY + 0.065, sgn * (POOL.l / 2 + 0.13));
+        const d2 = this._box(g, 0.04 * G, 0.014, 0.04 * G, sightMat, x, POOL.topY + 0.065, sgn * (POOL.l / 2 + 0.13 * G));
         d2.rotation.y = Math.PI / 4;
       }
     }
@@ -2504,24 +2498,24 @@ export class BotecoWorld {
       clearcoatRoughness: 0.22, envMapIntensity: 1.0,
     });
     this.cueShaftMat = cueMat;
-    const shaft = this._cyl(this.cue, 0.0105, 0.016, 1.03, cueMat, 0, 0, -0.545, 10);
+    const shaft = this._cyl(this.cue, 0.0105 * G, 0.016 * G, 1.03 * G, cueMat, 0, 0, -0.545 * G, 10);
     shaft.rotation.x = Math.PI / 2;
     this.cueButtMat = new THREE.MeshPhysicalMaterial({
       color: 0x4a2e5e, roughness: 0.38, clearcoat: 0.85,
       clearcoatRoughness: 0.25, envMapIntensity: 1.0,
     });
     // anéis decorativos do cabo
-    for (const rz of [-1.08, -1.44]) {
-      const ring = this._cyl(this.cue, 0.0195, 0.0195, 0.016,
+    for (const rz of [-1.08 * G, -1.44 * G]) {
+      const ring = this._cyl(this.cue, 0.0195 * G, 0.0195 * G, 0.016 * G,
         this._mat(0xc9a15e, 0.28, { metalness: 0.85, envMapIntensity: 1.3 }), 0, 0, rz, 14);
       ring.rotation.x = Math.PI / 2;
     }
-    const butt = this._cyl(this.cue, 0.017, 0.021, 0.4, this.cueButtMat, 0, 0, -1.26, 10);
+    const butt = this._cyl(this.cue, 0.017 * G, 0.021 * G, 0.4 * G, this.cueButtMat, 0, 0, -1.26 * G, 10);
     butt.rotation.x = Math.PI / 2;
-    const ferrule = this._cyl(this.cue, 0.0105, 0.0105, 0.022, this._mat(0xf2ead8, 0.4), 0, 0, -0.018, 10);
+    const ferrule = this._cyl(this.cue, 0.0105 * G, 0.0105 * G, 0.022 * G, this._mat(0xf2ead8, 0.4), 0, 0, -0.018 * G, 10);
     ferrule.rotation.x = Math.PI / 2;
     this.cueTipMat = this._mat(0x2a6ea8, 0.8);
-    const tip = this._cyl(this.cue, 0.010, 0.0105, 0.008, this.cueTipMat, 0, 0, -0.004, 10);
+    const tip = this._cyl(this.cue, 0.010 * G, 0.0105 * G, 0.008 * G, this.cueTipMat, 0, 0, -0.004 * G, 10);
     tip.rotation.x = Math.PI / 2;
     this.cue.visible = false;
     this.scene.add(this.cue);
@@ -2530,11 +2524,11 @@ export class BotecoWorld {
     // trecho tem cor própria + contorno escuro pra contrastar em qualquer
     // feltro: branca=amarelo, pós-colisão=laranja, alvo=ciano, rebote=magenta.
     this.aimRibbons = {
-      cuePre: this._makeAimRibbon(0xffd21f, 0.021, 160),
-      cuePost: this._makeAimRibbon(0xff8c1a, 0.017, 160),
-      target: this._makeAimRibbon(0x19d7ff, 0.019, 160),
-      cueRebound: this._makeAimRibbon(0xff4fd8, 0.016, 128),
-      targetRebound: this._makeAimRibbon(0xff4fd8, 0.016, 128),
+      cuePre: this._makeAimRibbon(0xffd21f, 0.021 * G, 160),
+      cuePost: this._makeAimRibbon(0xff8c1a, 0.017 * G, 160),
+      target: this._makeAimRibbon(0x19d7ff, 0.019 * G, 160),
+      cueRebound: this._makeAimRibbon(0xff4fd8, 0.016 * G, 128),
+      targetRebound: this._makeAimRibbon(0xff4fd8, 0.016 * G, 128),
     };
     // Bola fantasma: esfera do tamanho REAL da branca, translúcida, com
     // anel no feltro — inconfundível mesmo longe, na câmera de tacada.
@@ -2547,7 +2541,7 @@ export class BotecoWorld {
     const ghostWire = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.01, 12, 8),
       new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.55, wireframe: true, depthWrite: false }));
     ghostWire.renderOrder = 25;
-    this.ghostRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.22, 0.0042, 8, 40),
+    this.ghostRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.22, 0.0042 * G, 8, 40),
       (() => { const m = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.ghostRing.rotation.x = Math.PI / 2;
     this.ghostRing.position.y = -BALL_R + 0.006;
@@ -2556,13 +2550,13 @@ export class BotecoWorld {
     this.ghostGroup.visible = false;
     this.scene.add(this.ghostGroup);
     // Marcador do ponto de contato (entre fantasma e alvo).
-    this.contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 14, 10),
+    this.contactMarker = new THREE.Mesh(new THREE.SphereGeometry(0.0095 * G, 14, 10),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
     this.contactMarker.renderOrder = 26;
     this.contactMarker.visible = false;
     this.scene.add(this.contactMarker);
     // Anel de destaque sob a primeira bola atingida.
-    this.targetRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.45, 0.0048, 8, 44),
+    this.targetRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.45, 0.0048 * G, 8, 44),
       (() => { const m = new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.targetRing.rotation.x = Math.PI / 2;
     this.targetRing.renderOrder = 23;
@@ -2573,7 +2567,7 @@ export class BotecoWorld {
       const ringMat = new THREE.MeshBasicMaterial({
         color, transparent: true, opacity: 0.9, depthWrite: false });
       ringMat.color.multiplyScalar(1.3);
-      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0038, 8, 36), ringMat);
+      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0038 * G, 8, 36), ringMat);
       m.rotation.x = Math.PI / 2;
       m.renderOrder = 23;
       m.visible = false;
@@ -2583,7 +2577,7 @@ export class BotecoWorld {
     this.cueRing = mkRing(BALL_R * 1.3, 0xffd21f);
     this.endRing = mkRing(BALL_R * 0.85, 0xffd21f);
     // Ponta de seta da direção do alvo (cone achatado sobre o feltro).
-    this.targetArrow = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.055, 16),
+    this.targetArrow = new THREE.Mesh(new THREE.ConeGeometry(0.021 * G, 0.055 * G, 16),
       (() => { const m = new THREE.MeshBasicMaterial({ color: 0x19d7ff, transparent: true, opacity: 0.95, depthWrite: false }); m.color.multiplyScalar(1.3); return m; })());
     this.targetArrow.scale.y = 1;
     this.targetArrow.renderOrder = 24;
@@ -2595,11 +2589,12 @@ export class BotecoWorld {
   // Borracha com perfil de cushion (nariz inclinado), extrudada no comprimento.
   _cushion(parent, len, mat, x, z, ry) {
     const shape = new THREE.Shape();
+    const G = POOL_GROW; // perfil acompanha mesa/bolas (v1.9.2)
     shape.moveTo(0, 0);
-    shape.lineTo(0, 0.042);          // face interna (limite físico)
-    shape.lineTo(0.028, 0.075);      // nariz inclinado
-    shape.lineTo(0.078, 0.075);      // topo
-    shape.lineTo(0.078, 0);
+    shape.lineTo(0, 0.042 * G);      // face interna (limite físico)
+    shape.lineTo(0.028 * G, 0.075 * G); // nariz inclinado
+    shape.lineTo(0.078 * G, 0.075 * G); // topo
+    shape.lineTo(0.078 * G, 0);
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false });
     geo.translate(0, 0, -len / 2);
@@ -2643,7 +2638,7 @@ export class BotecoWorld {
       this.scene.add(mesh);
       return mesh;
     };
-    const outline = mkMesh(width + 0.011, 0x0d2010, 0.6, POOL.topY + 0.004, 20);
+    const outline = mkMesh(width + 0.011 * POOL_GROW, 0x0d2010, 0.6, POOL.topY + 0.004, 20);
     const main = mkMesh(width, color, 0.96, POOL.topY + 0.0075, 21);
     return {
       // points: [{x,y}] em coordenadas lógicas da mesa.

@@ -6,7 +6,7 @@
 //
 // A mesa do pacote (9 pés, leito 2,54×1,27 m) entra como mesa
 // DECORATIVA do salão: escalar pra mesa física jogável (feltro
-// 1,14×2,28 m, topo a 0,84 m) deformaria altura/feltro e desalinharia
+// 1,425×2,85 m desde a v1.9.2, topo a 0,84 m) deformaria altura/feltro e desalinharia
 // borrachas/caçapas — a mesa jogável detalhada atual fica intacta,
 // assim como física, mira, câmera e bolas jogáveis.
 import * as THREE from 'three';

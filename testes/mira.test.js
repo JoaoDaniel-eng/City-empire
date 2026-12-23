@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../src/logic/sinuca.js';
-import { BotecoWorld } from '../src/three/world.js';
+import { BotecoWorld, POOL_3D } from '../src/three/world.js';
+import { readFileSync } from 'node:fs';
 
 const ball = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, pocketed: false });
 
@@ -90,6 +91,19 @@ test('mira: custo da previsão medido (orçamento da mira)', () => {
   assert.ok(perCall < 40, 'previsão dentro do orçamento');
 });
 
+test('v1.9.2: mesa e bolas +25% proporcionais, caçapa sem anel', () => {
+  // mesmo fator na mesa e na bola: proporção bola/mesa idêntica à v1.9.1
+  assert.equal(POOL_3D.grow, 1.25);
+  assert.ok(Math.abs(POOL_3D.w - 1.425) < 1e-9 && Math.abs(POOL_3D.l - 2.85) < 1e-9);
+  assert.ok(Math.abs(POOL_3D.ballR * 2 - 0.0814) < 0.001, 'bola Ø~81mm');
+  assert.ok(Math.abs((POOL_3D.ballR * 2) / POOL_3D.w - (16 / 280)) < 1e-9,
+    'razão bola/feltro igual à lógica (16/280 un.)');
+  // anel da caçapa removido da fonte (aro metálico + lábio de couro)
+  const world = readFileSync(new URL('../src/three/world.js', import.meta.url), 'utf8');
+  assert.ok(!world.includes('poolRimMat') && !world.includes('pocketLeather'),
+    'sem aro/lábio ao redor da caçapa');
+});
+
 test('câmera: clamp nunca deixa entrar na mesa nem sair da sala', () => {
   const world = Object.create(BotecoWorld.prototype);
   const cases = [
@@ -104,10 +118,10 @@ test('câmera: clamp nunca deixa entrar na mesa nem sair da sala', () => {
     const clamped = world._clampPoolCam(Object.assign(
       { x: v.x, y: v.y, z: v.z }, {}));
     assert.ok(clamped.x >= -7.6 && clamped.x <= 7.6);
-    assert.ok(clamped.y >= 1.02 && clamped.y <= 4.05);
+    assert.ok(clamped.y >= 1.02 && clamped.y <= 4.05); // abaixo do teto do salão
     assert.ok(clamped.z >= -5.6 && clamped.z <= 6.3);
-    const insideTable = Math.abs(clamped.x - 4.9) < 1.14 / 2 + 0.22 &&
-      Math.abs(clamped.z - 0.15) < 2.28 / 2 + 0.22;
+    const insideTable = Math.abs(clamped.x - 4.9) < 1.425 / 2 + 0.22 &&
+      Math.abs(clamped.z - 0.15) < 2.85 / 2 + 0.22; // mesa +25% (v1.9.2)
     if (insideTable) assert.ok(clamped.y >= 0.84 + 0.34, 'acima da mesa');
   }
 });

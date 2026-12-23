@@ -163,8 +163,14 @@ async function goHome(page) {
   if (startPool) await startPool.tap();
   await sleep(2200);
   await page.screenshot({ path: path.join(SHOTS, "07-sinuca.png") });
-  check("sinuca 3D abre com botão tacar", await page.evaluate(() => !!document.querySelector("#pool-shoot")));
-  check("sinuca tem seletor de efeito", await page.evaluate(() => !!document.querySelector("#pool-spin")));
+  check("sinuca 3D abre com barra lateral (sem slider nem botão TACAR)", await page.evaluate(() =>
+    !!document.querySelector("#pool-powerbar") && !document.querySelector("#pool-shoot") &&
+    !document.querySelector("#pool-power")));
+  check("efeito fica logo abaixo da barra lateral", await page.evaluate(() => {
+    const bar = document.getElementById("pool-powerbar")?.getBoundingClientRect();
+    const spin = document.getElementById("pool-spin")?.getBoundingClientRect();
+    return !!bar && !!spin && spin.top >= bar.bottom && Math.abs(spin.left + spin.width / 2 - (bar.left + bar.width / 2)) < 4;
+  }));
   check("mira v1.3.1 visível: faixa, fantasma e anel do alvo", await page.evaluate(() => {
     const w = window.__capotou.world;
     return w.aimRibbons.cuePre.visible && w.ghostGroup.visible && w.targetRing.visible;
@@ -187,15 +193,23 @@ async function goHome(page) {
   }));
   check("arrastar muda a direção e a linha acompanha", miraArrasto.angle > angAntes + 0.2 && miraArrasto.linha);
   await page.screenshot({ path: path.join(SHOTS, "07e-sinuca-mira-arrasto.png") });
-  // slider de força não gira a mira
-  const angSlider = await page.evaluate(() => {
-    const pw = document.getElementById("pool-power");
-    pw.value = "30";
-    pw.dispatchEvent(new Event("input", { bubbles: true }));
-    return { angle: window.__capotou.world._cueState.angle,
-      label: document.getElementById("pool-power-label")?.textContent };
+  // carregar a barra lateral não gira a mira; voltar ao topo cancela
+  const angBarra = await page.evaluate(() => {
+    const bar = document.getElementById("pool-powerbar");
+    const r = bar.getBoundingClientRect();
+    const x = r.left + r.width / 2, y0 = r.top + 40;
+    const ev = (type, y) => bar.dispatchEvent(new PointerEvent(type,
+      { pointerId: 7, clientX: x, clientY: y, pointerType: "touch", bubbles: true, cancelable: true }));
+    ev("pointerdown", y0);
+    for (let i = 1; i <= 8; i++) ev("pointermove", y0 + i * 12);
+    const pct = document.getElementById("pool-bar-pct")?.textContent;
+    for (let i = 7; i >= 0; i--) ev("pointermove", y0 + i * 2);
+    ev("pointerup", y0);
+    return { angle: window.__capotou.world._cueState.angle, pct,
+      shots: window.__capotou.poolShot.shots };
   });
-  check("força ajusta sem girar a mira", Math.abs(angSlider.angle - miraArrasto.angle) < 1e-9 && angSlider.label === "30%");
+  check("barra carrega sem girar a mira e cancelar não taca",
+    Math.abs(angBarra.angle - miraArrasto.angle) < 1e-9 && /%$/.test(angBarra.pct || "") && angBarra.shots === 0);
   console.log("  draw calls sinuca:", await page.evaluate(() => window.__capotou?.world?.getDrawCalls?.() ?? null));
   // câmera: cicla modos e captura a visão superior da mesma tacada
   const camBtn = await page.$("#pool-cam");
@@ -215,8 +229,17 @@ async function goHome(page) {
   check("efeito escolhido aparece no rótulo", await page.evaluate(() =>
     /superior|lateral/.test(document.querySelector("#pool-spin-label")?.textContent || "")));
   await page.screenshot({ path: path.join(SHOTS, "07b-sinuca-mira-efeito.png") });
-  const shoot = await page.$("#pool-shoot");
-  if (shoot) { await shoot.tap(); }
+  // tacada só pela barra lateral: puxa pra baixo e solta
+  await page.evaluate(() => {
+    const bar = document.getElementById("pool-powerbar");
+    const r = bar.getBoundingClientRect();
+    const x = r.left + r.width / 2, y0 = r.top + 40;
+    const ev = (type, y) => bar.dispatchEvent(new PointerEvent(type,
+      { pointerId: 7, clientX: x, clientY: y, pointerType: "touch", bubbles: true, cancelable: true }));
+    ev("pointerdown", y0);
+    for (let i = 1; i <= 10; i++) ev("pointermove", y0 + i * 16);
+    ev("pointerup", y0 + 160);
+  });
   await sleep(3500);
   await page.screenshot({ path: path.join(SHOTS, "08-sinuca-apos-tacada.png") });
   check("sinuca: tacada executou sem travar", await page.evaluate(() => !!document.querySelector(".scoreboard, .actionbar")));

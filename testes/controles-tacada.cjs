@@ -25,7 +25,7 @@ const dbg = page => page.evaluate(() => ({ ...window.__capotou.poolShot,
   lockText: document.getElementById("pool-lock-text")?.textContent || "",
   lockVisible: !!document.getElementById("pool-lock") && !document.getElementById("pool-lock").hidden,
   barPct: document.getElementById("pool-bar-pct")?.textContent || "",
-  barSide: document.getElementById("pool-powerbar")?.className || "",
+  barSide: document.getElementById("pool-shot-side")?.className || "",
 }));
 
 async function inject(page) {
