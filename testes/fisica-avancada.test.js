@@ -40,7 +40,7 @@ function throwDeg(cutDeg, v, wz = 0) {
   return deg(Math.atan2(bs[1].vy, bs[1].vx) - nAng);
 }
 
-test('fase 0: avisos MIT/Apache/NOTICE no projeto e no jogo; versão 1.10.2 (mesa/bolas do standalone, local sobre pointer lock 1.10.1/personagens 1.10.0/HUD 1.9.1/física 1.7.0)', () => {
+test('fase 0: avisos MIT/Apache/NOTICE no projeto e no jogo; versão 1.10.3 (pointer lock persistente na mira, sobre mesa/bolas 1.10.2/personagens 1.10.0/HUD 1.9.1/física 1.7.0)', () => {
   const notices = readFileSync(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8');
   for (const txt of [notices, THIRD_PARTY_CREDITS]) {
     assert.ok(txt.includes('Meta Platforms, Inc. and affiliates'), 'copyright MIT Meta');
@@ -54,9 +54,9 @@ test('fase 0: avisos MIT/Apache/NOTICE no projeto e no jogo; versão 1.10.2 (mes
     assert.ok(txt.includes('SIL Open Font License'), 'fontes OFL registradas');
   }
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.version, '1.10.2');
+  assert.equal(pkg.version, '1.10.3');
   const server = readFileSync(new URL('../servidor/server.js', import.meta.url), 'utf8');
-  assert.ok(server.includes("version: '1.10.2'"), 'health do servidor 1.10.2');
+  assert.ok(server.includes("version: '1.10.3'"), 'health do servidor 1.10.3');
   assert.equal(L.PHYSICS_VERSION, 'fisica-1.7.0');
 });
 

@@ -145,6 +145,17 @@ node testes/verificar-3d.cjs         # interface real mobile+desktop
 node testes/controles-tacada.cjs     # gestos de tacada PC+celular (v1.9.0)
 npm run build                        # regenera capotou-3d.html
 ```
+**v1.10.3 (pointer lock persistente na mira, 2026-12-23)**: correção do
+bug reportado pelo Daniel ("quando acaba a tela, n consigo mexer o taco,
+aí fica travado, tira o ponteiro pfvr"). Causa: mover o mouse sem botão
+pra mirar nunca entrava em pointer lock e soltar o botão saía dele (o
+arrasto seguinte caía no cooldown do Chrome). Agora clicar na mesa na
+sua vez esconde o ponteiro e ele fica escondido a mira inteira — mover,
+arrastar e Ctrl+mouse usam movementX/Y sem limite de borda; Esc, passar
+a vez ou acabar a partida devolve o cursor (HUD clicável). Sem lock
+(navegador negou), a dica na tela pede clique na mesa e o arrasto antigo
+segue funcionando.
+
 **v1.10.2 (mesa e bolas do standalone, 2026-12-23, publicada com a
 permissão permanente do Daniel para atualizações verificadas)**: pedido dele — "queria colocar
 essa mesa dentro do capotou, só a mesa msm, achei linda, ela e as

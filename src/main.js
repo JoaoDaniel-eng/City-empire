@@ -1080,6 +1080,14 @@ function startSinuca() {
             : 'MIRA TRAVADA — puxe o mouse pra trás';
       }
     }
+    const aimHint = $('#pool-aim-hint');
+    if (aimHint && window.matchMedia && window.matchMedia('(pointer:fine)').matches) {
+      let lockedNow = false;
+      try { lockedNow = pointerLocked(); } catch (err) {}
+      aimHint.textContent = lockedNow
+        ? 'Ponteiro escondido — mova o mouse pra mirar · Ctrl+mouse taca · Esc mostra o ponteiro'
+        : 'Clique na mesa pra esconder o ponteiro e mirar sem travar na borda · Ctrl+mouse taca';
+    }
     const bar = $('#pool-powerbar');
     if (bar) {
       const fill = $('#pool-bar-fill'), pct = $('#pool-bar-pct');
@@ -1117,6 +1125,11 @@ function startSinuca() {
   function render(banner) {
     if (!alive(token)) return;
     const myTurn = training || state.turn === 0;
+    // v1.10.3: lock dura a mira inteira; só devolve o cursor quando a vez
+    // passa pro adversário ou a partida acaba (HUD clicável de novo).
+    if ((!myTurn || finished) && typeof exitLock === 'function') {
+      try { exitLock(); } catch (err) {}
+    }
     const cueValid = !state.ballInHand || L.validCuePlacement(state.balls, cue().x, cue().y);
     hud.innerHTML = `${topbar()}
       <div class="scoreboard pool-score">
@@ -1151,7 +1164,7 @@ function startSinuca() {
               <button id="pool-cam" aria-label="Trocar câmera">${icon('camera')}</button>
             </div>
           </div>
-          <div class="hint">Arraste pra mirar · puxe a barra e solte pra tacar · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
+          <div class="hint"><span id="pool-aim-hint">Arraste pra mirar · puxe a barra e solte pra tacar</span> · efeito <span id="pool-spin-label">${spinLabel()}</span></div>
           ${state.ballInHand ? `<div class="emote-row">
             <button data-move="left">${icon('arrowL')} branca</button><button data-move="right">branca ${icon('arrowR')}</button>
             <button data-move="up">${icon('arrowU')} branca</button><button data-move="down">branca ${icon('arrowD')}</button></div>
@@ -1340,13 +1353,18 @@ function startSinuca() {
   function onBarCancel(e) {
     if (barStroke && e.pointerId === barPointerId) cancelBarGesture();
   }
-  // Pointer Lock v1.10.1 (pedido do Daniel): arrastando o mouse na mesa
-  // (mirar/girar câmera) ou no gesto Ctrl, o ponteiro some e o movimento
-  // vira relativo (movementX/Y) — arrasto longo gira sem bater na borda
-  // da tela. Soltar o botão/Ctrl, tacar ou Esc devolve o cursor. Lock SÓ
-  // na área do jogo (canvas #gl): HUD/botões nunca pedem lock. Se o
-  // navegador negar (iframe sem permissão, cooldown do Chrome após Esc),
-  // o arrasto segue no modo antigo (clientX/Y) sem quebrar nada.
+  // Pointer Lock v1.10.1 + correção v1.10.3 (bug do Daniel: "quando acaba
+  // a tela, n consigo mexer o taco, aí fica travado"). Causa: o gesto de
+  // MOVER o mouse sem botão pra mirar nunca entrava em lock (cursor batia
+  // na borda e o movementX parava) e soltar o botão saía do lock — o
+  // arrasto seguinte caía no cooldown do Chrome (~1,3s sem relock) e
+  // voltava ao clientX, travando na borda. Agora: clicar na mesa entra em
+  // lock e ele DURA a mira inteira (mover sem botão, arrastar e Ctrl
+  // usam movementX/Y sem limite); soltar botão/Ctrl e tacar NÃO saem.
+  // Sai com Esc, ao passar a vez, ao acabar ou ao sair da tela — aí o
+  // HUD volta a ser clicável. Lock SÓ no canvas #gl. Se o navegador
+  // negar (iframe/cooldown), segue no modo antigo sem quebrar nada e a
+  // dica na tela pede um clique na mesa pra tentar de novo.
   let lockIntent = false; // queremos o lock (arrasto de mouse ou Ctrl)
   const pointerLocked = () => document.pointerLockElement === gl;
   function requestLock() {
@@ -1370,8 +1388,9 @@ function startSinuca() {
     if (!alive(token)) { cleanupDrag(); return; }
     if (pointerLocked()) {
       shotDebug.pointerLock = 'active';
-      // Engatou tarde (botão/Ctrl já soltados): devolve o cursor na hora.
-      if (!lockIntent && dragPointerId == null && !ctrlStroke) exitLock();
+      updateShotHud();
+      // Engatou tarde sem intenção (vez já passou): devolve o cursor.
+      if (!lockIntent) exitLock();
       return;
     }
     // Perdeu o lock sem a gente pedir = Esc (o navegador sai do lock e
@@ -1381,6 +1400,7 @@ function startSinuca() {
       shotDebug.pointerLock = 'lost';
       if (ctrlStroke) cancelCtrl('esc');
       dragPointerId = null; dragX = null; dragY = null;
+      updateShotHud(); // dica volta a pedir clique na mesa
     } else if (shotDebug.pointerLock !== 'denied') shotDebug.pointerLock = 'off';
   };
   const onLockError = () => { shotDebug.pointerLock = 'denied'; lockIntent = false; };
@@ -1404,7 +1424,7 @@ function startSinuca() {
     clearTimeout(ctrlIdleTimer);
     shotDebug.locked = false; shotDebug.phase = 'mira'; shotDebug.livePower = 0;
     shotDebug.pullGap = null; shotDebug.cancels++;
-    exitLock(); // cursor volta ao cancelar (soltar Ctrl/Esc/lento/blur)
+    // v1.10.3: cancelar o Ctrl NÃO sai do lock — a mira continua sem ponteiro
     safe(() => world.poolCueReset());
     updateShotHud(); aim();
     if (reason === 'lento') toast('Avanço lento demais — tacada cancelada', 2000, 'yellow');
@@ -1424,7 +1444,7 @@ function startSinuca() {
       ctrlStroke = null; ctrlOffset = 0; ctrlLastY = null;
       clearTimeout(ctrlIdleTimer);
       shotDebug.locked = false; shotDebug.phase = 'tacada'; shotDebug.livePower = p;
-      exitLock(); // contato: cursor volta
+      // contato: lock segue (shoot/render decidem a saída)
       power = p; syncPowerUi(); updateShotHud();
       // Ponta já encostou na branca: contato visual = início da física.
       shoot(a, p, spin, { fromGap: 0.001, via: 'ctrl', velocity: ev.velocity });
@@ -1458,9 +1478,9 @@ function startSinuca() {
     if (dragPointerId != null || barStroke || ctrlStroke) return; // 2º dedo não quebra
     dragPointerId = e.pointerId; dragX = e.clientX; dragY = e.clientY;
     dragT = e.timeStamp || performance.now();
-    // PC: arrastar na mesa esconde o ponteiro (pointer lock) e gira sem
-    // limite de borda; celular (touch) intocado. HUD não passa por aqui.
-    if (e.pointerType === 'mouse') requestLock();
+    // PC: clicar na mesa na sua vez esconde o ponteiro (pointer lock) e
+    // ele fica escondido a mira inteira; celular (touch) intocado.
+    if (e.pointerType === 'mouse' && myTurnNow()) requestLock();
   };
   const onMove = e => {
     if (!alive(token)) { cleanupDrag(); return; }
@@ -1507,7 +1527,8 @@ function startSinuca() {
   const onUp = e => {
     if (e.pointerId === dragPointerId) {
       dragPointerId = null; dragX = null; dragY = null;
-      if (!ctrlStroke) exitLock(); // soltou o botão: cursor volta
+      // v1.10.3: soltar o botão NÃO sai do lock (era o que fazia o
+      // próximo arrasto cair no cooldown e travar na borda).
     }
   };
   gl.addEventListener('pointerdown', onDown);
@@ -1596,7 +1617,7 @@ function startSinuca() {
   function shoot(a, p, shotSpin, opts = null) {
     if (shooting || finished) return;
     shooting = true;
-    exitLock(); // tacou: cursor volta (qualquer via)
+    // v1.10.3: tacar não sai do lock; render() devolve o cursor se a vez passar
     if (training || state.turn === 0) {
       shotDebug.lastShot = { power: p, via: (opts && opts.via) || 'botao',
         velocity: opts && opts.velocity != null ? Math.round(opts.velocity) : null };

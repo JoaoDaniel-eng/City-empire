@@ -177,11 +177,21 @@ const ctrlGesture = (page, { pull, pullStepMs = 30, advStep, advStepMs }) =>
     d.shots === 0 && d.cancels > cancelsBefore && !d.locked,
     `shots=${d.shots} cancels=${d.cancels}`);
 
-  // 6) Pointer lock v1.10.1: arrastar esconde o ponteiro e gira sem borda.
+  // 6) Pointer lock v1.10.1/v1.10.3: clicar na mesa esconde o ponteiro e
+  // ele FICA escondido a mira inteira (bug do Daniel: mover o mouse sem
+  // botão travava na borda; soltar o botão saía do lock e o próximo
+  // arrasto caía no cooldown do Chrome).
   // Headless não concede lock de verdade pra evento sintético, então o
   // teste simula o navegador concedendo (pointerLockElement + change) e
   // prova o caminho movementX; o fallback negado é testado logo abaixo.
   await enterTraining(page);
+  // swiftshader lento: esperar a tacada anterior terminar (mira liberada)
+  await page.waitForFunction(() => window.__capotou.poolShot.phase === "mira",
+    null, { timeout: 60000 }).catch(() => {});
+  // v1.10.3: o lock real do gesto Ctrl anterior continua ativo; sair dele
+  // antes de instalar a simulação (senão requestLock vê lock e não pede).
+  await page.evaluate(() => { try { document.exitPointerLock(); } catch (e) {} });
+  await sleep(1000);
   await page.evaluate(() => {
     const gl = document.getElementById("gl");
     window.__lockCalls = { req: 0, exit: 0 };
@@ -203,6 +213,10 @@ const ctrlGesture = (page, { pull, pullStepMs = 30, advStep, advStepMs }) =>
       document.dispatchEvent(new Event("pointerlockchange"));
     };
   });
+  console.log("  estado pré-lock:", JSON.stringify(await page.evaluate(() => ({
+    phase: window.__capotou.poolShot.phase, pointerLock: window.__capotou.poolShot.pointerLock,
+    banner: document.querySelector(".pool-banner")?.textContent,
+    hint: document.getElementById("pool-aim-hint")?.textContent }))));
   const angLock0 = (await dbg(page)).angle;
   await page.evaluate(async () => {
     const gl = document.getElementById("gl");
@@ -225,9 +239,24 @@ const ctrlGesture = (page, { pull, pullStepMs = 30, advStep, advStepMs }) =>
   });
   d = await dbg(page);
   const lockCalls = await page.evaluate(() => window.__lockCalls);
-  check("soltar o botão sai do lock (cursor volta)",
-    d.pointerLock === "off" && lockCalls.req >= 1 && lockCalls.exit >= 1,
+  check("v1.10.3: soltar o botão MANTÉM o lock (sem cair no cooldown)",
+    d.pointerLock === "active" && lockCalls.req >= 1 && lockCalls.exit === 0,
     JSON.stringify(lockCalls));
+
+  // O gesto que falhava: MOVER o mouse sem botão pra mirar/mexer o taco,
+  // clientX parado na borda — com lock, movementX gira sem limite.
+  const angHover0 = d.angle;
+  await page.evaluate(async () => {
+    const gl = document.getElementById("gl");
+    for (let i = 0; i < 200; i++)
+      window.__ev(gl, "pointermove", { pt: "mouse", x: 1279, y: 400, mx: 40, buttons: 0, dt: 16 });
+  });
+  d = await dbg(page);
+  const hoverDelta = d.angle - angHover0;
+  console.log(`  mover sem botão com lock: 8000px giraram ${(hoverDelta * 57.3).toFixed(0)}°`);
+  check("v1.10.3: mover o mouse sem botão gira >360° sem travar na borda",
+    d.pointerLock === "active" && hoverDelta > Math.PI * 2,
+    `lock=${d.pointerLock} Δ=${(hoverDelta * 57.3).toFixed(0)}°`);
 
   // Ctrl também pede lock; Esc do navegador (perda do lock) cancela o gesto
   const cancelsLock0 = d.cancels;
@@ -250,6 +279,8 @@ const ctrlGesture = (page, { pull, pullStepMs = 30, advStep, advStepMs }) =>
   await page.evaluate(() => window.__key("keyup", "Control"));
 
   // Fallback: navegador nega o lock (cooldown/iframe) — arrasto antigo segue
+  await page.evaluate(() => window.__simulateBrowserEsc());
+  await sleep(200);
   await page.evaluate(() => {
     const gl = document.getElementById("gl");
     gl.requestPointerLock = () => Promise.reject(new Error("cooldown"));
