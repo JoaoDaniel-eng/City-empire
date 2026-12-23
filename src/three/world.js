@@ -112,6 +112,11 @@ export class BotecoWorld {
     this.handOnTap = null;
     this.playable = null;
     this.hoverId = null;
+    this.selectedId = null;   // carta da mão selecionada (especial lida)
+    this.tableZoom = false;   // v1.11.0: câmera aproxima da mesa na jogada alheia
+    this.onCardHover = null;  // ({zone,id,card,x,y}|null) — balão da especial
+    this.onTableCardTap = null; // (card|null,x,y) — toque em carta da mesa/vazio
+    this._hoverKey = null;
     this.tableCards = [];
     this.viraMesh = null;
     this.doseGroups = new Map();
@@ -411,6 +416,9 @@ export class BotecoWorld {
       ? clamp((this._camSettings?.fov ?? 66) + (portrait ? 10 : 0), 50, 92)
       : portrait ? ((this.mode === 'mesa' || this.mode === 'vinteum') ? 82 : 74) : 56;
     this.camera.updateProjectionMatrix();
+    // o leque da mão é calculado pela largura visível: girar/redimensionar
+    // a tela redistribui as cartas sem estourar o retrato
+    if (this.hand && this.hand.length) this._layoutHand();
   }
   getFps() { return Math.round(this.fps); }
   getDrawCalls() { return this.renderer.info.render.calls; }
@@ -688,8 +696,17 @@ export class BotecoWorld {
     g.add(this.festaLight);
   }
 
+  // v1.11.0 (pedido do Daniel): durante a jogada dos outros e na
+  // resolução da vaza a câmera aproxima da mesa pra ler as cartas;
+  // na vez do jogador volta ao enquadramento mão+mesa. Só muda o alvo
+  // do lerp existente (transição suave) e NÃO toca yaw/pitch do olhar
+  // manual — o arrasto continua somando por cima do zoom.
+  setTableZoom(on) {
+    this.tableZoom = !!on && this.mode === 'mesa';
+  }
   setCameraMode(mode) {
     this.mode = mode;
+    this.tableZoom = false;
     if (!this._modeSet) {
       this._modeSet = true;
       const [p, t] = this._cameraGoal();
@@ -712,9 +729,21 @@ export class BotecoWorld {
     const t = this.time;
     switch (this.mode) {
       case 'mesa':
-        // um pouco mais longe/alto: os 3 oponentes da mesa de 4 cabem no retrato
-        return [new THREE.Vector3(TABLE.x, 2.05, TABLE.z + 3.18),
-                new THREE.Vector3(TABLE.x, 0.92, TABLE.z - 0.55)];
+        if (this.tableZoom) {
+          // zoom na vaza: mais perto e mais de cima, mirando a fileira
+          // de cartas no centro (oponentes saem parcialmente do quadro,
+          // é o preço de ler a mesa no retrato)
+          const portrait = this.camera.aspect < 0.75;
+          return portrait
+            ? [new THREE.Vector3(TABLE.x, 1.74, TABLE.z + 1.78),
+               new THREE.Vector3(TABLE.x, 0.80, TABLE.z + 0.06)]
+            : [new THREE.Vector3(TABLE.x, 1.62, TABLE.z + 1.80),
+               new THREE.Vector3(TABLE.x, 0.80, TABLE.z + 0.02)];
+        }
+        // enquadramento normal (sua vez/apostas): mão + mesa + oponentes;
+        // v1.11.0 um pouco mais perto que o antigo pra vaza ler sem zoom
+        return [new THREE.Vector3(TABLE.x, 1.98, TABLE.z + 2.95),
+                new THREE.Vector3(TABLE.x, 0.92, TABLE.z - 0.38)];
       case 'vinteum':
         // recuada: adversário em tamanho parecido com o da mesa de Capote
         return [new THREE.Vector3(VINTEUM.x, 1.88, VINTEUM.z + 2.85),
@@ -824,7 +853,8 @@ export class BotecoWorld {
     }
     // câmera suave
     const [goalPos, goalTarget] = this._cameraGoal();
-    const ck = 1 - Math.exp(-dt * (this.mode === 'lobby' ? 1.6 : this.mode === 'sinuca' ? 3.4 * (this._camSettings?.speed ?? 1) : 3.4));
+    // mesa com lerp mais lento: o zoom entra/sai suave, sem enjoar
+    const ck = 1 - Math.exp(-dt * (this.mode === 'lobby' ? 1.6 : this.mode === 'sinuca' ? 3.4 * (this._camSettings?.speed ?? 1) : this.mode === 'mesa' ? 2.3 : 3.4));
     this.camPos.lerp(goalPos, ck);
     this.camTarget.lerp(goalTarget, ck);
     this.camera.position.copy(this.camPos);
@@ -2078,10 +2108,29 @@ export class BotecoWorld {
     back.position.z = -th / 2 - 0.0004;
     back.rotation.y = Math.PI;
     back.userData.isCardBack = true;
-    group.add(face, back);
+    // moldura neon de hover/seleção (v1.11.0): anel com espessura real
+    // em volta da face, escondido até a carta ser apontada/selecionada
+    if (!this._cardFrameGeo) {
+      const ow = w + 0.02, oh = h + 0.02, iw = w - 0.004, ih = h - 0.004;
+      const shape = new THREE.Shape();
+      shape.moveTo(-ow / 2, -oh / 2); shape.lineTo(ow / 2, -oh / 2);
+      shape.lineTo(ow / 2, oh / 2); shape.lineTo(-ow / 2, oh / 2); shape.closePath();
+      const hole = new THREE.Path();
+      hole.moveTo(-iw / 2, -ih / 2); hole.lineTo(-iw / 2, ih / 2);
+      hole.lineTo(iw / 2, ih / 2); hole.lineTo(iw / 2, -ih / 2); hole.closePath();
+      shape.holes.push(hole);
+      this._cardFrameGeo = new THREE.ShapeGeometry(shape);
+    }
+    const glow = new THREE.Mesh(this._cardFrameGeo,
+      new THREE.MeshBasicMaterial({ color: 0xff4fd8, toneMapped: false, depthWrite: false }));
+    glow.position.z = th / 2 + 0.0012;
+    glow.visible = false;
+    group.add(face, back, glow);
     group.userData.card = card;
+    group.userData.cardId = card.id;
     group.userData.face = face;
     group.userData.back = back;
+    group.userData.glow = glow;
     if (faceDown) group.rotation.y = Math.PI;
     return group;
   }
@@ -2091,6 +2140,8 @@ export class BotecoWorld {
     this.hand = [];
     this.handOnTap = onTap || null;
     this.playable = null;
+    this.hoverId = null;
+    this.selectedId = null;
     (cards || []).forEach((card, i) => {
       const mesh = this._makeCardMesh(card);
       mesh.userData.cardId = card.id;
@@ -2107,86 +2158,175 @@ export class BotecoWorld {
     });
     this._layoutHand();
   }
+  // v1.11.0 (pedido do Daniel: "as que estão na minha mão ficam
+  // juntas"): leque com espaçamento REAL — a largura visível na
+  // distância da mão (FOV × aspecto) manda no tamanho/espaçamento,
+  // então 6 cartas cabem separadas no retrato e poucas cartas ficam
+  // grandes no desktop. Espaçamento = 1,06× a largura da carta:
+  // sobra um vão visível entre elas, cada uma lida inteira.
   _layoutHand() {
     const n = this.hand.length;
     if (!n) return;
-    const spread = n > 1 ? Math.min(0.042, 0.24 / (n - 1)) : 0;
+    const dist = 0.62;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    const availW = 2 * dist * tanHalf * (this.camera.aspect || 0.5) * 0.88;
+    let s = 0.62;                       // teto (poucas cartas/desktop)
+    const cw0 = 0.155 * s;
+    if (n > 1) {
+      const need = cw0 * (1 + 1.06 * (n - 1));
+      if (need > availW) s *= availW / need;
+    }
+    const spread = 0.155 * s * 1.06;
+    // centro da mão a ~79% da altura em qualquer FOV (retrato e desktop):
+    // inteira acima da barra de ações, sem sair pela borda de baixo
+    const baseY = -dist * tanHalf * 0.58;
     this.hand.forEach((entry, i) => {
       const off = i - (n - 1) / 2;
       const isHover = entry.id === this.hoverId;
+      const isSelected = entry.id === this.selectedId;
       const isPlayable = !this.playable || this.playable.has(entry.id);
-      const lift = (isHover ? 0.045 : 0) + (this.playable && isPlayable ? 0.024 : 0);
+      const lift = (isSelected ? 0.075 : isHover ? 0.05 : 0)
+        + (this.playable && isPlayable ? 0.024 : 0);
       const k = entry.dealK ?? 1;
-      // mão mais alta e maior: cartas inteiras acima da barra de ações
       entry.mesh.position.set(
         off * spread,
-        lerp(-0.75, -0.28 - Math.abs(off) * 0.011 + lift, k),
-        -0.62 - Math.abs(off) * 0.006 + (isHover ? 0.03 : 0),
+        lerp(-0.75, baseY - Math.pow(Math.abs(off), 1.6) * 0.011 + lift, k),
+        -dist - Math.abs(off) * 0.006 + ((isHover || isSelected) ? 0.04 : 0),
       );
-      entry.mesh.rotation.set(-0.3, off * 0.045, -off * 0.075);
-      const s = 0.66 * (isHover ? 1.16 : 1);
-      entry.mesh.scale.setScalar(s);
-      const dim = this.playable && !isPlayable ? 0.42 : 1;
+      entry.mesh.rotation.set(-0.26, off * 0.03, -off * 0.05);
+      entry.mesh.scale.setScalar(s * ((isHover || isSelected) ? 1.17 : 1));
+      const dim = this.playable && !isPlayable ? 0.42 : isSelected ? 1.14 : 1;
       entry.mesh.userData.face.material.color.setScalar(dim);
       entry.mesh.userData.back.material.color.setScalar(dim);
-      entry.mesh.renderOrder = i;
+      if (entry.mesh.userData.glow) entry.mesh.userData.glow.visible = isHover || isSelected;
+      entry.mesh.renderOrder = i + ((isHover || isSelected) ? 50 : 0);
     });
   }
   highlightHand(ids) {
     this.playable = ids ? new Set(ids) : null;
     this._layoutHand();
   }
+  setSelected(id) {
+    this.selectedId = id || null;
+    this._layoutHand();
+  }
+  // Posição em pixels de uma carta (mão ou mesa) — ancora o balão HTML.
+  cardScreenPos(id) {
+    const entry = this.hand.find((h) => h.id === id);
+    const mesh = entry ? entry.mesh
+      : this.tableCards.find((m) => m.userData.card && m.userData.card.id === id);
+    if (!mesh) return null;
+    const v = mesh.getWorldPosition(new THREE.Vector3()).project(this.camera);
+    if (v.z > 1) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+    };
+  }
   removeFromHand(cardId) {
     const idx = this.hand.findIndex((h) => h.id === cardId);
     if (idx < 0) return Promise.resolve();
     const [entry] = this.hand.splice(idx, 1);
+    if (this.selectedId === cardId) this.selectedId = null;
+    if (this.hoverId === cardId) this.hoverId = null;
     const from = entry.mesh.position.clone();
+    const s0 = entry.mesh.scale.x;
     const p = this._tween(0.4, (k) => {
       entry.mesh.position.set(from.x, from.y + k * 0.34, from.z - k * 0.3);
-      entry.mesh.rotation.x = -0.3 - k * 0.9;
-      entry.mesh.scale.setScalar(0.66 * (1 - k * 0.35));
+      entry.mesh.rotation.x = -0.26 - k * 0.9;
+      entry.mesh.scale.setScalar(s0 * (1 - k * 0.35));
     }, easeOut).then(() => this.handGroup.remove(entry.mesh));
     this._layoutHand();
     return p;
   }
   _bindPointer() {
     this.raycaster = new THREE.Raycaster();
-    let downX = 0, downY = 0, downId = null;
+    let downX = 0, downY = 0, downInfo = null;
+    // Mão tem prioridade (fica na frente); mesa entra pro balão da
+    // especial já jogada (v1.11.0). Devolve {zone,id,card} ou null.
     const pick = (ev) => {
       const rect = this.canvas.getBoundingClientRect();
       const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
-      const meshes = this.hand.map((h) => h.mesh);
-      const hits = this.raycaster.intersectObjects(meshes, true);
-      return hits.length ? hits[0].object.userData.cardId : null;
+      const handHits = this.raycaster.intersectObjects(this.hand.map((h) => h.mesh), true);
+      if (handHits.length) {
+        const id = handHits[0].object.userData.cardId;
+        const entry = this.hand.find((h) => h.id === id);
+        return entry ? { zone: 'hand', id, card: entry.card } : null;
+      }
+      const tableHits = this.raycaster.intersectObjects(this.tableCards, true);
+      if (tableHits.length) {
+        let o = tableHits[0].object;
+        while (o && !o.userData.card) o = o.parent;
+        if (o) return { zone: 'table', id: o.userData.card.id, card: o.userData.card };
+      }
+      return null;
     };
-    this._onPointerDown = (ev) => { downX = ev.clientX; downY = ev.clientY; downId = pick(ev); };
+    this._onPointerDown = (ev) => { downX = ev.clientX; downY = ev.clientY; downInfo = pick(ev); };
     this._onPointerMove = (ev) => {
       if (ev.pointerType !== 'mouse') return;
-      const id = pick(ev);
-      if (id !== this.hoverId) {
-        this.hoverId = id;
-        this.canvas.style.cursor = id ? 'pointer' : '';
+      const info = pick(ev);
+      const handId = info && info.zone === 'hand' ? info.id : null;
+      if (handId !== this.hoverId) {
+        this.hoverId = handId;
+        this.canvas.style.cursor = info ? 'pointer' : '';
         this._layoutHand();
+      }
+      const key = info ? `${info.zone}:${info.id}` : null;
+      if (key !== this._hoverKey) {
+        this._hoverKey = key;
+        for (const m of this.tableCards) {
+          if (m.userData.glow) m.userData.glow.visible = !!(info && info.zone === 'table' && m.userData.card.id === info.id);
+        }
+        if (this.onCardHover) {
+          this.onCardHover(info ? { ...info, x: ev.clientX, y: ev.clientY } : null);
+        }
       }
     };
     this._onPointerUp = (ev) => {
       const moved = Math.hypot(ev.clientX - downX, ev.clientY - downY);
-      if (moved < 9 && downId !== null && downId !== undefined) {
-        const id = pick(ev);
-        if (id === downId && this.handOnTap) this.handOnTap(id);
+      if (moved < 9) {
+        const info = pick(ev);
+        const same = info && downInfo && info.zone === downInfo.zone && info.id === downInfo.id;
+        if (same && info.zone === 'hand') {
+          if (this.handOnTap) this.handOnTap(info.id);
+        } else if (same && info.zone === 'table') {
+          if (this.onTableCardTap) this.onTableCardTap(info.card, ev.clientX, ev.clientY);
+        } else if (!info && !downInfo) {
+          // toque no vazio: fecha balão preso (seleção da mão não cai aqui)
+          if (this.onTableCardTap) this.onTableCardTap(null, ev.clientX, ev.clientY);
+        }
       }
-      downId = null;
+      downInfo = null;
     };
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
     this.canvas.addEventListener('pointerup', this._onPointerUp);
   }
 
+  // v1.11.0 (pedido do Daniel: "n da pra ver as cartas na mesa"):
+  // a vaza vira uma fileira em arco no centro, cartas 65% maiores,
+  // TODAS orientadas pra leitura do jogador (só uma rotação orgânica
+  // pequena, determinística pela ordem de jogada) e sem sobrepor.
+  // Ordem na fileira = ordem em que foram jogadas (esquerda→direita).
+  _tableSlots(count) {
+    const spacing = count <= 4 ? 0.30 : count === 5 ? 0.285 : 0.27;
+    return Array.from({ length: count }, (_, i) => {
+      const off = i - (count - 1) / 2;
+      return {
+        x: TABLE.x + off * spacing,
+        y: TABLE.topY + 0.035 + i * 0.002,
+        z: TABLE.z + 0.20 + Math.abs(off) * 0.045,
+        rotZ: ((i * 37) % 5 - 2) * 0.028,
+      };
+    });
+  }
   playCardToTable(seatIndex, card) {
     const vinteum = this.mode === 'vinteum';
     const mesh = this._makeCardMesh(card);
+    mesh.traverse((o) => { o.userData.cardId = card.id; });
     this.scene.add(mesh);
     let from;
     if (seatIndex === -1) {
@@ -2195,6 +2335,8 @@ export class BotecoWorld {
       if (idx >= 0) {
         const [entry] = this.hand.splice(idx, 1);
         this.handGroup.remove(entry.mesh);
+        if (this.selectedId === card.id) this.selectedId = null;
+        if (this.hoverId === card.id) this.hoverId = null;
         this._layoutHand();
       }
       from = vinteum
@@ -2208,6 +2350,7 @@ export class BotecoWorld {
     }
     const n = this.tableCards.length;
     let to, rotZ;
+    const targetScale = vinteum ? 1 : 1.65;
     if (vinteum) {
       to = new THREE.Vector3(
         VINTEUM.x + (seatIndex === -1 ? -0.22 : 0.22) + (n % 2) * 0.05,
@@ -2215,36 +2358,62 @@ export class BotecoWorld {
         VINTEUM.z + (seatIndex === -1 ? 0.16 : -0.16));
       rotZ = (n % 3 - 1) * 0.22;
     } else {
-      const a = Math.PI / 2 + n * (Math.PI * 2 / Math.max(4, this.players.length + 1));
-      to = new THREE.Vector3(
-        TABLE.x + Math.cos(a) * 0.42,
-        TABLE.topY + 0.035 + n * 0.005,
-        TABLE.z + Math.sin(a) * 0.42);
-      rotZ = -a + Math.PI / 2 + (n % 3 - 1) * 0.15;
+      const slots = this._tableSlots(n + 1);
+      const slot = slots[n];
+      to = new THREE.Vector3(slot.x, slot.y, slot.z);
+      rotZ = slot.rotZ;
+      // as que já estavam deslizam pros novos lugares da fileira
+      this.tableCards.forEach((m, i) => {
+        const s = slots[i];
+        const p0 = m.position.clone(), r0 = m.rotation.z, sc0 = m.scale.x;
+        const token = (m.userData.flyToken = (m.userData.flyToken || 0) + 1);
+        this._tween(0.38, (k) => {
+          if (m.userData.flyToken !== token) return;
+          m.position.set(lerp(p0.x, s.x, k), lerp(p0.y, s.y, k) + Math.sin(k * Math.PI) * 0.03, lerp(p0.z, s.z, k));
+          m.rotation.set(-Math.PI / 2, 0, lerp(r0, s.rotZ, k));
+          m.scale.setScalar(lerp(sc0, 1.65, k)); // voo interrompido não congela o tamanho
+        }, easeInOut);
+      });
     }
     mesh.position.copy(from);
     mesh.rotation.set(-0.4, 0, 0);
+    mesh.scale.setScalar(vinteum ? 1 : 0.9);
     this.tableCards.push(mesh);
+    const token = (mesh.userData.flyToken = (mesh.userData.flyToken || 0) + 1);
     const mid = from.clone().lerp(to, 0.5); mid.y += 0.42;
     return this._tween(0.55, (k) => {
+      if (mesh.userData.flyToken !== token) return;
       const a = from.clone().lerp(mid, k);
       const b = mid.clone().lerp(to, k);
       mesh.position.copy(a.lerp(b, k));
       mesh.rotation.x = lerp(-0.4, -Math.PI / 2, k);
       mesh.rotation.z = lerp(0, rotZ, k);
       mesh.rotation.y = Math.sin(k * Math.PI) * 0.6;
-    }, easeInOut).then(() => { mesh.rotation.set(-Math.PI / 2, 0, rotZ); });
+      mesh.scale.setScalar(lerp(vinteum ? 1 : 0.9, targetScale, k));
+    }, easeInOut).then(() => {
+      if (mesh.userData.flyToken === token) {
+        mesh.rotation.set(-Math.PI / 2, 0, rotZ);
+        mesh.position.copy(to);
+        mesh.scale.setScalar(targetScale);
+      }
+    });
   }
   clearTableCards() {
     for (const mesh of this.tableCards) {
       const m = mesh;
       const y0 = m.position.y;
+      const s0 = m.scale.x;
+      m.userData.flyToken = (m.userData.flyToken || 0) + 1;
       this._tween(0.35, (k) => {
         m.position.y = y0 + k * 0.3;
-        m.scale.setScalar(1 - k * 0.9);
+        m.scale.setScalar(Math.max(0.01, s0 * (1 - k * 0.9)));
       }, easeOut).then(() => this.scene.remove(m));
     }
     this.tableCards = [];
+    if (this._hoverKey && this._hoverKey.startsWith('table:')) {
+      this._hoverKey = null;
+      if (this.onCardHover) this.onCardHover(null);
+    }
     if (this.oppCardGroup) {
       this.scene.remove(this.oppCardGroup);
       this.oppCardGroup = null;
@@ -2254,22 +2423,24 @@ export class BotecoWorld {
     if (this.viraMesh) { this.scene.remove(this.viraMesh); this.viraMesh = null; }
     if (this.viraRing) { this.scene.remove(this.viraRing); this.viraRing = null; }
     if (!card) return;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.014, 8, 32),
+    // v1.11.0: o vira sai do centro (a fileira da vaza mora lá) e vai
+    // pro fundo da mesa, maior e orientado pra leitura do jogador
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.014, 8, 32),
       new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.3, metalness: 0.6, emissive: 0x6e4a00 }));
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(TABLE.x, TABLE.topY + 0.035, TABLE.z);
+    ring.position.set(TABLE.x, TABLE.topY + 0.035, TABLE.z - 0.58);
     this.scene.add(ring);
     this.viraRing = ring;
     const mesh = this._makeCardMesh(card);
-    mesh.position.set(TABLE.x, TABLE.topY + 0.045, TABLE.z);
-    mesh.rotation.set(-Math.PI / 2 + 0.18, 0, 0.35);
-    mesh.scale.setScalar(1.08);
+    mesh.position.set(TABLE.x, TABLE.topY + 0.045, TABLE.z - 0.58);
+    mesh.rotation.set(-Math.PI / 2 + 0.1, 0, 0.1);
+    mesh.scale.setScalar(1.35);
     this.scene.add(mesh);
     this.viraMesh = mesh;
     const y0 = mesh.position.y;
     this._tween(0.5, (k, raw) => {
       mesh.position.y = y0 + Math.sin(raw * Math.PI) * 0.16;
-      mesh.rotation.z = 0.35 + (1 - k) * 2.2;
+      mesh.rotation.z = 0.1 + (1 - k) * 2.2;
     }, easeOut);
   }
   showOpponentCards(seatIndex, cards) {
@@ -2289,7 +2460,7 @@ export class BotecoWorld {
       const off = i - (cards.length - 1) / 2;
       const holder = new THREE.Group();
       // no 21 a câmera recuou: cartas do adversário maiores pra continuar legíveis
-      holder.position.set(off * (vinteum ? 0.11 : 0.075), Math.abs(off) * -0.008, Math.abs(off) * -0.012);
+      holder.position.set(off * (vinteum ? 0.11 : 0.092), Math.abs(off) * -0.008, Math.abs(off) * -0.012);
       holder.rotation.set(-0.55, 0, -off * 0.09);
       const mesh = this._makeCardMesh(card, true); // verso voltado pro centro/jogador
       mesh.scale.setScalar(vinteum ? 1.2 : 0.82);

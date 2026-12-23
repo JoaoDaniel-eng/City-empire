@@ -73,6 +73,103 @@ function toast(msg, ms = 2600, kind = 'cyan') {
   t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
+/* Balão da carta especial (v1.11.0, pedido do Daniel): nome + o que ela
+   faz, ancorado na carta (mão, mesa ou botão do fallback). Hover mostra,
+   sair esconde; seleção/toque prende o balão até jogar ou tocar fora. */
+let tipState = null; // {card, anchor:{kind:'card'|'el', id?, el?}, pinned, hint}
+let tipRaf = 0;
+// Especial selecionada (1º toque lê o balão, 2º joga) — Capote local e
+// online compartilham; tocar no vazio ou jogar limpa.
+let selectedSpecialId = null;
+function clearSpecialSelection() {
+  selectedSpecialId = null;
+  safe(() => world.setSelected(null));
+  hideCardTip(true);
+  hud.querySelectorAll('.hand-fallback button.selected').forEach(b => b.classList.remove('selected'));
+}
+const specialInfo = card => (card && card.special)
+  ? (L.SPECIALS || []).find(s => s.key === card.special) || null : null;
+function tipEl() {
+  let el = $('#card-tip');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'card-tip';
+    el.hidden = true;
+    el.setAttribute('role', 'tooltip');
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function placeCardTip(x, y) {
+  const el = tipEl();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8));
+  let top = y - h - 20;
+  let below = false;
+  if (top < 64) { top = y + 24; below = true; }
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.classList.toggle('below', below);
+  el.style.setProperty('--tip-arrow-x', Math.max(18, Math.min(x - left, w - 18)) + 'px');
+}
+function tipAnchorPos() {
+  if (!tipState) return null;
+  const a = tipState.anchor;
+  if (a.kind === 'el') {
+    if (!a.el || !a.el.isConnected) return null;
+    const r = a.el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top };
+  }
+  const p = safe(() => world.cardScreenPos(a.id));
+  return p || null;
+}
+function tipFollow() {
+  tipRaf = 0;
+  if (!tipState) return;
+  const p = tipAnchorPos();
+  if (p) placeCardTip(p.x, p.y);
+  tipRaf = requestAnimationFrame(tipFollow);
+}
+function showCardTip(card, anchor, { pinned = false, hint = '' } = {}) {
+  const info = specialInfo(card);
+  if (!info) return;
+  // hover não rebaixa balão preso da mesma carta (toque gera mouseenter
+  // sintético depois do clique e o mouseleave apagaria a seleção lida)
+  if (!pinned && tipState && tipState.pinned && tipState.card.id === card.id) return;
+  tipState = { card, anchor, pinned, hint };
+  const el = tipEl();
+  el.innerHTML = `<b>${icon('sparkles')} ${esc(info.name)}</b><span>${esc(info.desc)}</span>${hint ? `<em>${esc(hint)}</em>` : ''}`;
+  el.hidden = false;
+  const p = tipAnchorPos();
+  if (p) placeCardTip(p.x, p.y);
+  if (!tipRaf) tipRaf = requestAnimationFrame(tipFollow);
+}
+function hideCardTip(force = false) {
+  if (tipState && tipState.pinned && !force) return;
+  tipState = null;
+  const el = $('#card-tip');
+  if (el) el.hidden = true;
+  if (tipRaf) { cancelAnimationFrame(tipRaf); tipRaf = 0; }
+}
+safe(() => {
+  world.onCardHover = info => {
+    if (info && specialInfo(info.card)) {
+      showCardTip(info.card, { kind: 'card', id: info.id },
+        { hint: info.zone === 'hand' ? '1º toque lê · 2º toque joga' : '' });
+    } else if (tipState && tipState.pinned) {
+      showCardTip(tipState.card, tipState.anchor, { pinned: true, hint: tipState.hint });
+    } else {
+      hideCardTip();
+    }
+  };
+  world.onTableCardTap = (card) => {
+    if (card && specialInfo(card)) {
+      showCardTip(card, { kind: 'card', id: card.id }, { pinned: true });
+    } else if (!card) {
+      clearSpecialSelection();
+    }
+  };
+});
 function modal(html, accent = 'cyan') {
   $('#modal-root').innerHTML = `<div class="modal-back"><div class="modal modal-${accent}">${html}</div></div>`;
 }
@@ -145,6 +242,8 @@ const personalityOf = c => PERSONALITY_BY_CAST[c.id] || 'equilibrado';
 
 /* ---------------- MENU / LOBBY ---------------- */
 function clearTableVisual() {
+  safe(() => world.setTableZoom(false));
+  clearSpecialSelection();
   safe(() => world.dealHand([], {}));
   safe(() => world.clearTableCards());
   safe(() => world.setVira(null));
@@ -447,19 +546,43 @@ function emoteRowHtml() {
   </div>`;
 }
 const SUIT_SYM = { ouros: '♦', espadas: '♠', copas: '♥', paus: '♣' };
+const SPECIAL_SHORT = { espelho: 'Espelho', anula: 'Fecha a Conta', dobro: 'Dose Dupla', viravira: 'Vira-Vira' };
+const specialFirst = cards => [...cards].sort((a, b) => (b.special ? 1 : 0) - (a.special ? 1 : 0));
 function handFallbackHtml(cards) {
-  return `<div class="hand-fallback">${cards.map(c => {
+  return `<div class="hand-fallback">${specialFirst(cards).map(c => {
     const red = c.suit === 'ouros' || c.suit === 'copas';
-    const label = c.special ? icon('sparkles') : `${c.rank}${SUIT_SYM[c.suit] || ''}`;
-    const title = c.special ? (L.SPECIALS || []).find(s => s.key === c.special)?.name || c.special : label;
-    return `<button data-handcard="${esc(c.id)}" class="${red ? 'red' : ''}" title="${esc(title)}">${label}</button>`;
+    if (c.special) {
+      const info = specialInfo(c);
+      const name = SPECIAL_SHORT[c.special] || (info && info.name) || c.special;
+      const title = info ? `${info.name} — ${info.desc}` : name;
+      return `<button data-handcard="${esc(c.id)}" data-special="${esc(c.special)}" class="special${selectedSpecialId === c.id ? ' selected' : ''}" title="${esc(title)}" aria-label="${esc(title)}">${icon('sparkles')}<span>${esc(name)}</span></button>`;
+    }
+    const label = `${c.rank}${SUIT_SYM[c.suit] || ''}`;
+    return `<button data-handcard="${esc(c.id)}" class="${red ? 'red' : ''}" title="${esc(label)}">${label}</button>`;
   }).join('')}</div>`;
 }
-function bindHandFallback(onPick) {
+function bindHandFallback(onPick, { onInspect, onInspectEnd } = {}) {
   const t0 = Date.now(); // ignora clique residual da tela anterior (aparelho lento)
-  hud.querySelectorAll('[data-handcard]').forEach(b => b.onclick = () => {
-    if (Date.now() - t0 < 900) return;
-    onPick(b.dataset.handcard);
+  hud.querySelectorAll('[data-handcard]').forEach(b => {
+    let pressTimer = 0, suppressClick = false;
+    b.onclick = () => {
+      if (Date.now() - t0 < 900) return;
+      if (suppressClick) { suppressClick = false; return; }
+      onPick(b.dataset.handcard, b);
+    };
+    if (b.dataset.special && onInspect) {
+      // PC: passar o mouse lê o balão; celular: segurar lê sem jogar
+      b.addEventListener('mouseenter', () => onInspect(b.dataset.handcard, b, false));
+      b.addEventListener('mouseleave', () => { if (onInspectEnd) onInspectEnd(); });
+      b.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse') return;
+        pressTimer = setTimeout(() => { suppressClick = true; onInspect(b.dataset.handcard, b, true); }, 450);
+      });
+      const cancelPress = () => { clearTimeout(pressTimer); };
+      b.addEventListener('pointerup', cancelPress);
+      b.addEventListener('pointercancel', cancelPress);
+      b.addEventListener('pointerleave', cancelPress);
+    }
   });
 }
 function bindEmotes(onEmote) {
@@ -498,12 +621,41 @@ async function startCapote() {
     bindHome(); bindEmotes(() => { if (Math.random() < 0.5) botSpeech(Math.floor(Math.random() * bots.length), 'generico'); });
   }
   const me = () => state.players[0];
+  // Especial: 1º toque seleciona e abre o balão (não joga); 2º toque na
+  // mesma joga. Carta comum joga direto, como sempre. Vale pro 3D e pro
+  // fallback HTML (btn = botão tocado, ancora o balão nele).
+  function handlePick(cardId, btn) {
+    const card = me().hand.find(c => c.id === cardId)
+      || (String(cardId).startsWith('ESP:') ? { id: cardId, special: String(cardId).slice(4) } : null);
+    if (!card) return;
+    if (card.special && selectedSpecialId !== card.id) {
+      selectedSpecialId = card.id;
+      safe(() => world.setSelected(card.id));
+      hud.querySelectorAll('.hand-fallback button').forEach(b =>
+        b.classList.toggle('selected', b.dataset.handcard === card.id));
+      showCardTip(card, btn ? { kind: 'el', el: btn } : { kind: 'card', id: card.id },
+        { pinned: true, hint: humanPlayResolve ? 'Toque de novo nela pra jogar' : 'Na sua vez, toque de novo pra jogar' });
+      sfx.click();
+      return;
+    }
+    if (!humanPlayResolve) {
+      if (card.special) showCardTip(card, btn ? { kind: 'el', el: btn } : { kind: 'card', id: card.id }, { pinned: true });
+      return;
+    }
+    clearSpecialSelection();
+    const r = humanPlayResolve; humanPlayResolve = null; r(cardId);
+  }
+  function inspectSpecial(cardId, btn, pinned) {
+    const card = me().hand.find(c => c.id === cardId);
+    if (card) showCardTip(card, { kind: 'el', el: btn },
+      { pinned, hint: '1º toque lê · 2º toque joga' });
+  }
   function dealVisual() {
+    clearSpecialSelection();
+    safe(() => world.setTableZoom(false));
     safe(() => world.setVira(state.vira));
     safe(() => world.clearTableCards());
-    safe(() => world.dealHand(me().hand, {
-      onTap: cardId => { if (humanPlayResolve) { const r = humanPlayResolve; humanPlayResolve = null; r(cardId); } },
-    }));
+    safe(() => world.dealHand(specialFirst(me().hand), { onTap: cardId => handlePick(cardId) }));
     state.players.slice(1).forEach((p, i) => safe(() => world.showOpponentCards(i, p.hand)));
     state.players.forEach(p => safe(() => world.setDoses(seatOf(p.id), p.doses || 0)));
   }
@@ -514,6 +666,7 @@ async function startCapote() {
     await sleep(900); if (!alive(token)) return;
 
     /* Apostas */
+    safe(() => world.setTableZoom(false));
     while (state.phase === 'apostas' && alive(token)) {
       const pid = L.currentBettor(state);
       if (pid == null) break;
@@ -550,6 +703,7 @@ async function startCapote() {
       const p = state.players.find(x => x.id === pid);
       if (!p) break;
       if (p.isBot) {
+        safe(() => world.setTableZoom(true)); // zoom na mesa enquanto o bot joga
         render(`Vez de <b>${esc(p.name)}</b> · aposta ${p.bet}, feitas ${p.made}`, '');
         await sleep(800 + Math.random() * 700); if (!alive(token)) return;
         const cardId = L.botChooseCard(state, pid);
@@ -561,12 +715,21 @@ async function startCapote() {
         safe(() => world.playCardToTable(seatOf(pid), card));
         await afterPlay(r, seatOf);
       } else {
+        safe(() => world.setTableZoom(false)); // sua vez: mão + mesa no quadro
         const cardId = await new Promise(res => {
           humanPlayResolve = res;
+          const hasSpecial = me().hand.some(c => c.special);
+          const hint = selectedSpecialId
+            ? 'Especial selecionada — toque de novo nela pra jogar'
+            : hasSpecial
+              ? 'Toque numa carta · especial: 1º toque lê, 2º joga'
+              : 'Toque numa carta 3D ou aqui embaixo';
           render(`Sua vez! Aposta <b>${p.bet}</b> · feitas <b>${p.made}</b> — toque numa carta`,
-            `<div class="hint">${icon('hand')} Toque numa carta 3D ou aqui embaixo</div>${handFallbackHtml(me().hand)}`);
-          bindHandFallback(cardId => { if (humanPlayResolve) { const r = humanPlayResolve; humanPlayResolve = null; r(cardId); } });
+            `<div class="hint">${icon('hand')} ${hint}</div>${handFallbackHtml(me().hand)}`);
+          bindHandFallback((id, btn) => handlePick(id, btn),
+            { onInspect: inspectSpecial, onInspectEnd: () => hideCardTip() });
           safe(() => world.highlightHand(null));
+          if (selectedSpecialId) safe(() => world.setSelected(selectedSpecialId));
         });
         if (!alive(token)) return;
         const card = me().hand.find(c => c.id === cardId);
@@ -586,6 +749,7 @@ async function startCapote() {
       for (const ev of evs) {
         if (ev.type === 'viraTrocou') { toast('O vira trocou! Nova manilha: ' + (state.manilha || ''), 2600, 'pink'); safe(() => world.setVira(state.vira)); }
         if (ev.type === 'trickWin') {
+          safe(() => world.setTableZoom(true)); // resolução da vaza em zoom
           const w = state.players.find(x => x.id === ev.pid);
           render(`Vaza de <b>${esc(w ? w.name : '')}</b>!`, '');
           if (w && w.isBot) { botSpeech(seatFn(ev.pid), 'ganhouVaza'); safe(() => world.animateCharacter(seatFn(ev.pid), 'comemorar')); }
@@ -593,13 +757,15 @@ async function startCapote() {
           await sleep(1300);
           safe(() => world.clearTableCards());
         }
-        if (ev.type === 'trickAnulada') { render('Vaza anulada! Ninguém fez.', ''); await sleep(1200); safe(() => world.clearTableCards()); }
+        if (ev.type === 'trickAnulada') { safe(() => world.setTableZoom(true)); render('Vaza anulada! Ninguém fez.', ''); await sleep(1200); safe(() => world.clearTableCards()); }
       }
       state.players.forEach(p => safe(() => world.setDoses(seatFn(p.id), p.doses || 0)));
       await sleep(420);
     }
 
     /* Fim da mão / partida */
+    safe(() => world.setTableZoom(false));
+    clearSpecialSelection();
     const lines = state.players.map(p =>
       `<div class="rank-line ${p.alive === false ? 'absent' : ''}"><span class="who">${p.alive === false ? icon('moon') : icon('profile')} ${esc(p.name)}${p.alive === false ? ' capotou' : ''}</span>
        <span>apostou ${p.bet} · fez ${p.made} · ${icon('cup')} ${p.doses}</span></div>`).join('');
@@ -708,6 +874,7 @@ async function startTruco() {
   }
   const me = () => state.players[0];
   function dealVisual() {
+    safe(() => world.setTableZoom(false));
     safe(() => world.setVira(trucoCfg.variant === 'paulista' ? state.vira : null));
     safe(() => world.clearTableCards());
     safe(() => world.dealHand(me().hand, {
@@ -736,6 +903,7 @@ async function startTruco() {
       if (pending) {
         const responderTeam = 1 - pending.byTeam;
         if (responderTeam === 0) {
+          safe(() => world.setTableZoom(false));
           // você (ou parceiro bot?) decide: humano decide pelo time
           const who = players.find(p => p.id === pending.byPid) || players.find(p => p.team === pending.byTeam);
           const action = await new Promise(res => {
@@ -759,6 +927,7 @@ async function startTruco() {
           render(action === 'aceitar' ? 'Aceitou! A mão vale ' + (state.handValue ?? pending.value) : action === 'correr' ? 'Você correu.' : `${icon('flame')} Você aumentou!`, '');
           await sleep(900);
         } else {
+          safe(() => world.setTableZoom(true));
           // bot responde pelo time adversário
           const botPid = (players.find(p => p.team === 1 && p.isBot) || {}).id;
           render('Adversário pensando no grito...', '');
@@ -779,6 +948,7 @@ async function startTruco() {
       const p = players.find(x => x.id === pid);
       if (!p) break;
       if (p.isBot) {
+        safe(() => world.setTableZoom(true));
         render(`Vez de <b>${esc(p.name)}</b>`, '');
         await sleep(850 + Math.random() * 650); if (!alive(token)) return;
         let dec = L.botDecide(state, pid);
@@ -803,9 +973,10 @@ async function startTruco() {
         describeEvents(r.events);
         await sleep(650);
         if ((r.events || []).some(e => e.type === 'trickWin' || e.type === 'trickWin')) {
-          render('Vaza fechada!', ''); await sleep(1000); safe(() => world.clearTableCards());
+          safe(() => world.setTableZoom(true)); render('Vaza fechada!', ''); await sleep(1000); safe(() => world.clearTableCards());
         }
       } else {
+        safe(() => world.setTableZoom(false));
         const canCall = safe(() => L.canCallTruco(state, 'voce')) === true;
         const choice = await new Promise(res => {
           humanPlayResolve = cardId => res({ type: 'play', cardId });
@@ -834,7 +1005,7 @@ async function startTruco() {
         describeEvents(r.events);
         await sleep(650);
         if ((r.events || []).some(e => e.type === 'trickWin' || e.type === 'trickWin')) {
-          render('Vaza fechada!', ''); await sleep(1000); safe(() => world.clearTableCards());
+          safe(() => world.setTableZoom(true)); render('Vaza fechada!', ''); await sleep(1000); safe(() => world.clearTableCards());
         }
       }
     }
@@ -1815,19 +1986,52 @@ function connectOnline(address, firstMsg) {
     if (st) st.onclick = () => { sfx.deal(); send({ type: 'start' }); };
     $('#on-leave').onclick = () => { send({ type: 'leave' }); ws.close(); showMenu(); };
   }
+  // Mesma interação do Capote local: especial 1º toque lê, 2º joga.
+  function handleOnlinePick(cardId, btn) {
+    const st = gameState;
+    const myPlayer = st && st.players.find(p => p.id === me);
+    const card = (myPlayer && (myPlayer.hand || []).find(c => c.id === cardId))
+      || (String(cardId).startsWith('ESP:') ? { id: cardId, special: String(cardId).slice(4) } : null);
+    if (!card) return;
+    const canPlay = st.turn === me && st.phase === 'jogo';
+    if (card.special && selectedSpecialId !== card.id) {
+      selectedSpecialId = card.id;
+      safe(() => world.setSelected(card.id));
+      hud.querySelectorAll('.hand-fallback button').forEach(b =>
+        b.classList.toggle('selected', b.dataset.handcard === card.id));
+      showCardTip(card, btn ? { kind: 'el', el: btn } : { kind: 'card', id: card.id },
+        { pinned: true, hint: canPlay ? 'Toque de novo nela pra jogar' : 'Na sua vez, toque de novo pra jogar' });
+      sfx.click();
+      return;
+    }
+    if (!canPlay) {
+      if (card.special) showCardTip(card, btn ? { kind: 'el', el: btn } : { kind: 'card', id: card.id }, { pinned: true });
+      return;
+    }
+    clearSpecialSelection();
+    send({ type: 'play', cardId });
+  }
   function renderGame(banner) {
     if (!alive(token) || !gameState) return;
     seatTable();
     const st = gameState;
     const myTurn = st.turn === me;
     const myPlayer = st.players.find(p => p.id === me);
+    // zoom enquanto os outros jogam / na resolução; sua vez e apostas, normal
+    safe(() => world.setTableZoom((st.phase === 'jogo' && !myTurn) || st.phase === 'fimMao'));
+    if (selectedSpecialId && !(myPlayer && (myPlayer.hand || []).some(c => c.id === selectedSpecialId))) {
+      clearSpecialSelection();
+    }
     let action = '';
     if (st.phase === 'apostas' && myTurn) {
       action = `<div class="hint">Sua aposta${st.forbiddenBet != null ? ` (não pode ser ${st.forbiddenBet})` : ''}:</div>
         <div class="bet-row">${Array.from({ length: st.handSize + 1 }, (_, n) =>
           `<button data-onbet="${n}" ${n === st.forbiddenBet ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
     } else if (st.phase === 'jogo' && myTurn) {
-      action = `<div class="hint">${icon('hand')} Sua vez — toque numa carta</div>${handFallbackHtml(myPlayer.hand || [])}`;
+      const hasSpecial = (myPlayer.hand || []).some(c => c.special);
+      const hint = selectedSpecialId ? 'Especial selecionada — toque de novo nela pra jogar'
+        : hasSpecial ? 'Sua vez — especial: 1º toque lê, 2º joga' : 'Sua vez — toque numa carta';
+      action = `<div class="hint">${icon('hand')} ${hint}</div>${handFallbackHtml(myPlayer.hand || [])}`;
     } else if (st.phase === 'fimMao') {
       action = `<div class="hint">Fim da mão — próxima já vem...</div>`;
     } else if (st.phase === 'fimPartida') {
@@ -1843,16 +2047,23 @@ function connectOnline(address, firstMsg) {
     bindHome();
     bindEmotes(key => send({ type: 'emote', emote: key }));
     hud.querySelectorAll('[data-onbet]').forEach(b => b.onclick = () => { sfx.chip(); send({ type: 'bet', bet: +b.dataset.onbet }); });
-    bindHandFallback(cardId => send({ type: 'play', cardId }));
+    bindHandFallback((id, btn) => handleOnlinePick(id, btn), {
+      onInspect: (id, btn, pinned) => {
+        const card = myPlayer && (myPlayer.hand || []).find(c => c.id === id);
+        if (card) showCardTip(card, { kind: 'el', el: btn }, { pinned, hint: '1º toque lê · 2º toque joga' });
+      },
+      onInspectEnd: () => hideCardTip(),
+    });
     const rm = $('#on-rematch');
     if (rm) rm.onclick = () => send({ type: 'rematch' });
     // visual 3D
     safe(() => world.setVira(st.vira));
     safe(() => world.clearTableCards());
     (st.trick || []).forEach(t => safe(() => world.playCardToTable(seatIndex(t.pid), t.card)));
-    if (myPlayer) safe(() => world.dealHand(myPlayer.hand || [], {
-      onTap: cardId => { if (gameState && gameState.turn === me && gameState.phase === 'jogo') send({ type: 'play', cardId }); },
+    if (myPlayer) safe(() => world.dealHand(specialFirst(myPlayer.hand || []), {
+      onTap: cardId => handleOnlinePick(cardId),
     }));
+    if (selectedSpecialId) safe(() => world.setSelected(selectedSpecialId));
     st.players.forEach(p => safe(() => world.setDoses(seatIndex(p.id), p.doses || 0)));
   }
   ws.onopen = () => send(firstMsg);
@@ -1913,6 +2124,7 @@ function connectOnline(address, firstMsg) {
 showMenu();
 window.__capotou = {
   world, get save() { return save; }, get screen() { return screen.name; },
+  get selectedSpecialId() { return selectedSpecialId; },
   setScenario: name => { save.equipped.scenario = name === 'praia' ? 'cenario-praia' : 'cenario-boteco'; persist(); applyCosmetics(); },
   showMenu,
 };

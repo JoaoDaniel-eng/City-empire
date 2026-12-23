@@ -349,6 +349,31 @@ input[type=range]:focus-visible{outline:3px solid var(--yellow);outline-offset:2
 .hand-fallback button.red{color:#b02030}
 .hand-fallback button:disabled{opacity:.4}
 .hand-fallback button .ic{color:var(--pink);width:22px;height:22px}
+/* Especial no fallback: nome legível, não só ícone (v1.11.0) */
+.hand-fallback button.special{min-width:104px;padding:2px 10px;color:#4a1458;
+  background:linear-gradient(170deg,#ffe9fb,#f3c8ee);border-color:var(--pink);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.hand-fallback button.special span{font-size:14.5px;font-weight:900;line-height:1.05}
+.hand-fallback button.special .ic{width:19px;height:19px;flex:0 0 auto}
+.hand-fallback button.selected{outline:3px solid var(--pink);outline-offset:2px;
+  transform:translateY(-5px)}
+/* Balão da carta especial (v1.11.0): nome + efeito, ancorado na carta */
+#card-tip{position:fixed;z-index:46;pointer-events:none;max-width:min(300px,86vw);
+  background:var(--glass2);border:2px solid var(--pink);border-radius:16px;
+  padding:11px 14px 10px;color:var(--core);backdrop-filter:blur(8px);
+  box-shadow:0 0 20px rgba(255,79,216,.5),inset 0 0 0 1px rgba(255,240,252,.45),
+    0 14px 36px rgba(0,0,0,.6);animation:bannerIn .18s ease-out}
+#card-tip[hidden]{display:none}
+#card-tip b{display:flex;align-items:center;gap:7px;font-family:var(--font-display);
+  font-size:17.5px;font-weight:900;color:#ffd7f5;line-height:1.15}
+#card-tip b .ic{color:var(--pink);width:20px;height:20px}
+#card-tip span{display:block;margin-top:4px;font-size:15px;font-weight:600;line-height:1.35}
+#card-tip em{display:block;margin-top:7px;font-style:normal;font-size:13px;font-weight:800;
+  color:var(--yellow)}
+#card-tip::after{content:"";position:absolute;left:var(--tip-arrow-x,50%);bottom:-9px;
+  width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);
+  background:var(--glass2);border-right:2px solid var(--pink);border-bottom:2px solid var(--pink)}
+#card-tip.below::after{bottom:auto;top:-9px;transform:rotate(225deg)}
 .small{font-size:13px;color:var(--ink-dim);font-weight:600}
 .center{text-align:center}
 .credits-pre{white-space:pre-wrap;word-break:break-word;font-size:11.5px;line-height:1.45;

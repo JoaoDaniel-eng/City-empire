@@ -321,10 +321,10 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // ---------- Cartas ----------
 export const SUITS = {
-  espadas: { glyph: '♠', color: '#23272e', name: 'Espadas' },
-  copas: { glyph: '♥', color: '#c62f3b', name: 'Copas' },
-  ouros: { glyph: '♦', color: '#c62f3b', name: 'Ouros' },
-  paus: { glyph: '♣', color: '#23272e', name: 'Paus' },
+  espadas: { glyph: '♠', color: '#14181f', name: 'Espadas' },
+  copas: { glyph: '♥', color: '#b02030', name: 'Copas' },
+  ouros: { glyph: '♦', color: '#b02030', name: 'Ouros' },
+  paus: { glyph: '♣', color: '#14181f', name: 'Paus' },
   // aliases comuns que a lógica pode mandar
   spades: null, hearts: null, diamonds: null, clubs: null,
 };
@@ -341,26 +341,104 @@ function suitOf(card) {
   return SUITS.espadas;
 }
 
+// v1.11.0: cada especial do Capote tem arte e rótulo próprios e
+// legíveis (antes caíam no rótulo genérico com o nome da chave).
 const SPECIAL_ART = {
-  capote: { label: 'CAPOTE!', color: '#7b2d8b', accent: '#f4c542' },
-  coringa: { label: 'CORINGA', color: '#b03a8c', accent: '#37c8b4' },
-  vira: { label: 'VIRA', color: '#1f6f8b', accent: '#f4c542' },
-  manilha: { label: 'MANILHA', color: '#8b1f2d', accent: '#f4c542' },
+  espelho: { label: 'ESPELHO', sub: 'do banheiro', color: '#1f6f8b', accent: '#bfe8f7' },
+  anula: { label: 'FECHA', sub: 'a conta!', color: '#8b1f2d', accent: '#ffd84a' },
+  dobro: { label: 'DOSE', sub: 'dupla', color: '#7b2d8b', accent: '#f4c542' },
+  viravira: { label: 'VIRA-', sub: 'vira do garçom', color: '#1e6e46', accent: '#ffd84a' },
+  capote: { label: 'CAPOTE!', sub: '', color: '#7b2d8b', accent: '#f4c542' },
+  coringa: { label: 'CORINGA', sub: '', color: '#b03a8c', accent: '#37c8b4' },
+  vira: { label: 'VIRA', sub: '', color: '#1f6f8b', accent: '#f4c542' },
+  manilha: { label: 'MANILHA', sub: '', color: '#8b1f2d', accent: '#f4c542' },
 };
 
+// Ícone próprio de cada especial, desenhado em coordenadas 256×384
+// centrado em (128,150). Nada de imagem externa.
+function drawSpecialIcon(x, key, accent) {
+  x.save();
+  x.translate(128, 150);
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  const cup = (dx, dy, s, rot = 0) => {
+    x.save(); x.translate(dx, dy); x.rotate(rot); x.scale(s, s);
+    x.fillStyle = 'rgba(220,240,255,0.92)';
+    x.beginPath(); x.moveTo(-34, -52); x.lineTo(34, -52); x.lineTo(26, 52); x.lineTo(-26, 52); x.closePath(); x.fill();
+    x.fillStyle = '#f0a832';
+    x.beginPath(); x.moveTo(-30, -18); x.lineTo(30, -18); x.lineTo(26, 48); x.lineTo(-26, 48); x.closePath(); x.fill();
+    x.fillStyle = '#fff6e0'; x.fillRect(-32, -34, 64, 16);
+    x.restore();
+  };
+  if (key === 'espelho') {
+    // espelho de banheiro: moldura, vidro com brilho diagonal, pé
+    x.fillStyle = '#f4c542'; roundRect(x, -52, -78, 104, 138, 20); x.fill();
+    const g = x.createLinearGradient(-44, -70, 44, 52);
+    g.addColorStop(0, '#dff4ff'); g.addColorStop(0.55, '#8fc7e8'); g.addColorStop(1, '#4a86b8');
+    x.fillStyle = g; roundRect(x, -42, -68, 84, 118, 14); x.fill();
+    x.save(); roundRect(x, -42, -68, 84, 118, 14); x.clip();
+    x.fillStyle = 'rgba(255,255,255,0.55)';
+    x.beginPath(); x.moveTo(-42, 20); x.lineTo(6, -68); x.lineTo(34, -68); x.lineTo(-14, 20); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(-20, 50); x.lineTo(42, -34); x.lineTo(42, -8); x.lineTo(2, 50); x.closePath(); x.fill();
+    x.restore();
+    x.fillStyle = '#f4c542'; x.fillRect(-8, 60, 16, 14); x.fillRect(-34, 74, 68, 10);
+  } else if (key === 'anula') {
+    // conta fechada: comanda de papel com linhas e carimbo de X
+    x.rotate(-0.06);
+    x.fillStyle = '#fffdf5'; roundRect(x, -50, -80, 100, 160, 8); x.fill();
+    x.strokeStyle = '#c9bfa4'; x.lineWidth = 3; roundRect(x, -50, -80, 100, 160, 8); x.stroke();
+    x.fillStyle = '#8b1f2d'; x.font = '900 24px system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('CONTA', 0, -56);
+    x.strokeStyle = '#9a8f74'; x.lineWidth = 5;
+    for (const ly of [-28, -4, 20]) { x.beginPath(); x.moveTo(-36, ly); x.lineTo(36, ly); x.stroke(); }
+    x.strokeStyle = '#b02030'; x.lineWidth = 11;
+    x.beginPath(); x.arc(0, 46, 30, 0, 7); x.stroke();
+    x.beginPath();
+    x.moveTo(-17, 29); x.lineTo(17, 63); x.moveTo(17, 29); x.lineTo(-17, 63);
+    x.stroke();
+  } else if (key === 'dobro') {
+    // dose dupla: dois copos brindando
+    cup(-42, 6, 0.92, -0.16);
+    cup(42, 6, 0.92, 0.16);
+    x.fillStyle = accent;
+    for (const [dx, dy, r] of [[0, -72, 8], [-26, -56, 6], [26, -56, 6], [0, -44, 5]]) {
+      x.beginPath(); x.arc(dx, dy, r, 0, 7); x.fill();
+    }
+  } else if (key === 'viravira') {
+    // vira-vira: copo capotado com setas circulares em volta
+    x.strokeStyle = accent; x.lineWidth = 13;
+    for (const a0 of [-0.4, Math.PI - 0.4]) {
+      x.beginPath(); x.arc(0, 0, 74, a0, a0 + 2.0); x.stroke();
+      const ae = a0 + 2.0;
+      const px = Math.cos(ae) * 74, py = Math.sin(ae) * 74;
+      x.save(); x.translate(px, py); x.rotate(ae + Math.PI / 2);
+      x.fillStyle = accent;
+      x.beginPath(); x.moveTo(0, 20); x.lineTo(-15, -10); x.lineTo(15, -10); x.closePath(); x.fill();
+      x.restore();
+    }
+    cup(0, 4, 0.95, 2.5);
+  } else {
+    cup(0, 0, 1, 2.25); // copo capotado genérico (arte antiga)
+    x.fillStyle = accent;
+    for (const [dx, dy, r] of [[-58, 66, 7], [62, 52, 9], [44, 96, 6], [-40, 108, 5]]) {
+      x.beginPath(); x.arc(dx, dy - 30, r, 0, 7); x.fill();
+    }
+  }
+  x.restore();
+}
+
 export function cardFaceTexture(card) {
-  const [c, x] = canvas(256, 384);
+  // v1.11.0: textura 1,5× maior (384×576) desenhada nas mesmas
+  // coordenadas lógicas 256×384 — cantos e rótulos nítidos na mesa
+  const [c, x] = canvas(384, 576);
+  x.scale(1.5, 1.5);
   const suit = suitOf(card);
   const rank = String(card.rank ?? '?').toUpperCase();
   const special = card.special ? String(card.special).toLowerCase() : null;
-  // fundo
-  x.fillStyle = '#fffdf5'; roundRect(x, 2, 2, 252, 380, 22); x.fill();
-  for (let i = 0; i < 700; i++) {
-    x.fillStyle = i % 2 ? 'rgba(150,130,90,0.05)' : 'rgba(255,255,255,0.5)';
-    x.fillRect((i * 37) % 256, (i * 61) % 384, 2, 1);
-  }
-  x.strokeStyle = '#d8d2c2'; x.lineWidth = 3; roundRect(x, 4, 4, 248, 376, 20); x.stroke();
-  x.strokeStyle = 'rgba(180,150,90,0.55)'; x.lineWidth = 2;
+  // fundo branco limpo, sem ruído: contraste máximo pro valor/naipe
+  x.fillStyle = '#fffef8'; roundRect(x, 2, 2, 252, 380, 22); x.fill();
+  x.strokeStyle = '#a89a7c'; x.lineWidth = 4; roundRect(x, 4, 4, 248, 376, 20); x.stroke();
+  x.strokeStyle = 'rgba(160,130,80,0.6)'; x.lineWidth = 2;
   roundRect(x, 13, 13, 230, 358, 15); x.stroke();
 
   if (special) {
@@ -376,37 +454,46 @@ export function cardFaceTexture(card) {
       x.beginPath(); x.moveTo(0, 0); x.lineTo(150, -18); x.lineTo(150, 18); x.closePath(); x.fill();
     }
     x.restore();
-    // copo capotado (arte própria: copo virado derramando)
-    x.save(); x.translate(128, 150); x.rotate(2.25);
-    x.fillStyle = 'rgba(220,240,255,0.9)';
-    x.beginPath(); x.moveTo(-34, -52); x.lineTo(34, -52); x.lineTo(26, 52); x.lineTo(-26, 52); x.closePath(); x.fill();
-    x.fillStyle = '#f0a832';
-    x.beginPath(); x.moveTo(-30, -20); x.lineTo(30, -20); x.lineTo(26, 48); x.lineTo(-26, 48); x.closePath(); x.fill();
-    x.fillStyle = '#fff6e0'; x.fillRect(-32, -34, 64, 16);
-    x.restore();
-    x.fillStyle = art.accent;
-    for (const [dx, dy, r] of [[-58, 66, 7], [62, 52, 9], [44, 96, 6], [-40, 108, 5]]) {
-      x.beginPath(); x.arc(128 + dx, 120 + dy, r, 0, 7); x.fill();
-    }
-    x.fillStyle = '#ffffff';
-    x.font = '900 40px system-ui, sans-serif';
+    drawSpecialIcon(x, special, art.accent);
+    // rótulo próprio grande, com contorno escuro pra ler de longe
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(art.label, 128, 312);
-    x.font = '700 30px system-ui, sans-serif'; x.fillStyle = art.accent;
-    x.fillText(`${rank} ${suit.glyph}`, 128, 48);
+    x.font = '800 27px system-ui, sans-serif'; x.fillStyle = art.accent;
+    x.fillText('✦ ESPECIAL ✦', 128, 46);
+    let labelSize = 52;
+    x.font = `900 ${labelSize}px system-ui, sans-serif`;
+    while (x.measureText(art.label).width > 222 && labelSize > 30) {
+      labelSize -= 4;
+      x.font = `900 ${labelSize}px system-ui, sans-serif`;
+    }
+    x.lineWidth = 8; x.strokeStyle = 'rgba(10,6,20,0.85)'; x.lineJoin = 'round';
+    x.strokeText(art.label, 128, art.sub ? 288 : 312);
+    x.fillStyle = '#ffffff';
+    x.fillText(art.label, 128, art.sub ? 288 : 312);
+    if (art.sub) {
+      let subSize = 38;
+      x.font = `900 ${subSize}px system-ui, sans-serif`;
+      while (x.measureText(art.sub).width > 222 && subSize > 24) {
+        subSize -= 3;
+        x.font = `900 ${subSize}px system-ui, sans-serif`;
+      }
+      x.lineWidth = 7;
+      x.strokeText(art.sub, 128, 336);
+      x.fillStyle = art.accent;
+      x.fillText(art.sub, 128, 336);
+    }
     return tex(c);
   }
 
   const col = suit.color;
   x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle';
-  // cantos
+  // cantos grandes (v1.11.0): valor+naipe legíveis na mesa e na mão
   for (const flip of [false, true]) {
     x.save();
     if (flip) { x.translate(256, 384); x.rotate(Math.PI); }
-    x.font = '900 46px system-ui, sans-serif';
-    x.fillText(rank, 36, 40);
-    x.font = '40px system-ui, sans-serif';
-    x.fillText(suit.glyph, 36, 84);
+    x.font = '900 60px system-ui, sans-serif';
+    x.fillText(rank, 42, 46);
+    x.font = '54px system-ui, sans-serif';
+    x.fillText(suit.glyph, 42, 102);
     x.restore();
   }
   const faceCard = ['J', 'Q', 'K'].includes(rank);
@@ -425,13 +512,13 @@ export function cardFaceTexture(card) {
     x.beginPath(); x.arc(116, 102, 4, 0, 7); x.arc(140, 102, 4, 0, 7); x.fill();
     x.strokeStyle = '#23272e'; x.lineWidth = 4; x.lineCap = 'round';
     x.beginPath(); x.arc(128, 112, 12, 0.25, Math.PI - 0.25); x.stroke();
-    x.fillStyle = '#ffffff'; x.font = '64px system-ui, sans-serif';
+    x.fillStyle = '#ffffff'; x.font = '72px system-ui, sans-serif';
     x.fillText(suit.glyph, 128, 205);
-    x.font = '900 30px system-ui, sans-serif';
-    x.fillText(rank === 'K' ? 'REI' : rank === 'Q' ? 'DAMA' : 'VALETE', 128, 316);
+    x.font = '900 34px system-ui, sans-serif';
+    x.fillText(rank === 'K' ? 'REI' : rank === 'Q' ? 'DAMA' : 'VALETE', 128, 320);
   } else if (rank === 'A') {
-    x.font = '190px system-ui, sans-serif';
-    x.fillText(suit.glyph, 128, 196);
+    x.font = '215px system-ui, sans-serif';
+    x.fillText(suit.glyph, 128, 200);
   } else {
     const n = parseInt(rank, 10);
     const spots = {
@@ -444,15 +531,16 @@ export function cardFaceTexture(card) {
       9: [[-1, -1], [1, -1], [-1, -0.33], [1, -0.33], [0, 0], [-1, 0.33], [1, 0.33], [-1, 1], [1, 1]],
       10: [[-1, -1], [1, -1], [0, -0.66], [-1, -0.33], [1, -0.33], [-1, 0.33], [1, 0.33], [0, 0.66], [-1, 1], [1, 1]],
     }[n] || [[0, 0]];
-    x.font = '62px system-ui, sans-serif';
-    for (const [sx, sy] of spots) x.fillText(suit.glyph, 128 + sx * 52, 192 + sy * 104);
+    x.font = '70px system-ui, sans-serif';
+    for (const [sx, sy] of spots) x.fillText(suit.glyph, 128 + sx * 50, 192 + sy * 102);
   }
   return tex(c);
 }
 
 export const CARD_BACKS = ['classico', 'vermelho', 'dourado', 'praia', 'azulejo', 'neon', 'junina'];
 export function cardBackTexture(style = 'classico') {
-  const [c, x] = canvas(256, 384);
+  const [c, x] = canvas(384, 576);
+  x.scale(1.5, 1.5);
   x.fillStyle = '#fffdf5'; roundRect(x, 2, 2, 252, 380, 22); x.fill();
   x.save(); roundRect(x, 14, 14, 228, 356, 14); x.clip();
   if (style === 'azulejo') {

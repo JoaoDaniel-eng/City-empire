@@ -145,6 +145,26 @@ node testes/verificar-3d.cjs         # interface real mobile+desktop
 node testes/controles-tacada.cjs     # gestos de tacada PC+celular (v1.9.0)
 npm run build                        # regenera capotou-3d.html
 ```
+**v1.11.0 (legibilidade do Capote, 2026-12-23, publicada com a
+permissão permanente do Daniel para atualizações verificadas)**: pedido do Daniel ("n da pra ver as cartas
+na mesa, as que estão na minha mão tbm ficam juntas, quero um balão de
+texto falando oq as cartas coringas fazem... quero que de um zooom na
+mesa"). Cartas da vaza em fileira em arco no centro, 65% maiores, todas
+orientadas pra leitura do jogador sem sobrepor (ordem = ordem jogada;
+vira foi pro fundo da mesa, maior); mão em leque com espaçamento real
+responsivo à largura da tela (6 cartas separadas no retrato, hover/
+seleção sobe e destaca); balão HTML com nome+efeito da especial no
+hover (PC), no toque/segurar (celular) e na especial já na mesa — 1º
+toque numa especial seleciona e lê, 2º joga (comum joga direto), no
+3D, no fallback (botão com nome) e no online; zoom suave da câmera na
+mesa enquanto os outros jogam e na resolução da vaza, voltando na sua
+vez/apostas (Capote, Truco e online; olhar manual continua somando);
+arte própria e rótulo grande de cada especial (Espelho/Fecha a Conta/
+Dose Dupla/Vira-Vira), textura 1,5×, cantos valor+naipe maiores e
+contraste alto. Regras/bots/online, 21, sinuca, personagens, saves e
+pointer lock 1.10.3 intactos. Capturas antes/depois em
+`capturas-3d/capote-legivel/` (`testes/capturas-capote-legivel.cjs`).
+
 **v1.10.3 (pointer lock persistente na mira, 2026-12-23)**: correção do
 bug reportado pelo Daniel ("quando acaba a tela, n consigo mexer o taco,
 aí fica travado, tira o ponteiro pfvr"). Causa: mover o mouse sem botão
